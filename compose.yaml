@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:17@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449
+    environment:
+      POSTGRES_DB: dexta
+      POSTGRES_USER: dexta
+      POSTGRES_PASSWORD: ${DEXTA_LOCAL_DB_PASSWORD:-dexta_local}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    profiles: ["api-container"]
+    build:
+      context: .
+      target: runtime
+    init: true
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      PORT: "3000"
+      WEB_ORIGIN: http://localhost:5173
+    stop_grace_period: 15s
+
+volumes:
+  postgres_data:

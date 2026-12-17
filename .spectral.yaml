@@ -1,0 +1,24 @@
+extends: spectral:oas
+rules:
+  info-contact: off
+  operation-operationId: error
+  operation-description: error
+  operation-success-response: error
+  operation-tags: error
+  dexta-policy:
+    description: Document permission, retry, risk and confirmation for every operation.
+    severity: error
+    given: $.paths[*][get,post,put,patch,delete,options,head,trace]
+    then:
+      - field: x-required-permissions
+        function: defined
+      - field: x-idempotency
+        function: defined
+      - field: x-human-confirmation
+        function: defined
+      - field: x-dexta-risk
+        function: defined
+      - field: x-resource-scope
+        function: defined
+      - field: x-side-effects
+        function: defined

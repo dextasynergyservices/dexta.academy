@@ -1,0 +1,66 @@
+import { Module } from "@nestjs/common";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { SentryModule } from "@sentry/nestjs/setup";
+import { LoggerModule } from "nestjs-pino";
+import { config } from "./config.js";
+import { HealthModule } from "./modules/health/health.module.js";
+
+const env = config(process.env);
+@Module({
+	imports: [
+		SentryModule.forRoot(),
+		LoggerModule.forRoot({
+			pinoHttp: {
+				level: env.NODE_ENV === "test" ? "silent" : env.LOG_LEVEL,
+				genReqId(request) {
+					return request.id;
+				},
+				serializers: {
+					req: ({ id, method }) => ({ id, method }),
+					res: ({ statusCode }) => ({ statusCode }),
+					err: () => ({ message: "Request failed" }),
+				},
+				autoLogging: false,
+				redact: {
+					paths: [
+						"authorization",
+						"cookie",
+						"email",
+						"password",
+						"token",
+						"body",
+						"headers",
+						"query",
+						"url",
+						"*.password",
+						"*.email",
+						"*.token",
+						"*.body",
+						"*.headers",
+						"*.query",
+						"*.url",
+						...[
+							"grade",
+							"answer",
+							"chat",
+							"signedUrl",
+							"cookie",
+							"authorization",
+							"messageBody",
+						].flatMap((key) => [key, `*.${key}`]),
+					],
+					remove: true,
+				},
+				transport:
+					env.NODE_ENV === "development"
+						? { target: "pino-pretty" }
+						: undefined,
+			},
+		}),
+		ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
+		HealthModule,
+	],
+	providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+})
+export class AppModule {}

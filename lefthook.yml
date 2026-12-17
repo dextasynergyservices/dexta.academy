@@ -1,0 +1,11 @@
+pre-commit:
+  parallel: true
+  commands:
+    format:
+      glob: "*.{js,jsx,ts,tsx,json,jsonc,css,html}"
+      run: bunx --no-install biome format --no-errors-on-unmatched {staged_files}
+    lint:
+      glob: "*.{js,jsx,ts,tsx,json,jsonc,css,html}"
+      run: bunx --no-install biome lint --no-errors-on-unmatched {staged_files}
+    typecheck:
+      run: bun run typecheck

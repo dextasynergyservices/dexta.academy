@@ -1,0 +1,437 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/health/live": {
+      "get": {
+        "description": "Check API process liveness. Public read without prerequisites, side effects, pagination or application throttling. Safe to retry.",
+        "operationId": "getLiveness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Probe succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ok"
+                      ],
+                      "example": "ok"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT"
+                      ],
+                      "example": "INVALID_INPUT"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request rejected"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN"
+                      ],
+                      "example": "FORBIDDEN"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request rejected"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TOO_LARGE"
+                      ],
+                      "example": "TOO_LARGE"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request rejected"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ],
+                      "example": "INTERNAL_ERROR"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Service unavailable"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAVAILABLE"
+                      ],
+                      "example": "UNAVAILABLE"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Service unavailable"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check API process liveness",
+        "tags": [
+          "Health"
+        ],
+        "x-dexta-risk": "low",
+        "x-human-confirmation": false,
+        "x-idempotency": "safe",
+        "x-required-permissions": [],
+        "x-resource-scope": "public",
+        "x-side-effects": []
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "description": "Check required service readiness. Public read without prerequisites, side effects, pagination or application throttling. Safe to retry.",
+        "operationId": "getReadiness",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Probe succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "status"
+                  ],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ready"
+                      ],
+                      "example": "ready"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_INPUT",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INVALID_INPUT"
+                      ],
+                      "example": "INVALID_INPUT"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request rejected"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "FORBIDDEN",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "FORBIDDEN"
+                      ],
+                      "example": "FORBIDDEN"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request rejected"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "TOO_LARGE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "TOO_LARGE"
+                      ],
+                      "example": "TOO_LARGE"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Request rejected"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "INTERNAL_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "INTERNAL_ERROR"
+                      ],
+                      "example": "INTERNAL_ERROR"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Service unavailable"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "enum": [
+                        "UNAVAILABLE"
+                      ],
+                      "example": "UNAVAILABLE"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "Service unavailable"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "example": "11111111-1111-4111-8111-111111111111"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "Check required service readiness",
+        "tags": [
+          "Health"
+        ],
+        "x-dexta-risk": "low",
+        "x-human-confirmation": false,
+        "x-idempotency": "safe",
+        "x-required-permissions": [],
+        "x-resource-scope": "public",
+        "x-side-effects": []
+      }
+    }
+  },
+  "info": {
+    "title": "DEXTA Academy",
+    "description": "Public health checks for the DEXTA API.",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Operational status"
+    }
+  ],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "components": {
+    "schemas": {}
+  }
+}
