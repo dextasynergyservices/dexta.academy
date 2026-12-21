@@ -41,5 +41,6 @@
 	"action": "Actions for {{name}}",
 	"lessons": "12 of 30 lessons",
 	"sampleDate": "Sample schedule",
-	"saveDraft": "Save draft"
+	"saveDraft": "Save draft",
+	"resume": "Resume lesson"
 }

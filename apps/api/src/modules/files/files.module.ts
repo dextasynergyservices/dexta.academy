@@ -1,0 +1,105 @@
+import {
+	Module,
+	Controller,
+	Get,
+	Post,
+	Body,
+	Param,
+	Inject,
+	ParseUUIDPipe,
+	Req,
+} from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import type { Request } from "express";
+import * as c from "@dexta/pkg-contracts";
+import { input, operation } from "../../operation.js";
+import { IdentityModule } from "../identity/identity.module.js";
+import { FilesService } from "./files.service.js";
+import { R2 } from "./r2.js";
+@ApiTags("Files")
+@Controller("files")
+class FilesController {
+	constructor(@Inject(FilesService) private readonly files: FilesService) {}
+	@Get()
+	@operation(
+		"listFiles",
+		"List up to 100 personal files or admin quarantine items",
+		"owner or admin",
+		c.fileList,
+		undefined,
+		false,
+		true,
+	)
+	list(@Req() req: Request) {
+		return this.files.list(req);
+	}
+	@Post("initiate")
+	@operation(
+		"initiateUpload",
+		"Reserve upload quota and obtain a 300 second single-object PUT",
+		"learner",
+		c.signed,
+		c.upload,
+	)
+	initiate(@Req() req: Request, @Body() body: unknown) {
+		return this.files.initiate(req, input(c.upload, body));
+	}
+	@Post(":id/complete")
+	@operation(
+		"completeUpload",
+		"Check R2 metadata and quarantine the file",
+		"owner",
+		c.fileStatus,
+		undefined,
+		true,
+	)
+	complete(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
+		return this.files.complete(req, id);
+	}
+	@Post(":id/review")
+	@operation(
+		"reviewUpload",
+		"Record an independent isolated inspection and digest",
+		"admin",
+		c.fileStatus,
+		c.review,
+		true,
+	)
+	review(
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+		@Body() body: unknown,
+	) {
+		return this.files.review(req, id, input(c.review, body));
+	}
+	@Post(":id/attach")
+	@operation(
+		"attachFile",
+		"Retain approved personal file in this scope",
+		"owner",
+		c.result,
+		undefined,
+		true,
+	)
+	attach(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
+		return this.files.attach(req, id);
+	}
+	@Post(":id/download-url")
+	@operation(
+		"downloadFile",
+		"Issue a 60 second attachment URL",
+		"owner",
+		c.signed,
+		undefined,
+		true,
+	)
+	download(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
+		return this.files.download(req, id);
+	}
+}
+@Module({
+	imports: [IdentityModule],
+	controllers: [FilesController],
+	providers: [FilesService, R2],
+})
+export class FilesModule {}

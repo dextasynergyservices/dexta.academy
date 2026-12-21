@@ -1,13 +1,15 @@
+import { SignOut } from "../identity/sign-out";
+import { Brand } from "./brand";
 import { lazy, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import {
 	Search,
 	Ellipsis,
-	PanelLeft,
+	ChevronLeft,
 	SlidersHorizontal,
 	X,
-	ChevronDown,
+	ArrowLeftRight,
 } from "lucide-react";
 import {
 	Dialog,
@@ -28,9 +30,14 @@ import {
 } from "./navigation";
 import { preference, persist } from "@/i18n";
 import { Preferences } from "./preferences";
-const Preview = import.meta.env.DEV
-	? lazy(() => import("../home/preview"))
-	: null;
+import { previewMode, me, type Member } from "../identity/client";
+const Dashboard = lazy(() => import("../identity/dashboard"));
+const Preview =
+	import.meta.env.DEV && previewMode
+		? lazy(() => import("../home/preview"))
+		: null;
+const Catalog =
+	import.meta.env.DEV && previewMode ? lazy(() => import("./catalog")) : null;
 const states = [
 	"normal",
 	"loading",
@@ -47,18 +54,79 @@ export function Workspace({
 	workspace: string;
 	page: string;
 }) {
-	if (!Preview || !isRole(role)) return <Problem state="restricted" />;
+	if (Catalog && role === "learner" && page === "catalog") return <Catalog />;
+	if (!isRole(role)) return <Problem state="restricted" />;
 	const current = pages(role).find((key) => key === page);
 	return current ? (
-		<Shell role={role} page={current} />
+		Preview ? (
+			<Shell role={role} page={current} />
+		) : (
+			<Guard role={role} page={current} key={role + page} />
+		)
 	) : (
 		<Problem state="restricted" />
 	);
 }
-function Shell({ role, page }: { role: Role; page: Page }) {
+function Guard({ role, page }: { role: Role; page: Page }) {
+	const { t } = useTranslation();
+	const [expired, expire] = useState(false);
+	const [member, set] = useState<Member | null>();
+	useEffect(() => {
+		let active = true;
+		let sequence = 0;
+		async function refresh() {
+			const current = ++sequence;
+			try {
+				const next = await me();
+				if (active && current === sequence) {
+					expire(false);
+					set(next);
+				}
+			} catch (error) {
+				if (active && current === sequence) {
+					expire(error instanceof Error && error.message === "SESSION_ENDED");
+					set(null);
+				}
+			}
+		}
+		void refresh();
+		window.addEventListener("focus", refresh);
+		window.addEventListener("academy-session", refresh);
+		window.addEventListener("pageshow", refresh);
+		return () => {
+			active = false;
+			window.removeEventListener("focus", refresh);
+			window.removeEventListener("academy-session", refresh);
+			window.removeEventListener("pageshow", refresh);
+		};
+	}, []);
+	if (expired)
+		return (
+			<section className="panel center">
+				<h2>{t("sessionExpired")}</h2>
+				<a className="action" href="/login">
+					{t("login")}
+				</a>
+			</section>
+		);
+	if (member === undefined) return <Loading />;
+	if (!member?.grants.some((g) => g.role === role))
+		return <Problem state="restricted" />;
+	return <Shell role={role} page={page} member={member} />;
+}
+function Shell({
+	role,
+	page,
+	member,
+}: {
+	role: Role;
+	page: Page;
+	member?: Member;
+}) {
 	const { t, i18n } = useTranslation();
 	const navigate = useNavigate();
-	const [dialog, show] = useState<
+	const [open, setOpen] = useState(false);
+	const [dialog, selectDialog] = useState<
 		"search" | "preferences" | "more" | "preview" | null
 	>(null);
 	const [query, search] = useState("");
@@ -70,14 +138,22 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 	const [online, setOnline] = useState(navigator.onLine);
 	const [checked, setChecked] = useState<Date>();
 	const main = useRef<HTMLElement>(null);
-	const previous = useRef<HTMLElement | null>(null);
+	function show(next: NonNullable<typeof dialog>) {
+		selectDialog(next);
+		setOpen(true);
+	}
 	const menu = pages(role);
 	const learner = role === "learner";
 	useEffect(() => {
 		function shortcut(e: KeyboardEvent) {
-			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+			if (
+				!document.querySelector('[role="dialog"]') &&
+				(e.ctrlKey || e.metaKey) &&
+				e.key.toLowerCase() === "k"
+			) {
 				e.preventDefault();
-				show("search");
+				selectDialog("search");
+				setOpen(true);
 			}
 		}
 		function network() {
@@ -94,17 +170,8 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 			window.removeEventListener("offline", network);
 		};
 	}, []);
-	useEffect(() => {
-		if (dialog)
-			previous.current =
-				document.activeElement instanceof HTMLElement
-					? document.activeElement
-					: null;
-	}, [dialog]);
 	function close() {
-		show(null);
-		search("");
-		requestAnimationFrame(() => previous.current?.focus());
+		setOpen(false);
 	}
 	function reset() {
 		close();
@@ -154,11 +221,8 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 				{t("skip")}
 			</a>
 			<aside>
-				<div className="brand">
-					<img src="/favicon.svg" width="34" alt="" />
-					{!collapsed && t("brand")}
-				</div>
-				<nav>{links(menu, collapsed)}</nav>
+				<Brand compact={collapsed} />
+
 				<button
 					type="button"
 					className="rail"
@@ -169,17 +233,26 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 						} catch {}
 					}}
 					aria-label={t("collapse")}
+					title={t("collapse")}
+					aria-controls="sidebar-links"
+					aria-expanded={!collapsed}
 				>
-					<PanelLeft size={19} />
-					{!collapsed && t("collapse")}
+					<ChevronLeft size={18} aria-hidden="true" />
 				</button>
+				<nav id="sidebar-links">{links(menu, collapsed)}</nav>
 			</aside>
 			<div className="stage">
 				<header>
-					<div className="brand mobile">
-						<img src="/favicon.svg" width="32" alt="" />
-						{t("title")}
-					</div>
+					{page !== menu[0] && (
+						<Link
+							className="mobile mobile-return"
+							to={address(role, menu[0])}
+							aria-label={t("back")}
+						>
+							←
+						</Link>
+					)}
+					<Brand mobile />
 					<button
 						type="button"
 						className="search"
@@ -197,24 +270,30 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 					>
 						<SlidersHorizontal size={18} />
 					</button>
-					<button
-						type="button"
-						className="switcher"
-						aria-label={t("role")}
-						onClick={() => show("preview")}
-					>
-						<span className="dot" />
-						{t(role)}
-						<ChevronDown size={15} />
-					</button>
+					{member ? (
+						<span className="switcher">{t(role)}</span>
+					) : (
+						<button
+							type="button"
+							className="switcher"
+							aria-label={t("role")}
+							onClick={() => show("preview")}
+						>
+							<ArrowLeftRight size={15} />
+							{t(role)}
+						</button>
+					)}
+					{member && <SignOut />}
 				</header>
 				<main id="main" tabIndex={-1} ref={main}>
-					<div className="between meta">
-						<button type="button" onClick={() => show("preview")}>
-							{t("previewHint")}
-						</button>
-						<span>{t(learner ? track : role)}</span>
-					</div>
+					{!member && (
+						<div className="between meta">
+							<button type="button" onClick={() => show("preview")}>
+								{t("previewHint")}
+							</button>
+							<span className="track-label">{t(learner ? track : role)}</span>
+						</div>
+					)}
 					{offline ? (
 						<>
 							<Problem
@@ -241,11 +320,18 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 						<Problem state={state} retry={reset} />
 					) : null}
 					<div hidden={offline || state !== "normal"}>
-						{page === "settings" || page === "profile" ? (
+						{member ? (
+							<Dashboard
+								key={member.id}
+								member={member}
+								role={role}
+								page={page}
+							/>
+						) : page === "settings" || page === "profile" ? (
 							<div className="panel flow">
 								<h1>{t(page)}</h1>
 								{learner && picker}
-								<Preferences />
+								<Preferences member={member} />
 							</div>
 						) : (
 							Preview && <Preview role={role} page={page} track={track} />
@@ -254,7 +340,7 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 				</main>
 			</div>
 			<nav className="bottom">
-				{links(menu.slice(0, learner ? 5 : 4))}
+				{links(menu.slice(0, learner ? 5 : Math.min(4, menu.length - 1)))}
 				{!learner && (
 					<button type="button" onClick={() => show("more")}>
 						<Ellipsis size={20} />
@@ -263,7 +349,13 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 				)}
 			</nav>
 			<Dialog
-				open={dialog !== null}
+				open={open}
+				onOpenChangeComplete={(visible) => {
+					if (!visible) {
+						selectDialog(null);
+						search("");
+					}
+				}}
 				onOpenChange={(open) => {
 					if (!open) close();
 				}}
@@ -275,7 +367,9 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 							<X size={18} />
 						</DialogClose>
 					</div>
-					{dialog === "preferences" && <Preferences />}
+					{dialog === "preferences" && (
+						<Preferences member={member} hideHeading />
+					)}
 					{dialog === "search" && (
 						<>
 							<input
@@ -291,8 +385,10 @@ function Shell({ role, page }: { role: Role; page: Page }) {
 							</nav>
 						</>
 					)}
-					{dialog === "more" && <nav>{links(menu.slice(4))}</nav>}
-					{dialog === "preview" && (
+					{dialog === "more" && (
+						<nav>{links(menu.slice(Math.min(4, menu.length - 1)))}</nav>
+					)}
+					{!member && dialog === "preview" && (
 						<>
 							<label>
 								{t("role")}

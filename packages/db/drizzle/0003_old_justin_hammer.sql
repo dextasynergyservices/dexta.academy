@@ -1,0 +1,2 @@
+ALTER TABLE "role_grants" ADD COLUMN "suspended_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "role_grants" ADD CONSTRAINT "only_suspend_learner" CHECK ("role_grants"."suspended_at" is null or "role_grants"."role"='learner');

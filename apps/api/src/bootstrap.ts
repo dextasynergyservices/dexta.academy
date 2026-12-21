@@ -8,16 +8,22 @@ import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
 import { Logger, PinoLogger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
+import { MailService } from "./modules/mail/mail.module.js";
 import { config } from "./config.js";
 import { reject, SafeErrors } from "./errors.js";
 
 export function contract(app: NestExpressApplication) {
 	const options = new DocumentBuilder()
 		.setTitle("DEXTA Academy")
-		.setDescription("Public health checks for the DEXTA API.")
+		.setDescription(
+			"Academy identity, files and health. Better Auth and provider callbacks are documented separately.",
+		)
+		.addCookieAuth("better-auth.session_token")
 		.setVersion("1.0.0")
 		.addServer("/")
 		.addTag("Health", "Operational status")
+		.addTag("Identity", "Invitations and membership")
+		.addTag("Files", "Private direct object transfers")
 		.build();
 	return SwaggerModule.createDocument(app, options);
 }
@@ -26,16 +32,32 @@ export async function createApp() {
 	const app = await NestFactory.create<NestExpressApplication>(AppModule, {
 		bufferLogs: true,
 		bodyParser: false,
+		rawBody: true,
 		abortOnError: false,
 	});
 	app.useLogger(app.get(Logger));
+	const mail = app.get(MailService);
 	app.set("trust proxy", env.TRUST_PROXY_HOPS || false);
 	app.disable("x-powered-by");
 	app.enableShutdownHooks();
-	app.setGlobalPrefix("api/v1", { exclude: ["health/live", "health/ready"] });
+	app.setGlobalPrefix("api/v1", {
+		exclude: [
+			"health/live",
+			"health/ready",
+			"api/auth/*path",
+			"api/webhooks/resend",
+		],
+	});
 	app.use(helmet());
 	app.use((req: Request, res: Response, next: NextFunction) => {
 		const id = randomUUID();
+		if (
+			req.method === "POST" &&
+			/^\/api\/(auth\/|v1\/invitations)/.test(req.path)
+		)
+			res.once("finish", () => {
+				if (res.statusCode < 300) mail.wake();
+			});
 		req.id = id;
 		res.setHeader("X-Request-Id", id);
 		// Register before CORS and body parsing so early rejections are correlated too.
@@ -70,8 +92,22 @@ export async function createApp() {
 		credentials: true,
 		exposedHeaders: ["X-Request-Id"],
 	});
+	app.use((req: Request, res: Response, next: NextFunction) => {
+		if (req.path.startsWith("/api/"))
+			res.setHeader("Cache-Control", "no-store");
+		next();
+	});
 	app.useBodyParser("json", { limit: "256kb" });
 	app.useBodyParser("urlencoded", { limit: "64kb", extended: false });
+	app.use((req: Request, res: Response, next: NextFunction) => {
+		if (
+			!["GET", "HEAD", "OPTIONS"].includes(req.method) &&
+			req.path.startsWith("/api/v1/") &&
+			req.headers.origin !== env.WEB_ORIGIN
+		)
+			return reject(res, 403);
+		next();
+	});
 	app.use(
 		(
 			error: { status?: number },

@@ -1,0 +1,8 @@
+[
+	{
+		"AllowedOrigins": ["http://localhost:5173"],
+		"AllowedMethods": ["PUT"],
+		"AllowedHeaders": ["Content-Type", "If-None-Match", "x-amz-meta-sha256"],
+		"MaxAgeSeconds": 300
+	}
+]

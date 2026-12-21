@@ -17,6 +17,9 @@ services:
 
   api:
     profiles: ["api-container"]
+    depends_on:
+      db:
+        condition: service_healthy
     build:
       context: .
       target: runtime
@@ -25,6 +28,13 @@ services:
       - "127.0.0.1:3000:3000"
     environment:
       PORT: "3000"
+      NODE_ENV: development
+      LOG_LEVEL: info
+      LOG_JSON: "true"
+      DATABASE_URL: postgresql://dexta:${DEXTA_LOCAL_DB_PASSWORD:-dexta_local}@db:5432/dexta
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
       WEB_ORIGIN: http://localhost:5173
     stop_grace_period: 15s
 
