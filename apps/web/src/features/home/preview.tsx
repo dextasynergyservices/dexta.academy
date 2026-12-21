@@ -6,7 +6,9 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	Check,
-	Clock3,
+	CodeXml,
+	CirclePlay,
+	PenTool,
 	CalendarDays,
 	Ellipsis,
 	Layers,
@@ -59,39 +61,31 @@ export default function Preview({
 function Home({ track }: { track: Track }) {
 	const { t, i18n } = useTranslation("home");
 	const { t: s } = useTranslation("shell");
+	const SymbolIcon =
+		track === "engineering" ? CodeXml : track === "product" ? Layers : PenTool;
 	return (
 		<div className="flow">
 			<h1>{t("hello")}</h1>
 			<div className="columns">
 				<div className="flow">
 					<article className="hero">
-						<svg viewBox="0 0 300 300" aria-hidden="true">
-							{Array.from({ length: 31 }, (_, i) => (
-								<ellipse
-									key={i.toString()}
-									cx="150"
-									cy="150"
-									rx="130"
-									ry="64"
-									transform={`rotate(${i * 5.8} 150 150)`}
-								/>
-							))}
-						</svg>
-						<div className="tag">
-							<BookOpen size={16} />
-							{t("module")}
-							<span>·</span>
-							{t("lesson")}
-						</div>
+						<SymbolIcon className="hero-symbol" size={66} aria-hidden="true" />
+						<div className="eyebrow">{t("continue")}</div>
 						<h2>{t(track)}</h2>
 						<div className="tag">
-							<Clock3 size={15} />
-							{t("minutes")}
+							{t("module")} · {t("lesson")}
 						</div>
-						<Link className="action" to="/app/$page" params={{ page: "learn" }}>
-							{t("continue")}
-							<ArrowRight size={17} />
-						</Link>
+						<div className="between">
+							<Link
+								className="action"
+								to="/app/$page"
+								params={{ page: "learn" }}
+							>
+								<CirclePlay size={18} />
+								{t("resume")}
+							</Link>
+							<small>{t("minutes")}</small>
+						</div>
 					</article>
 					<section className="panel">
 						<h2>{t("today")}</h2>
@@ -275,9 +269,11 @@ function Staff({ role, page }: { role: Role; page: Page }) {
 	const { t: s } = useTranslation();
 	const [offset, setOffset] = useState(0);
 	const [query, search] = useState("");
+	const [sort, order] = useState(0);
 	const items = pages(role).filter(
 		(k) => k !== page && s(k).toLowerCase().includes(query.toLowerCase()),
 	);
+	if (sort) items.sort((a, b) => sort * s(a).localeCompare(s(b)));
 	const data = items.slice(offset, offset + 4).map((item) => ({ item }));
 	const table = useTable({
 		features: {},
@@ -302,10 +298,29 @@ function Staff({ role, page }: { role: Role; page: Page }) {
 					/>
 				</div>
 				{items.length ? (
-					<table>
+					<table className="responsive-list">
 						<thead>
 							<tr>
-								<th>{t("section")}</th>
+								<th
+									aria-sort={
+										sort === 0
+											? "none"
+											: sort === 1
+												? "ascending"
+												: "descending"
+									}
+								>
+									<button
+										type="button"
+										aria-label={s("sort")}
+										onClick={() => {
+											order(sort === 1 ? -1 : 1);
+											setOffset(0);
+										}}
+									>
+										{t("section")} {sort === 1 ? "↑" : sort === -1 ? "↓" : "↕"}
+									</button>
+								</th>
 								<th>{s("role")}</th>
 								<th>
 									<span className="sr-only">{t("open")}</span>

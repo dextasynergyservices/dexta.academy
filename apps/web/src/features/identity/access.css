@@ -1,0 +1,317 @@
+.access {
+	min-height: 100svh;
+	display: grid;
+	align-content: center;
+	justify-items: center;
+	gap: 8px;
+	padding: max(16px, env(safe-area-inset-top)) 16px
+		max(8px, env(safe-area-inset-bottom));
+}
+.access-layout {
+	position: relative;
+	display: grid;
+	width: min(100%, 480px);
+	gap: 12px;
+	grid-template-columns: minmax(0, 1fr);
+}
+.access-intro,
+.access-panel {
+	padding: clamp(20px, 5.65vw, 44px);
+	border-radius: 20px;
+}
+.access-intro {
+	background: #0a0a0b;
+	position: relative;
+	overflow: hidden;
+	isolation: isolate;
+	color: var(--on-feature);
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	gap: 44px;
+}
+.access-intro .brand-inline {
+	font-family: "Plus Jakarta Sans", sans-serif;
+	font-size: 20px;
+	font-weight: 800;
+	letter-spacing: -0.06em;
+	gap: 7px;
+}
+.access-intro .brand-mark {
+	background: var(--on-feature);
+	color: var(--feature);
+}
+.access-motto {
+	text-transform: uppercase;
+	font-size: 12px;
+	font-weight: 700;
+	letter-spacing: 0.075em;
+	color: var(--feature-detail);
+}
+.access-title {
+	font:
+		500 clamp(36px, 3.4vw, 48px) / 1.04 "Fraunces",
+		Georgia,
+		serif;
+	letter-spacing: -0.05em;
+	max-width: 100%;
+	color: inherit;
+	margin: 8px 0 12px;
+	text-wrap: pretty;
+}
+.access-detail {
+	color: inherit;
+	font-size: clamp(14px, 1.4vw, 18px);
+	font-weight: 500;
+}
+.access-light {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	overflow: hidden;
+	z-index: -1;
+	background:
+		radial-gradient(ellipse at 105% 0%, #333337, transparent 58%),
+		linear-gradient(140deg, #171719, transparent 56%);
+}
+.access-light::before,
+.access-light::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	mask-image: radial-gradient(
+		ellipse 113% 104% at 0 0,
+		transparent 78%,
+		#0002 91%,
+		#0007 96%,
+		black 99.8%,
+		transparent 100%,
+		#0002 104%,
+		transparent 115%
+	);
+}
+.access-light::before {
+	background: linear-gradient(
+		125deg,
+		transparent 44%,
+		#ffffff12 60%,
+		#ffffff64 80%,
+		#ffffff12
+	);
+}
+.access-light::after {
+	background:
+		linear-gradient(
+			115deg,
+			transparent 40%,
+			#ffffff50 47%,
+			#fff 50%,
+			#ffffff50 53%,
+			transparent 60%
+		)
+		34% 0 / 230% 100%;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.access-light::after {
+		animation: access-flow 9s ease-in-out infinite alternate;
+	}
+}
+@keyframes access-flow {
+	from {
+		background-position: 10% 0;
+		opacity: 0.12;
+	}
+	50% {
+		opacity: 0.95;
+	}
+	to {
+		background-position: 75% 0;
+		opacity: 0.18;
+	}
+}
+.access-intro .brand {
+	align-self: flex-start;
+	min-height: 36px;
+}
+.access-copy {
+	margin-block: auto;
+}
+
+.access-panel {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-width: 0;
+}
+.access-panel h1 {
+	font-size: clamp(31px, 3vw, 40px);
+	letter-spacing: -0.045em;
+}
+.access-panel p {
+	margin-top: 10px;
+}
+.access-panel form {
+	margin-top: 26px;
+	gap: 16px;
+}
+.access-panel label {
+	gap: 7px;
+}
+.access-panel input:not([type="checkbox"]),
+.access-panel textarea {
+	font-size: 1rem;
+	font-weight: 400;
+	min-height: 46px;
+	border-color: color-mix(in srgb, var(--ring) 58%, var(--card));
+}
+.access-panel input::placeholder {
+	color: var(--muted-foreground);
+	font-size: 14px;
+}
+.password-field > div {
+	position: relative;
+	margin-top: 7px;
+}
+.access-panel .password-field input {
+	padding-right: 48px;
+}
+.password-field button {
+	position: absolute;
+	right: 1px;
+	top: 1px;
+	color: var(--muted-foreground);
+}
+.access-panel .action {
+	width: 100%;
+	justify-content: center;
+}
+.access-panel .action:disabled {
+	opacity: 0.77;
+}
+.access-check,
+.access-panel output:not(:empty) {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13px;
+	line-height: 1.5;
+}
+.access-panel output:not(:empty) {
+	background: var(--muted);
+	border-radius: 10px;
+	padding: 12px;
+	margin-top: 16px;
+	color: var(--foreground);
+}
+.access-check {
+	color: var(--muted-foreground);
+}
+.access-links {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	column-gap: 18px;
+	margin-top: 8px;
+}
+.access-links :is(a, button),
+.access-settings {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 13px;
+	font-weight: 600;
+	text-align: center;
+}
+.access-links button {
+	color: var(--muted-foreground);
+}
+.access-links :is(a, button):hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.access-settings {
+	position: absolute;
+	z-index: 1;
+	top: 14px;
+	right: 16px;
+	padding: 0 12px;
+	gap: 8px;
+	border-radius: 12px;
+	color: var(--on-feature);
+	background: #ffffff0d;
+	border: 1px solid #ffffff26;
+}
+.access-settings:hover {
+	background: #ffffff20;
+}
+.access-settings:focus-visible {
+	outline-color: currentColor;
+}
+@media (max-width: 849px) {
+	.access-light {
+		mask-image: linear-gradient(90deg, #0004 30%, #0005 72%, black 94%);
+	}
+	.access-light::before,
+	.access-light::after {
+		inset: 0 -4% -14% 0;
+	}
+	.access-settings span {
+		display: none;
+	}
+}
+@media (min-width: 850px) {
+	.access-settings {
+		top: 16px;
+		right: 20px;
+		color: var(--muted-foreground);
+		background: transparent;
+		border-color: transparent;
+	}
+	.access-settings:hover {
+		background: var(--muted);
+		color: var(--foreground);
+	}
+
+	.access-copy {
+		margin-bottom: auto;
+		padding-bottom: 36px;
+	}
+	.access-title {
+		font-size: clamp(46px, 4.8vw, 66px);
+		letter-spacing: -0.055em;
+		margin-block: 16px 20px;
+	}
+	.access-intro .brand-inline {
+		font-size: 23px;
+	}
+	.access-layout {
+		width: min(100%, 1060px);
+		grid-template-columns: 1.05fr 1fr;
+		gap: 20px;
+	}
+	.access-intro,
+	.access-panel {
+		padding: clamp(32px, 3.5vw, 48px);
+	}
+	.access-panel {
+		padding-top: 80px;
+	}
+	.access-intro {
+		min-height: 550px;
+	}
+}
+@media (max-width: 480px) {
+	.access-title {
+		font-size: 38px;
+	}
+	.access-intro {
+		gap: 36px;
+	}
+	.access-links {
+		flex-direction: column;
+	}
+	.access-panel {
+		padding-inline: clamp(14px, calc((100vw - 316px) / 2), 22px);
+	}
+}

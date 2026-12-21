@@ -9,8 +9,27 @@ export default async function startServer() {
 	);
 	const server = spawn(
 		process.execPath,
-		[cli, "--host", "127.0.0.1", "--port", "5199", "--strictPort"],
-		{ windowsHide: true, stdio: "inherit" },
+		[
+			cli,
+			"--host",
+			"127.0.0.1",
+			"--port",
+			"5199",
+			"--strictPort",
+			"--bypass-lock",
+		],
+		{
+			windowsHide: true,
+			stdio: "inherit",
+			env: {
+				...process.env,
+				DEXTA_E2E: "true",
+				VITE_SENTRY_DSN: "",
+				VITE_TURNSTILE_SITE_KEY: "",
+				VITE_API_BASE_URL: "",
+				VITE_WORKSPACE_PREVIEW: "true",
+			},
+		},
 	);
 	const stop = () => {
 		if (server.exitCode === null) server.kill();

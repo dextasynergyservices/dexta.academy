@@ -18,6 +18,10 @@
 !packages/*/src/**
 !packages/db/drizzle/
 !packages/db/drizzle/**
+# Local tooling is never needed in the API build or runtime.
+apps/*/scripts/
+apps/api/src/export-openapi.ts
+packages/db/src/seed.ts
 **/node_modules
 **/dist
 **/.env*

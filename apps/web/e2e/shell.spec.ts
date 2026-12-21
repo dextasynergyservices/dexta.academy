@@ -42,12 +42,33 @@ test("responsive role previews", async ({ page }) => {
 		await expect(page.locator("h1")).toBeVisible();
 		if (role !== "learner")
 			await expect(page.locator("tbody tr").first()).toBeVisible();
-		for (const width of [360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
-			await page.setViewportSize({ width, height: 900 });
-			expect(
-				await page.evaluate(() => document.documentElement.scrollWidth),
-				role,
-			).toBeLessThanOrEqual(width);
+		for (const colorScheme of ["light", "dark"] as const) {
+			await page.emulateMedia({ colorScheme });
+			await expect
+				.poll(() =>
+					page.locator("html").evaluate((el) => el.classList.contains("dark")),
+				)
+				.toBe(colorScheme === "dark");
+			for (const width of [360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+				await page.setViewportSize({ width, height: 900 });
+				if ([360, 1440].includes(width))
+					await page.screenshot({
+						path: `../../docs/evidence/v15/${role}-${colorScheme}-${width}.png`,
+					});
+				expect(
+					await page.evaluate(() => document.documentElement.scrollWidth),
+					role,
+				).toBeLessThanOrEqual(width);
+			}
+		}
+		if (role !== "learner") {
+			await page.setViewportSize({ width: 390, height: 844 });
+			await page.getByRole("button", { name: "More", exact: true }).click();
+			await expect(
+				page.getByRole("dialog").getByRole("link").first(),
+			).toBeVisible();
+			await page.keyboard.press("Escape");
+			await expect(page.getByRole("dialog")).toHaveCount(0);
 		}
 	}
 	expect(errors).toEqual([]);
@@ -56,7 +77,7 @@ test("switches theme and preview language, restores a local practice draft", asy
 	page,
 }) => {
 	await page.goto("/");
-	await page.getByRole("link", { name: "Continue learning" }).click();
+	await page.getByRole("link", { name: "Resume lesson" }).click();
 	await page.locator("textarea").fill("Synthetic reflection");
 	await page.context().setOffline(true);
 	await expect(page.locator("textarea")).toBeHidden();
@@ -89,4 +110,82 @@ test("rejects out-of-scope pages and recovers from failures", async ({
 	await page.getByLabel("Preview state").selectOption("error");
 	await page.getByRole("button", { name: "Try again" }).click();
 	await expect(page.locator("h1")).toBeVisible();
+});
+test("design specimens, responsive controls and synthetic tracks", async ({
+	page,
+}) => {
+	await page.goto("/app/catalog");
+	await expect(
+		page.getByRole("heading", { name: "Design system" }),
+	).toBeVisible();
+	for (const colorScheme of ["light", "dark"] as const) {
+		await page.emulateMedia({ colorScheme });
+		for (const width of [360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
+			await page.setViewportSize({ width, height: 860 });
+			await page.evaluate(() => document.fonts.ready);
+			expect(
+				await page
+					.locator("main")
+					.evaluate((el) => el.scrollWidth <= el.clientWidth),
+			).toBe(true);
+			if (width === 360 || width === 1280)
+				await page.screenshot({
+					path: `../../docs/evidence/v15/catalog-${colorScheme}-${width}.png`,
+				});
+		}
+	}
+	await page.getByRole("button", { name: "Check form" }).click();
+	await expect(page.locator("#catalog-search")).toBeFocused();
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/app/profile");
+	for (const track of ["engineering", "product", "graphics"]) {
+		await page.getByRole("combobox", { name: "Track" }).selectOption(track);
+		await expect(page.getByRole("combobox", { name: "Track" })).toHaveValue(
+			track,
+		);
+		const selected = await page
+			.locator("main select")
+			.first()
+			.locator("option:checked")
+			.innerText();
+		await page.locator(".bottom a").first().click();
+		await expect(page.locator(".meta span").first()).toHaveText(selected);
+		await expect(page.locator("main h1")).toBeVisible();
+		await page.screenshot({
+			path: `../../docs/evidence/v15/track-${track}.png`,
+		});
+		await page.locator(".bottom a").last().click();
+	}
+});
+test("state recovery, keyboard menu and sorting", async ({ page }) => {
+	await page.goto("/admin/admin/overview");
+	await page.getByRole("button", { name: "Sort by section" }).click();
+	await expect(page.locator("th").first()).toHaveAttribute(
+		"aria-sort",
+		"ascending",
+	);
+	const trigger = page.locator("tbody button").first();
+	await trigger.focus();
+	await page.keyboard.press("Enter");
+	await expect(page.getByRole("dialog")).toBeVisible();
+	await page.keyboard.press("Escape");
+	await expect(trigger).toBeFocused();
+	for (const state of [
+		"loading",
+		"empty",
+		"offline",
+		"restricted",
+		"closed",
+		"error",
+	]) {
+		await page.getByRole("button", { name: "Preview role" }).click();
+		await page.getByLabel("Preview state").selectOption(state);
+		if (state === "loading")
+			await expect(page.locator('main [aria-busy="true"]')).toBeVisible();
+		else await expect(page.locator('main [aria-live="polite"]')).toBeVisible();
+		await page.screenshot({
+			path: `../../docs/evidence/v15/state-${state}.png`,
+		});
+		await page.goto("/admin/admin/overview");
+	}
 });

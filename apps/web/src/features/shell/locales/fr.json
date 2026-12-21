@@ -1,5 +1,6 @@
 {
 	"brand": "DEXTA Academy",
+	"signOut": "Déconnexion",
 	"title": "Académie",
 	"preview": "Aperçu de l’espace",
 	"workspace": "Espace",
@@ -81,5 +82,18 @@
 	"invalid": "Vérifiez les champs.",
 	"failed": "Échec de l’enregistrement. Réessayez.",
 	"previewHint": "Données fictives · Aperçu local",
-	"notFound": "Page introuvable"
+	"notFound": "Page introuvable",
+	"catalog": "Système de conception",
+	"date": "Date",
+	"surface": "Surface en relief · coins arrondis",
+	"validate": "Vérifier le formulaire",
+	"valid": "Formulaire de démonstration valide. Aucun envoi.",
+	"hintLabel": "À propos de cet exemple",
+	"update": "Mise à jour disponible",
+	"updateHint": "Recharger pour mettre à jour ? Enregistrez vos changements avant de continuer.",
+	"install": "Installer Academy",
+	"installHint": "Si disponible, choisissez Installer ou Ajouter à l’écran d’accueil dans le navigateur. Les données privées nécessitent une connexion.",
+	"sort": "Trier par rubrique",
+	"sessionExpired": "Session terminée. Reconnectez-vous.",
+	"approveAction": "Confirmer"
 }

@@ -2,10 +2,15 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import type shell from "./features/shell/locales/en.json";
 import type home from "./features/home/locales/en.json";
+import type identity from "./features/identity/locales/en.json";
 declare module "i18next" {
 	interface CustomTypeOptions {
 		defaultNS: "shell";
-		resources: { shell: typeof shell; home: typeof home };
+		resources: {
+			shell: typeof shell;
+			home: typeof home;
+			identity: typeof identity;
+		};
 	}
 }
 const bundles = import.meta.glob<{ default: Record<string, string> }>(

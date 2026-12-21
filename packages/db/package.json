@@ -10,6 +10,18 @@
 		}
 	},
 	"scripts": {
-		"build": "tsc -p tsconfig.json"
+		"build": "tsc -p tsconfig.json",
+		"db:generate": "drizzle-kit generate",
+		"db:migrate": "bun run build && node --env-file-if-exists=.env dist/migrate.js",
+		"db:seed": "bun run build && node --env-file-if-exists=../../apps/api/.env --env-file-if-exists=.env dist/seed.js"
+	},
+	"dependencies": {
+		"drizzle-orm": "0.45.4",
+		"pg": "8.23.1"
+	},
+	"devDependencies": {
+		"better-auth": "1.7.30",
+		"@types/pg": "8.23.1",
+		"drizzle-kit": "0.31.11"
 	}
 }

@@ -61,6 +61,7 @@
 	"retry": "Try again",
 	"back": "Back to home",
 	"login": "Sign in",
+	"signOut": "Sign out",
 	"invite": "Accept invitation",
 	"reset": "Reset password",
 	"auth": "Access is by invitation. Account setup will be available when your program opens.",
@@ -81,5 +82,18 @@
 	"invalid": "Check the highlighted fields.",
 	"failed": "Couldn’t save. Try again.",
 	"previewHint": "Sample data · Local preview only",
-	"notFound": "Page not found"
+	"notFound": "Page not found",
+	"catalog": "Design system",
+	"date": "Date",
+	"surface": "Raised surface · rounded corners",
+	"validate": "Check form",
+	"valid": "Sample form is valid. Nothing was submitted.",
+	"hintLabel": "About this example",
+	"update": "Update available",
+	"updateHint": "Reload to update? Save any unsent changes first.",
+	"install": "Install Academy",
+	"installHint": "If available, choose Install app or Add to Home Screen in your browser menu. Private data requires a connection.",
+	"sort": "Sort by section",
+	"sessionExpired": "Session ended. Sign in again.",
+	"approveAction": "Confirm"
 }
