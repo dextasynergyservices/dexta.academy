@@ -2,7 +2,7 @@
 
 ## Local startup
 
-Start Docker Desktop or the Docker engine. Use Bun 1.3.14 and Node 26.15.0 on the host. From the repository root, install dependencies and hooks once.
+Start Docker Desktop or the Docker engine. Use Bun 1.3.14 and Node 26.15.1 on the host. From the repository root, install dependencies and hooks once.
 
 ```sh
 bun install --frozen-lockfile
