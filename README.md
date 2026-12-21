@@ -11,7 +11,19 @@ bunx --no-install lefthook install
 
 Run `docker compose up` from the root for local PostgreSQL. In a second terminal run `bun run dev` from the root for the API at http://localhost:3000 and Vite at http://localhost:5173. The web client defaults to the local API in development. Set VITE_API_BASE_URL to override it.
 
-PostgreSQL 17 listens on 127.0.0.1:5432. The local connection strings in `apps/api/.env.example` match Compose. Use only synthetic development data. To customize the development password, set DEXTA_LOCAL_DB_PASSWORD before first initialization and update both local connection strings. The named volume retains the database across `docker compose down`. Changing this variable later does not reset the stored password. Application database access and migrations are Phase 2 work.
+PostgreSQL 17 listens on 127.0.0.1:5432. The local connection strings in `apps/api/.env.example` match Compose. Use only synthetic development data. To customize the development password, set DEXTA_LOCAL_DB_PASSWORD before first initialization and update both local connection strings. The named volume retains the database across `docker compose down`. Changing this variable later does not reset the stored password. Before starting the API, configure apps/api/.env, packages/db/.env and apps/web/.env from the adjacent examples. Use the same database for the migration and runtime connections. Keep the direct URL in the migration environment only for shared deployments. Set a unique random BETTER_AUTH_SECRET of at least 32 characters. Configure matching Turnstile keys when testing the live widget. Leave Resend disabled for synthetic fixtures.
+
+```sh
+bun run db:migrate
+bun run db:seed
+bun run dev
+```
+
+Open [local sign-in](http://localhost:5173/login) with `learner@example.invalid` and the value of `DEV_SEED_PASSWORD` in the ignored file `packages/db/.env.seed`. Staff addresses use `mentor`, `evaluator`, `lead`, `admin` and `talent` at the same domain. All six accounts start verified. Rerunning the seed preserves existing passwords and MFA. Unenrolled staff fixtures can sign in with their password under the local conditions below. To test enrollment, set `DEV_REQUIRE_SEED_MFA=true` in `apps/api/.env` and restart the API. Once enrolled, an account still requires its authenticator. Store recovery codes privately.
+
+Leave both Turnstile keys empty to sign in with these fixtures in development. The API requires a direct loopback connection, localhost or loopback origins and a local `dexta` database. Other accounts and protected flows still require Turnstile. No email is sent for seeded sign-in. Keep `VITE_WORKSPACE_PREVIEW` disabled for real sessions.
+
+Use Access as admin or Cohorts as lead for CSV previews and invitations. Use Projects as learner for files and Reviews as admin for quarantine. See [provider setup and verification](docs/api/phase-2.md).
 
 Stop the host apps with Ctrl+C and the database with `docker compose down`. For an isolated API image check with the host API stopped, explicitly run `docker compose up --build api`. Stop it with `docker compose stop api`.
 
@@ -19,16 +31,16 @@ The root bun.lock is the only dependency lockfile. Use exact Bun installs in the
 
 ## Phase 1 preview
 
-Development opens the synthetic learner dashboard. Choose the role control in the header for each of the six shells and state previews. Use Profile to switch tracks. Search pages via Ctrl/Cmd+K. Preferences persist theme and language. French is available for development review only. The lesson preview keeps practice reflections in a separate local demo scope. Use synthetic text only.
+Set VITE_WORKSPACE_PREVIEW=true in local web development to open the synthetic learner dashboard. Choose the role control in the header for each of the six shells and state previews. Use Profile to switch tracks. Search pages via Ctrl/Cmd+K. Preferences persist theme and language. French is available for development review only. The lesson preview keeps practice reflections in a separate local demo scope. Use synthetic text only.
 
-Production serves an invitation-only placeholder and restricts workspace routes until server authorization is available. There is no sign-in or durable learning service in Phase 1. The PWA caches the static shell and versioned assets only. Close all app tabs to activate a waiting update. Clear scoped drafts when an account or enrollment changes in Phase 2.
+By default the client opens sign-in. Private workspaces check the current session and grants. The PWA caches the static shell and versioned assets only. Close all app tabs to activate a waiting update. Signing in and signing out clear local drafts.
 
 ## Workspaces and contracts
 
 - apps/web owns React, TanStack Router, UI and localized route features. Vite generates src/routeTree.gen.ts. Regenerate after route changes and commit the resulting tree.
 - apps/api owns the HTTP boundary, telemetry and health module. Use an exact WEB_ORIGIN and keep TRUST_PROXY_HOPS at zero unless the trusted ingress chain is known. The development API exposes /api/docs and /api/openapi.json on loopback only. Production disables both.
 - packages/contracts contains browser-safe Zod contracts and generated OpenAPI types. After API changes, run `bun run api:generate`, review and stage both `docs/api/openapi.json` and `packages/contracts/src/openapi.gen.ts`, then run `bun run api:check`.
-- packages/db and packages/email are server-only. Migrations, real email delivery, authentication and persistent data belong to Phase 2.
+- packages/db and packages/email are server-only. Run migrations explicitly before readiness checks.
 
 ## Verification
 
@@ -52,7 +64,7 @@ The last command needs Playwright Chromium. Install a matching browser with `bun
 
 ## Operations
 
-Production uses the Dockerfile for the Render API and managed Neon PostgreSQL with separate pooled runtime and direct migration URLs. Local Compose credentials are development-only. The host build `bun run build` produces static web artifacts in `apps/web/dist` for Render. /health/live is independent of data services. /health/ready currently covers application startup only. Add a bounded database check during Phase 2.
+Production uses the Dockerfile for the Render API and managed Neon PostgreSQL with separate pooled runtime and direct migration URLs. Local Compose credentials are development-only. The host build `bun run build` produces static web artifacts in `apps/web/dist` for Render. /health/live is independent of data services. /health/ready checks the application lifecycle and queries the profiles table through the bounded pool.
 
 Use JSON stdout in production and pino-pretty during host development. Correlate requests with X-Request-Id. Avoid bodies, credentials, personal data and raw URLs in logs. Configure separate staging web and API Sentry projects and release SHAs using each app's example variables. Never put upload credentials in VITE_ variables. Only a trusted release build may supply SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT. Upload API maps from apps/api with `bun run sentry:maps` and matching SENTRY_RELEASE. The web plugin uploads hidden maps and removes them from dist when configured.
 
@@ -69,3 +81,9 @@ Before promotion, use controlled synthetic errors to confirm one event in each p
 For staging, record the project owner, monthly error and trace allowances, current usage, retention, alert recipient and escalation path before enabling collection. These values depend on the selected account and remain unconfirmed. Estimate trace use from eligible requests and navigations multiplied by 0.05, then verify against actual billed units. Reduce sampling or disable tracing if the forecast exceeds the approved allowance. Keep secrets in the release environment.
 
 Use separate staging projects for API and web with the same release SHA. Configure issue alerts for regressions and sustained errors. Trigger one controlled synthetic exception per app in an isolated staging session, then check the release, original source location, sanitized payload, API request ID and recipient acknowledgement. Record results without personal data. If an event exposes sensitive data, disable the affected DSN and investigate before restoring it.
+
+## Frontend verification
+
+Use the existing development preview flag to open /app/catalog locally. It exercises typography, form validation, settings, feedback and skeletons. Playwright runs independently on port 5199 and records synthetic screenshots under docs/evidence/v15. Keep evidence private. Production builds exclude the fixture switcher and catalog.
+
+Route modules under apps/web/src/routes compose feature screens. Keep shared primitives under components/ui, translated copy under feature locales and server operations behind the typed client. The API owns authorization and persistence. Map each change to the original task, requirement and applicable UI IDs in the [engineering template](.github/ISSUE_TEMPLATE/engineering.md).

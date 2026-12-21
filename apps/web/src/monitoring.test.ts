@@ -31,6 +31,14 @@ it("strips sensitive exception and trace data before transport", async () => {
 				],
 			},
 		};
+		const requestId = crypto.randomUUID();
+		expect(
+			options.beforeSend({ ...event, tags: { requestId, private: marker } })
+				.tags,
+		).toEqual({ requestId });
+		expect(
+			options.beforeSend({ ...event, tags: { requestId: marker } }).tags,
+		).toBeUndefined();
 		const error = options.beforeSend(event);
 		expect(JSON.stringify(error)).not.toContain(marker);
 		expect(error.exception.values[0].stacktrace.frames[0]).toMatchObject({

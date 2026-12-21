@@ -19,4 +19,16 @@ The root pins TypeScript 5.9.3 for openapi-typescript 7.13.0. Generation failed 
 
 The development-only @oasdiff/oasdiff 1.46.0 CLI compares published OpenAPI contracts by compatibility instead of raw JSON equality. The root lockfile pins platform binaries. External reference resolution is disabled during comparison. Recheck the error-level rules and platform packages on upgrades.
 
-Pending verification includes the full workspace dependency inventory, exact pins for scaffold dependencies, Better Auth and WebSocket compatibility, provider SDK choices, and a GitHub-hosted PR run.
+Pending verification includes the full workspace dependency inventory, exact pins for scaffold dependencies, WebSocket compatibility, live provider integration, and a GitHub-hosted PR run.
+
+## Phase 2 local compatibility
+
+Better Auth, its CLI and Drizzle adapter use 1.7.30. Nest forwards allowlisted requests to the Fetch handler and preserves multiple cookies. Better Auth owns the generated identity tables and TOTP plugin. The isolated tests use @better-auth/utils 0.5.2. PostgreSQL uses pg and @types/pg 8.23.1, Drizzle ORM 0.45.4 and Drizzle Kit 0.31.11.
+
+The R2 client and presigner use AWS SDK 3.1192.0. The offline inspection helper uses file-type 22.3.0. Mail uses Resend 6.48.0, React Email components 1.0.12 and render 2.3.2. The web Turnstile widget uses @marsidev/react-turnstile 1.7.0. See the workspace manifests and bun.lock for resolution details.
+
+## Frontend execution revision
+
+The existing web preset is shadcn base-nova with Base UI, neutral tokens, CSS variables and Lucide icons. The local browser harness uses Playwright 1.66.0 with Chromium and Vite 8.4.4. Preview-only role fixtures use a separate test cache. Verify Safari, Firefox and installed mobile behavior manually before the release gate.
+
+Only public configuration belongs under VITE_. The web client may receive its API origin, public Turnstile site key, monitoring DSN and release metadata. Database URLs, auth secrets, R2 and Resend credentials and private monitoring tokens stay outside the client bundle.

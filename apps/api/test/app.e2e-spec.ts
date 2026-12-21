@@ -16,7 +16,7 @@ describe("API boundary", () => {
 	});
 	it.each([
 		["/health/live", "ok"],
-		["/health/ready", "ready"],
+		...(process.env.DATABASE_URL ? [["/health/ready", "ready"]] : []),
 	])("uncached %s", async (path, status) => {
 		await request(app.getHttpServer())
 			.get(path)

@@ -1,1 +1,9 @@
-{ "preview": "Open DEXTA Academy" }
+{
+	"preview": "Open DEXTA Academy",
+	"invite": "Accept your DEXTA Academy invitation",
+	"verify": "Verify your email address",
+	"reset": "Reset your password",
+	"deadline": "A deadline is approaching",
+	"feedback": "Feedback is available",
+	"note": "Open your secure workspace for details. If you did not expect this message, ignore it."
+}

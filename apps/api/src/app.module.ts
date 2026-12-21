@@ -5,6 +5,10 @@ import { SentryModule } from "@sentry/nestjs/setup";
 import { LoggerModule } from "nestjs-pino";
 import { config } from "./config.js";
 import { HealthModule } from "./modules/health/health.module.js";
+import { DatabaseModule } from "./database.module.js";
+import { MailModule } from "./modules/mail/mail.module.js";
+import { IdentityModule } from "./modules/identity/identity.module.js";
+import { FilesModule } from "./modules/files/files.module.js";
 
 const env = config(process.env);
 @Module({
@@ -53,13 +57,17 @@ const env = config(process.env);
 					remove: true,
 				},
 				transport:
-					env.NODE_ENV === "development"
+					env.NODE_ENV === "development" && process.env.LOG_JSON !== "true"
 						? { target: "pino-pretty" }
 						: undefined,
 			},
 		}),
 		ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
 		HealthModule,
+		DatabaseModule,
+		MailModule,
+		IdentityModule,
+		FilesModule,
 	],
 	providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

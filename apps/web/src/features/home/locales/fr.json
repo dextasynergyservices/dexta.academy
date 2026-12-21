@@ -41,5 +41,6 @@
 	"action": "Actions pour {{name}}",
 	"lessons": "12 leçons sur 30",
 	"sampleDate": "Calendrier fictif",
-	"saveDraft": "Enregistrer le brouillon"
+	"saveDraft": "Enregistrer le brouillon",
+	"resume": "Reprendre la leçon"
 }

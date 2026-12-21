@@ -1,4 +1,5 @@
 import { z } from "zod";
+export * from "./identity.js";
 import createClient from "openapi-fetch";
 import type { paths } from "./openapi.gen.js";
 

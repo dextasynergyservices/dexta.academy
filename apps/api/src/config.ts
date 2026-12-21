@@ -13,6 +13,13 @@ const schema = z.object({
 		.default("development"),
 	PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 	WEB_ORIGIN: origin,
+	FILE_MAX_BYTES: z.coerce.number().int().positive().max(25000000).optional(),
+	FILE_USER_BYTES: z.coerce
+		.number()
+		.int()
+		.positive()
+		.max(2000000000)
+		.optional(),
 	LOG_LEVEL: z
 		.enum(["trace", "debug", "info", "warn", "error", "fatal", "silent"])
 		.default("info"),
@@ -22,6 +29,20 @@ const schema = z.object({
 	SENTRY_ENVIRONMENT: z.string().optional(),
 });
 export function config(env: NodeJS.ProcessEnv) {
+	if (env.NODE_ENV === "production" && env.WEB_ORIGIN && !env.DATABASE_URL)
+		throw Error("DATABASE_URL required");
+	if (
+		env.NODE_ENV === "production" &&
+		env.DATABASE_URL &&
+		(!env.BETTER_AUTH_URL?.startsWith("https://") ||
+			!env.WEB_ORIGIN?.startsWith("https://") ||
+			!env.BETTER_AUTH_SECRET ||
+			env.BETTER_AUTH_SECRET.length < 32 ||
+			!env.TURNSTILE_SECRET_KEY)
+	)
+		throw Error(
+			"HTTPS origins, Better Auth secret and Turnstile configuration required",
+		);
 	const result = schema.safeParse({
 		...env,
 		WEB_ORIGIN:

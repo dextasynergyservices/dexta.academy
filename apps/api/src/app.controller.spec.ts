@@ -1,4 +1,6 @@
 import { config } from "./config.js";
+import { DatabaseService } from "./database.js";
+import { vi } from "vitest";
 import { HealthService } from "./modules/health/health.service.js";
 import { ReadinessRepository } from "./modules/health/readiness.repository.js";
 import { ServiceUnavailableException } from "@nestjs/common";
@@ -18,11 +20,24 @@ describe("API bootstrap", () => {
 		repository.onModuleDestroy();
 		expect(repository.isReady()).toBe(false);
 	});
-	it("reports unavailable until startup completes", () => {
+	it("reports unavailable until startup and a database probe succeed", async () => {
 		const repository = new ReadinessRepository();
-		const service = new HealthService(repository);
-		expect(() => service.readiness()).toThrow(ServiceUnavailableException);
+		const storage = new DatabaseService();
+		const query = vi
+			.fn()
+			.mockRejectedValueOnce(Error("offline"))
+			.mockResolvedValue({});
+		vi.spyOn(storage, "db", "get").mockReturnValue({
+			pool: { query },
+		} as unknown as DatabaseService["db"]);
+		const service = new HealthService(repository, storage);
+		await expect(service.readiness()).rejects.toThrow(
+			ServiceUnavailableException,
+		);
 		repository.onApplicationBootstrap();
-		expect(service.readiness()).toEqual({ status: "ready" });
+		await expect(service.readiness()).rejects.toThrow(
+			ServiceUnavailableException,
+		);
+		expect(await service.readiness()).toEqual({ status: "ready" });
 	});
 });

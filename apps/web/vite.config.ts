@@ -13,6 +13,8 @@ const upload = Boolean(
 		process.env.VITE_SENTRY_RELEASE,
 );
 export default defineConfig({
+	cacheDir:
+		process.env.DEXTA_E2E === "true" ? "node_modules/.vite-e2e" : undefined,
 	plugins: [
 		tanstackRouter({ target: "react", autoCodeSplitting: true }),
 		react(),

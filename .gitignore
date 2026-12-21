@@ -45,3 +45,8 @@ test-results/
 
 PROGRESS.md
 AGENTS.md
+
+# One-off local Phase 2 verification helpers
+/apps/api/scripts/phase2-local.mjs
+/apps/api/scripts/inspect-fixture.mjs
+/apps/web/scripts/phase2-browser.mjs

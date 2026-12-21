@@ -39,6 +39,11 @@ export function initialize() {
 				release: event.release,
 				environment: event.environment,
 				exception: { values },
+				tags:
+					typeof event.tags?.requestId === "string" &&
+					/^[a-f0-9-]{36}$/i.test(event.tags.requestId)
+						? { requestId: event.tags.requestId }
+						: undefined,
 			};
 		},
 		beforeSendTransaction(event) {

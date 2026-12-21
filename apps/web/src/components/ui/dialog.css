@@ -1,0 +1,115 @@
+.dialog-shade,
+.dialog-viewport {
+	position: fixed;
+	inset: 0;
+	z-index: 50;
+}
+.dialog-shade {
+	background: rgb(0 0 0 / 36%);
+	opacity: calc(1 - var(--drawer-swipe-progress, 0));
+	transition: opacity 220ms ease;
+}
+.dialog-viewport {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	place-items: center;
+	pointer-events: none;
+}
+.dialog-surface {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	width: min(calc(100% - 32px), 384px);
+	max-height: 85dvh;
+	background: var(--card);
+	color: var(--foreground);
+	border-radius: 18px;
+	outline: none;
+	pointer-events: auto;
+	box-shadow:
+		0 12px 64px #0002,
+		0 0 0 1px var(--border);
+	font-size: 0.875rem;
+	transition:
+		transform 200ms ease,
+		opacity 200ms ease;
+}
+.dialog-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 16px;
+	padding: 20px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.dialog-shade:is([data-starting-style], [data-ending-style]),
+.dialog-surface:is([data-starting-style], [data-ending-style]) {
+	opacity: 0;
+}
+.dialog-surface:is([data-starting-style], [data-ending-style]) {
+	transform: scale(0.96);
+}
+.sheet-grip {
+	display: none;
+}
+@media (max-width: 649px) {
+	.dialog-viewport {
+		align-items: end;
+	}
+	.dialog-surface {
+		width: 100%;
+		max-height: min(92dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+		border-radius: 20px 20px 0 0;
+		transform: translateY(var(--drawer-swipe-movement-y, 0px));
+		transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+	}
+	.dialog-surface:is([data-starting-style], [data-ending-style]) {
+		transform: translateY(100%);
+		opacity: 1;
+	}
+	.dialog-surface[data-ending-style] {
+		transition-duration: calc(220ms * var(--drawer-swipe-strength, 1));
+	}
+	.dialog-surface[data-swiping],
+	.dialog-shade[data-swiping] {
+		transition: none;
+	}
+	.sheet-grip {
+		display: grid;
+		place-items: center;
+		flex: none;
+		height: 36px;
+		cursor: grab;
+		touch-action: none;
+		user-select: none;
+	}
+	.sheet-grip::before {
+		content: "";
+		width: 44px;
+		height: 5px;
+		border-radius: 8px;
+		background: var(--ring);
+	}
+	.sheet-grip:active {
+		cursor: grabbing;
+	}
+	.dialog-body {
+		padding: 0 20px calc(20px + env(safe-area-inset-bottom));
+	}
+	.dialog-body [data-slot="dialog-title"] {
+		font-size: 1.2rem;
+		font-weight: 750;
+		letter-spacing: -0.035em;
+	}
+	.dialog-body input,
+	.dialog-body select {
+		font-size: 1rem;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.dialog-shade,
+	.dialog-surface,
+	.dialog-surface[data-ending-style] {
+		transition: none;
+	}
+}
