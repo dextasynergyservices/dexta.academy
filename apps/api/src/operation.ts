@@ -1,3 +1,4 @@
+import { apiError } from "@dexta/pkg-contracts";
 import {
 	applyDecorators,
 	HttpCode,
@@ -5,18 +6,27 @@ import {
 } from "@nestjs/common";
 import {
 	ApiBody,
-	ApiOperation,
+	ApiCookieAuth,
 	ApiExtension,
 	ApiOkResponse,
-	ApiResponse,
-	ApiCookieAuth,
+	ApiOperation,
 	ApiParam,
+	ApiResponse,
 } from "@nestjs/swagger";
-import { apiError } from "@dexta/pkg-contracts";
-import { z } from "zod";
 import type { Request } from "express";
+import { z } from "zod";
+
 const schema = (type: z.ZodType) =>
 	z.toJSONSchema(type, { target: "openapi-3.0" }) as Record<string, unknown>;
+const standardError = apiError.extend({
+	code: apiError.shape.code.exclude(["ACTIVITY_CLOSED"]),
+});
+const activityWrites = new Set([
+	"syncProgress",
+	"startTest",
+	"saveAnswers",
+	"submitTest",
+]);
 export function input<T extends z.ZodType>(
 	type: T,
 	value: unknown,
@@ -84,7 +94,9 @@ export function operation(
 			ApiResponse({
 				status,
 				description: "Safe API error",
-				schema: schema(apiError),
+				schema: schema(
+					status === 409 && activityWrites.has(id) ? apiError : standardError,
+				),
 			}),
 		),
 	);

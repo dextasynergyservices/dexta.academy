@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { useTranslation } from "react-i18next";
 import { fileList, upload } from "@dexta/pkg-contracts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { z } from "zod";
 import { api } from "@/lib/api";
 import { checked } from "./client";
@@ -23,16 +23,16 @@ export function PrivateFiles({
 	const [uploading, mark] = useState(false);
 	const active = useRef<XMLHttpRequest | null>(null);
 	const refresh = useCallback(async () => {
-		const result = checked(await api.GET("/api/v1/files"));
+		const result = checked(
+			await api.GET("/api/v1/files", {
+				params: { query: { curriculum: curriculum || undefined } },
+			}),
+		);
 		setFiles(
 			fileList
 				.parse(result)
 				.files.filter((f) =>
-					admin
-						? Boolean(f.reviewKey)
-						: f.scope === scope &&
-							!!f.curriculum === curriculum &&
-							!f.reviewKey,
+					admin ? Boolean(f.reviewKey) : f.scope === scope && !f.reviewKey,
 				),
 		);
 	}, [scope, admin, curriculum]);

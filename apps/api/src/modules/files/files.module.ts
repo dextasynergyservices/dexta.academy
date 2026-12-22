@@ -1,26 +1,36 @@
+import * as c from "@dexta/pkg-contracts";
 import {
-	Module,
+	Body,
 	Controller,
 	Get,
-	Post,
-	Body,
-	Param,
 	Inject,
+	Module,
+	Param,
+	ParseBoolPipe,
 	ParseUUIDPipe,
+	Post,
+	Query,
 	Req,
 } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
-import * as c from "@dexta/pkg-contracts";
 import { input, operation } from "../../operation.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { FilesService } from "./files.service.js";
 import { R2 } from "./r2.js";
+
 @ApiTags("Files")
 @Controller("files")
 class FilesController {
 	constructor(@Inject(FilesService) private readonly files: FilesService) {}
 	@Get()
+	@ApiQuery({
+		name: "curriculum",
+		type: Boolean,
+		required: false,
+		description:
+			"List own curriculum uploads instead of personal files. Defaults to false. Admin quarantine includes both.",
+	})
 	@operation(
 		"listFiles",
 		"List up to 100 personal files or admin quarantine items",
@@ -30,8 +40,12 @@ class FilesController {
 		false,
 		true,
 	)
-	list(@Req() req: Request) {
-		return this.files.list(req);
+	list(
+		@Req() req: Request,
+		@Query("curriculum", new ParseBoolPipe({ optional: true }))
+		curriculum?: boolean,
+	) {
+		return this.files.list(req, curriculum);
 	}
 	@Post("initiate")
 	@operation(

@@ -1,12 +1,12 @@
+import type { review, upload } from "@dexta/pkg-contracts";
 import {
+	ConflictException,
+	ForbiddenException,
 	Inject,
 	Injectable,
-	ForbiddenException,
-	ConflictException,
 } from "@nestjs/common";
 import type { Request } from "express";
 import type { z } from "zod";
-import type { review, upload } from "@dexta/pkg-contracts";
 import { DatabaseService, record, token } from "../../database.js";
 import {
 	AuthorizationService as Access,
@@ -31,7 +31,7 @@ export class FilesService {
 			)
 		);
 	}
-	async list(req: Request) {
+	async list(req: Request, curriculum = false) {
 		const actor = await this.sessions.current(req);
 		const admin = Access.permits(actor, "", "review");
 		const scopes = actor.grants
@@ -41,8 +41,8 @@ export class FilesService {
 			)
 			.map((g) => g.scope);
 		const { rows } = await this.storage.db.pool.query(
-			`select id,curriculum,scope_id as scope,bytes,checksum,mime,state,attached_at is not null as attached,case when $3 and owner_id<>$1 and state='quarantine' then object_key end as "reviewKey" from stored_objects where (owner_id=$1 and (scope_id=any($2::uuid[]) or ($3 and curriculum))) or ($3 and state='quarantine' and owner_id<>$1) order by created_at desc limit 100`,
-			[actor.id, scopes, admin],
+			`select id,scope_id as scope,bytes,checksum,mime,state,attached_at is not null as attached,case when $3 and owner_id<>$1 and state='quarantine' then object_key end as "reviewKey" from stored_objects where (owner_id=$1 and curriculum=$4 and (scope_id=any($2::uuid[]) or ($3 and curriculum))) or ($3 and state='quarantine' and owner_id<>$1) order by created_at desc limit 100`,
+			[actor.id, scopes, admin, curriculum],
 		);
 		return {
 			files: rows.map(({ reviewKey, ...file }) =>

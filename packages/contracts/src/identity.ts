@@ -82,7 +82,6 @@ export const fileList = z.object({
 			mime: z.string(),
 			checksum: z.string(),
 			scope: z.uuid(),
-			curriculum: z.boolean().optional(),
 			attached: z.boolean(),
 			reviewKey: z.string().optional(),
 		}),
