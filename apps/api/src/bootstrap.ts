@@ -8,9 +8,9 @@ import type { NextFunction, Request, Response } from "express";
 import helmet from "helmet";
 import { Logger, PinoLogger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
-import { MailService } from "./modules/mail/mail.module.js";
 import { config } from "./config.js";
 import { reject, SafeErrors } from "./errors.js";
+import { MailService } from "./modules/mail/mail.module.js";
 
 export function contract(app: NestExpressApplication) {
 	const options = new DocumentBuilder()
@@ -24,6 +24,16 @@ export function contract(app: NestExpressApplication) {
 		.addTag("Health", "Operational status")
 		.addTag("Identity", "Invitations and membership")
 		.addTag("Files", "Private direct object transfers")
+		.addTag("Catalogue", "Programs and scoped learning tracks")
+		.addTag("Cohorts", "Cohort lifecycle, offerings and schedules")
+		.addTag("Enrollments", "Roster and cohort membership")
+		.addTag("Content", "Drafts and immutable teaching materials")
+		.addTag(
+			"Assessments",
+			"Assessment authoring, attempts, grading, evidence and rankings",
+		)
+		.addTag("Releases", "Availability and overrides")
+		.addTag("Learning", "Learner delivery and confirmed progress")
 		.build();
 	return SwaggerModule.createDocument(app, options);
 }
@@ -90,7 +100,7 @@ export async function createApp() {
 	app.enableCors({
 		origin: env.WEB_ORIGIN,
 		credentials: true,
-		exposedHeaders: ["X-Request-Id"],
+		exposedHeaders: ["X-Request-Id", "ETag"],
 	});
 	app.use((req: Request, res: Response, next: NextFunction) => {
 		if (req.path.startsWith("/api/"))

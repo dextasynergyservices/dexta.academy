@@ -1,0 +1,447 @@
+import {
+	type AcademicScope,
+	type Evaluation,
+	evidence,
+	objective,
+	type Review,
+	reviewQueue,
+} from "@dexta/pkg-contracts";
+import { ArrowLeft, FileText } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { api } from "@/lib/api";
+import { Catalogue } from "./builder";
+import { Scope } from "./common";
+import { QueueHeader, ReviewRow } from "./queue";
+export default function Reviews({
+	lead = false,
+	evaluator = false,
+	compact = false,
+}: {
+	lead?: boolean;
+	evaluator?: boolean;
+	compact?: boolean;
+}) {
+	return (
+		<Scope
+			queueRole={
+				compact ? undefined : lead ? "lead" : evaluator ? "evaluator" : "mentor"
+			}
+		>
+			{(s) => <Queue s={s} evaluator={evaluator} compact={compact} />}
+		</Scope>
+	);
+}
+function Queue({
+	s,
+	evaluator,
+	compact,
+}: {
+	s: AcademicScope;
+	evaluator: boolean;
+	compact: boolean;
+}) {
+	const { t } = useTranslation("assessments");
+	const [filter, set] = useState<"all" | "pending" | "reviewed">(
+		compact ? "pending" : "all",
+	);
+	const [page, go] = useState(0);
+	const [data, list] = useState<ReturnType<typeof reviewQueue.parse>>();
+	const [item, open] = useState<Review>();
+	const [tick, bump] = useState(0);
+	const [error, fail] = useState(false);
+	useEffect(() => {
+		let live = true;
+		list(undefined);
+		fail(false);
+		api
+			.POST("/api/v1/reviews/queue", {
+				body: { scope: s.scope, filter, page },
+				cache: tick ? "reload" : "no-store",
+			})
+			.then((r) => {
+				if (live) list(reviewQueue.parse(r.data));
+			})
+			.catch(() => {
+				if (live) fail(true);
+			});
+		return () => {
+			live = false;
+		};
+	}, [s.scope, page, filter, tick]);
+	async function inspect(id: string) {
+		try {
+			const r = await api.POST("/api/v1/reviews/{id}/evidence", {
+				params: { path: { id } },
+				body: { id: s.scope },
+				cache: "no-store",
+			});
+			open(evidence.parse(r.data));
+			fail(false);
+			window.scrollTo({ top: 0 });
+		} catch {
+			fail(true);
+		}
+	}
+	const refresh = () => {
+		open(undefined);
+		bump((n) => n + 1);
+	};
+	if (item) return <Editor item={item} s={s} back={refresh} />;
+	return (
+		<>
+			{compact && !evaluator && <h2>{t("queue")}</h2>}
+			{!compact && (
+				<QueueHeader
+					filter={filter}
+					change={(f) => {
+						go(0);
+						set(f);
+					}}
+				/>
+			)}
+			{error && (
+				<button type="button" onClick={refresh}>
+					{t("retry")}
+				</button>
+			)}
+			{!data && !error && <p>{t("loading")}</p>}
+			{data && (
+				<>
+					<div className="dashboard-list review-rows">
+						{!data.rows.length && <p>{t("clear")}</p>}
+						{data.rows.slice(0, compact ? 3 : 20).map((x) => (
+							<div key={x.id}>
+								<ReviewRow item={x} inspect={() => void inspect(x.id)} />
+								{!compact && !x.assignee && !!data.staff.length && (
+									<details className="assign-review">
+										<summary>{t("assign")}</summary>
+										<label>
+											{t("assign")}
+											<select
+												value=""
+												onChange={async (e) => {
+													try {
+														const r = await api.POST(
+															"/api/v1/reviews/{id}/assign",
+															{
+																params: { path: { id: x.id } },
+																body: {
+																	scope: s.scope,
+																	revision: x.revision,
+																	assignee: e.target.value,
+																},
+															},
+														);
+														if (!r.data) throw Error();
+														refresh();
+													} catch {
+														fail(true);
+													}
+												}}
+											>
+												<option value="">—</option>
+												{data.staff.map((u) => (
+													<option key={u.id} value={u.id}>
+														{u.name}
+													</option>
+												))}
+											</select>
+										</label>
+									</details>
+								)}
+							</div>
+						))}
+					</div>
+					{!compact && data.total > 20 && (
+						<div className="tools">
+							<button
+								type="button"
+								disabled={!page}
+								onClick={() => go(page - 1)}
+							>
+								{t("back")}
+							</button>
+							<button
+								type="button"
+								disabled={(page + 1) * 20 >= data.total}
+								onClick={() => go(page + 1)}
+							>
+								{t("next")}
+							</button>
+						</div>
+					)}
+				</>
+			)}
+			{evaluator && s.author && !compact && (
+				<details>
+					<summary>{t("catalogue")}</summary>
+					<Catalogue s={s} />
+				</details>
+			)}
+		</>
+	);
+}
+function EvidenceValue({ type, value }: { type: string; value: string }) {
+	if (["design", "coding", "external"].includes(type) && URL.canParse(value)) {
+		const url = new URL(value);
+		if (url.protocol === "https:" && !url.username && !url.password)
+			return (
+				<a
+					href={url.href}
+					target="_blank"
+					rel="noopener noreferrer"
+					className="under"
+				>
+					{url.href}
+				</a>
+			);
+	}
+	return value;
+}
+function Editor({
+	item: x,
+	s,
+	back,
+}: {
+	item: Review;
+	s: AcademicScope;
+	back: () => void;
+}) {
+	const { t } = useTranslation("assessments");
+	const manual = x.questions.filter((q) => !objective(q));
+	const [marks, mark] = useState(
+		x.draft?.marks.length
+			? x.draft.marks
+			: x.recommendation?.marks.length
+				? x.recommendation.marks
+				: manual.map((q) => ({
+						id: q.id,
+						levels: x.rubric?.body.criteria.map(() => -1) ?? [],
+					})),
+	);
+	const [feedback, write] = useState(
+		x.draft?.feedback ?? x.recommendation?.feedback ?? "",
+	);
+	const [reason, set] = useState("");
+	const [error, fail] = useState(false);
+	const [busy, wait] = useState(false);
+	const [dialog, show] = useState<"publish" | "proof">();
+	const proof = (
+		<div className="flow">
+			{x.questions.map((q) => (
+				<div key={q.id}>
+					<strong>{q.prompt}</strong>
+					<p className="submission-answer">
+						{objective(q) ? (
+							x.answers[q.id]
+								.split(",")
+								.map((i) => q.choices[Number(i)])
+								.join(", ")
+						) : (
+							<EvidenceValue type={q.type} value={x.answers[q.id]} />
+						)}
+					</p>
+				</div>
+			))}
+			<p>
+				{t("ai")} · {x.disclosure}
+			</p>
+		</div>
+	);
+	async function save(action: Evaluation["action"]) {
+		wait(true);
+		show(undefined);
+		try {
+			const r = await api.POST("/api/v1/reviews/{id}/evaluate", {
+				params: { path: { id: x.id } },
+				body: {
+					scope: s.scope,
+					revision: x.revision,
+					action,
+					feedback,
+					reason,
+					marks,
+				},
+			});
+			if (!r.data) throw Error();
+			back();
+		} catch {
+			fail(true);
+		} finally {
+			wait(false);
+		}
+	}
+	return (
+		<>
+			<div className="tools">
+				<button type="button" className="quiet" onClick={back}>
+					<ArrowLeft size={16} />
+					{t("queue")}
+				</button>
+			</div>
+			<div className="between">
+				<h1>{t("evaluate")}</h1>
+				<span className="list-pill">
+					{t(x.reviewed ? "reviewed" : "waiting")}
+				</span>
+			</div>
+			<p>
+				{x.name} · {x.title}
+			</p>
+			<div className="columns evaluation-columns">
+				<section className="flow">
+					<h2>{t("proof")}</h2>
+					<article className="panel flow">
+						<div className="evidence-icon">
+							<FileText size={32} />
+						</div>
+						{proof}
+						<button type="button" onClick={() => show("proof")}>
+							{t("view")}
+						</button>
+					</article>
+					{x.history.map((h) => (
+						<p key={h.revision}>
+							v{h.revision} · {h.score.toFixed(2)}% · {h.feedback} · {h.reason}
+						</p>
+					))}
+				</section>
+				<section className="flow">
+					<h2>{t("scoring")}</h2>
+					{x.retest && (
+						<p>
+							{t("requested")} · {x.recommendation?.reason}
+						</p>
+					)}
+					<div className="panel flow">
+						<p>
+							{t("auto")} · {x.earned}
+						</p>
+						{manual.map((q) => (
+							<fieldset className="flow" key={q.id}>
+								<legend>{q.prompt}</legend>
+								{x.rubric?.body.criteria.map((k, i) => (
+									<label key={k.id}>
+										{k.title} · {k.weight}%
+										<select
+											value={marks.find((m) => m.id === q.id)?.levels[i] ?? -1}
+											onChange={(e) =>
+												mark(
+													marks.map((m) =>
+														m.id !== q.id
+															? m
+															: {
+																	...m,
+																	levels: m.levels.map((v, j) =>
+																		i === j ? Number(e.target.value) : v,
+																	),
+																},
+													),
+												)
+											}
+										>
+											<option value={-1}>—</option>
+											{k.anchors.map((v, j) => (
+												<option
+													value={j}
+													key={["zero", "one", "two", "three", "four"][j]}
+												>
+													{j} · {v}
+												</option>
+											))}
+										</select>
+									</label>
+								))}
+							</fieldset>
+						))}
+						<label>
+							{t("feedback")}
+							<textarea
+								rows={4}
+								value={feedback}
+								onChange={(e) => write(e.target.value)}
+							/>
+						</label>
+						<label>
+							{t("reason")}
+							<textarea value={reason} onChange={(e) => set(e.target.value)} />
+						</label>
+						{error && <p role="alert">{t("conflict")}</p>}
+						<div className="tools">
+							<button
+								type="button"
+								className="action"
+								disabled={busy}
+								onClick={() => save("save")}
+							>
+								{t("saveEval")}
+							</button>
+							<button
+								type="button"
+								disabled={!reason.trim() || busy}
+								onClick={() => save("retest")}
+							>
+								{t("request")}
+							</button>
+							{!s.grader && (
+								<button
+									type="button"
+									onClick={() => save("recommend")}
+									disabled={
+										busy ||
+										!feedback.trim() ||
+										marks.some((m) => m.levels.includes(-1))
+									}
+								>
+									{t("recommend")}
+								</button>
+							)}
+							{s.grader && (
+								<button
+									type="button"
+									disabled={
+										busy ||
+										!feedback.trim() ||
+										(x.reviewed && !reason.trim()) ||
+										marks.some((m) => m.levels.includes(-1))
+									}
+									onClick={() => show("publish")}
+								>
+									{t(x.reviewed ? "correct" : "publish")}
+								</button>
+							)}
+						</div>
+					</div>
+				</section>
+			</div>
+			<Dialog
+				open={!!dialog}
+				onOpenChange={(v) => {
+					if (!v) show(undefined);
+				}}
+			>
+				<DialogContent className="modal flow">
+					<DialogTitle>
+						{t(dialog === "proof" ? "proof" : "publishConfirm")}
+					</DialogTitle>
+					{dialog === "proof" ? (
+						proof
+					) : (
+						<>
+							<p>{feedback}</p>
+							<button
+								type="button"
+								className="action"
+								onClick={() => save("publish")}
+							>
+								{t("publish")}
+							</button>
+						</>
+					)}
+				</DialogContent>
+			</Dialog>
+		</>
+	);
+}

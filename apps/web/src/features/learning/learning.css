@@ -1,0 +1,62 @@
+.time-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+	gap: 16px;
+}
+.time-grid strong {
+	display: block;
+	font: 600 1rem var(--font-metric);
+}
+.release-form .release-toggle {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+}
+.release-toggle input {
+	min-height: 20px;
+	width: 20px;
+	accent-color: var(--foreground);
+}
+.reader .reading {
+	white-space: pre-wrap;
+	font: 400 1.18rem / 1.7 var(--font-reading);
+	max-width: 70ch;
+	color: var(--foreground);
+}
+.reader-material {
+	border-top: 1px solid var(--border);
+	padding-top: 16px;
+}
+.reader-material a {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	min-height: 44px;
+	text-decoration: underline;
+}
+.reader textarea {
+	min-height: 100px;
+	resize: vertical;
+}
+.reader .reader-summary {
+	align-self: start;
+}
+.reader .cat-subtitle {
+	font: 500 0.8rem var(--font-metric);
+	color: var(--muted-foreground);
+}
+.reader .cat-actions {
+	gap: 6px;
+}
+@media (max-width: 450px) {
+	.reader .cat-actions button {
+		padding-inline: 10px;
+		font-size: 0.78rem;
+	}
+	.reader .cat-tag {
+		max-width: 86px;
+	}
+	.reader .hero h2 {
+		overflow-wrap: anywhere;
+	}
+}

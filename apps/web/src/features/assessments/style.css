@@ -1,0 +1,228 @@
+.academic {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	container-type: inline-size;
+}
+.academic .panel {
+	background: var(--card);
+	padding: clamp(16px, 3cqi, 28px);
+	border: 1px solid var(--border);
+	border-radius: 20px;
+}
+.academic :is(label, fieldset, article) {
+	min-width: 0;
+}
+.academic legend {
+	font-weight: 600;
+	margin-bottom: 16px;
+	white-space: pre-wrap;
+}
+.academic fieldset + fieldset {
+	border-top: 1px solid var(--border);
+	padding-top: 22px;
+}
+.academic .option {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	cursor: pointer;
+	min-height: 48px;
+	padding: 10px 14px;
+	font-weight: 400;
+	border: 1px solid var(--border);
+	border-radius: 14px;
+}
+.academic input:is([type="checkbox"], [type="radio"]) {
+	width: 18px;
+	height: 18px;
+	min-height: 0;
+	accent-color: var(--primary);
+	flex: none;
+}
+.academic .option:has(:checked) {
+	border-color: var(--primary);
+	background: var(--muted);
+}
+.academic .columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+	gap: 18px;
+}
+.academic .tools {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+	flex-wrap: wrap;
+}
+.academic .tools button {
+	min-height: 44px;
+	padding: 10px 16px;
+	border-radius: 14px;
+}
+.academic button[aria-pressed="true"] {
+	color: var(--primary-foreground);
+	background: var(--primary);
+}
+.academic .dashboard-item {
+	color: var(--foreground);
+	text-align: left;
+	background: transparent;
+	width: 100%;
+	border-radius: 0;
+}
+.academic .dashboard-item small {
+	display: block;
+	color: var(--muted-foreground);
+}
+.academic :is(button.dashboard-item, .option):is(:hover, :focus-within) {
+	background: var(--muted);
+	border-radius: 12px;
+}
+.academic .score {
+	font:
+		600 2.4rem Faustina,
+		serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.academic .panel,
+	.academic .dashboard-list {
+		animation: arrive 0.23s ease-out;
+	}
+	.academic .option,
+	.academic button {
+		transition:
+			background-color 0.18s ease,
+			transform 0.18s ease,
+			border-color 0.18s ease;
+	}
+	.academic button:active {
+		transform: scale(0.985);
+	}
+	.academic button.dashboard-item:hover {
+		transform: translateX(2px);
+	}
+	@keyframes arrive {
+		from {
+			opacity: 0;
+			transform: translateY(5px);
+		}
+		to {
+			opacity: 1;
+			transform: translateY(0);
+		}
+	}
+}
+
+.academic .track-label {
+	max-width: min(100%, 25rem);
+	font-size: 0.78rem;
+	font-weight: 600;
+	color: var(--muted-foreground);
+	letter-spacing: 0.04em;
+}
+.academic small.track-label {
+	text-transform: uppercase;
+}
+.academic .evidence-icon {
+	display: grid;
+	place-items: center;
+	min-height: 105px;
+	border-radius: 15px;
+	background: var(--muted);
+}
+.academic .tools button:not(.quiet, .action, [aria-pressed="true"]),
+.academic .panel > button:not(.action) {
+	border: 1px solid var(--border);
+	border-radius: 13px;
+	padding: 10px 14px;
+	min-height: 44px;
+	font-weight: 500;
+}
+.academic summary {
+	cursor: pointer;
+	min-height: 44px;
+	padding: 12px 0;
+	font-weight: 600;
+}
+.academic :is(button, select, textarea, input) {
+	max-width: 100%;
+}
+.academic :is(legend, p, span) {
+	overflow-wrap: anywhere;
+}
+.academic progress {
+	width: 100%;
+	accent-color: var(--primary);
+}
+@container (max-width: 32rem) {
+	.academic .tools button.action,
+	.academic .panel > .action {
+		width: 100%;
+	}
+	.academic .dashboard-list {
+		padding: 4px 9px;
+	}
+	.academic .dashboard-item {
+		gap: 8px;
+	}
+	.academic .list-pill {
+		font-size: 0.76rem;
+		white-space: normal;
+		max-width: 7rem;
+	}
+}
+
+.review-heading p {
+	margin-top: 8px;
+	color: var(--muted-foreground);
+}
+.academic .tools.review-tabs button {
+	border-radius: 12px;
+	font-weight: 600;
+	font-size: 0.875rem;
+}
+.academic .review-rows {
+	padding: 10px 14px;
+}
+.review-rows > div + div {
+	border-top: 1px solid var(--border);
+}
+.academic .review-rows .dashboard-item {
+	width: 100%;
+	min-height: 78px;
+	padding: 14px 10px;
+	border-radius: 14px;
+}
+.review-rows .dashboard-item strong {
+	display: block;
+	font-weight: 650;
+	margin-bottom: 4px;
+}
+.academic .evaluation-columns {
+	align-items: start;
+}
+.evaluation-columns .submission-answer {
+	white-space: pre-wrap;
+	background: var(--muted);
+	padding: 14px;
+	border-radius: 12px;
+	margin-top: 10px;
+	line-height: 1.65;
+	overflow-wrap: anywhere;
+}
+@container (min-width: 760px) {
+	.academic .evaluation-columns {
+		grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+	}
+}
+@container (max-width: 540px) {
+	.academic .evaluation-columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.academic .review-rows {
+		padding: 6px;
+	}
+	.academic .tools.review-tabs button {
+		padding-inline: 10px;
+	}
+}

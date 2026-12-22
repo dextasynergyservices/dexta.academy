@@ -1,37 +1,55 @@
-import { SignOut } from "../identity/sign-out";
-import { Brand } from "./brand";
-import { lazy, useEffect, useRef, useState } from "react";
+import "./desk.css";
+import "./reviewed.css";
+import "./staff.css";
+import "./delivery.css";
+import "./workspace-lists.css";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
 import {
-	Search,
-	Ellipsis,
+	ArrowLeftRight,
+	Bell,
 	ChevronLeft,
+	Ellipsis,
+	Search,
 	SlidersHorizontal,
 	X,
-	ArrowLeftRight,
 } from "lucide-react";
+import { lazy, useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
 	Dialog,
+	DialogClose,
 	DialogContent,
 	DialogTitle,
-	DialogClose,
 } from "@/components/ui/dialog";
-import { Loading, Problem } from "./states";
+import { persist, preference } from "@/i18n";
+import { type Member, me, previewMode } from "../identity/client";
+import { SignOut } from "../identity/sign-out";
+import { Brand } from "./brand";
 import {
 	address,
 	icons,
 	isRole,
+	navKey,
+	type Page,
 	pages,
+	type Role,
 	roles,
 	tracks,
-	type Page,
-	type Role,
 } from "./navigation";
-import { preference, persist } from "@/i18n";
-import { Preferences } from "./preferences";
-import { previewMode, me, type Member } from "../identity/client";
+import { Preferences, ThemeSwitch } from "./preferences";
+import { Loading, Problem } from "./states";
+
 const Dashboard = lazy(() => import("../identity/dashboard"));
+const Programs = lazy(() => import("../programs/catalogue"));
+const Cohorts = lazy(() => import("../cohorts/cohorts"));
+const Roster = lazy(() => import("../cohorts/roster"));
+const Library = lazy(() => import("../content/library"));
+const Calendar = lazy(() => import("../learning/calendar"));
+const Reports = lazy(() => import("../assessments/ranking"));
+const Matrix = lazy(() => import("../assessments/profiles"));
+const Reviews = lazy(() => import("../assessments/reviews"));
+const Builder = lazy(() => import("../assessments/builder"));
+const Learning = lazy(() => import("../learning/pathway"));
 const Preview =
 	import.meta.env.DEV && previewMode
 		? lazy(() => import("../home/preview"))
@@ -74,7 +92,8 @@ function Guard({ role, page }: { role: Role; page: Page }) {
 	useEffect(() => {
 		let active = true;
 		let sequence = 0;
-		async function refresh() {
+		async function refresh(event?: Event) {
+			if (event?.type === "focus" && !navigator.onLine) return;
 			const current = ++sequence;
 			try {
 				const next = await me();
@@ -91,11 +110,13 @@ function Guard({ role, page }: { role: Role; page: Page }) {
 		}
 		void refresh();
 		window.addEventListener("focus", refresh);
+		window.addEventListener("online", refresh);
 		window.addEventListener("academy-session", refresh);
 		window.addEventListener("pageshow", refresh);
 		return () => {
 			active = false;
 			window.removeEventListener("focus", refresh);
+			window.removeEventListener("online", refresh);
 			window.removeEventListener("academy-session", refresh);
 			window.removeEventListener("pageshow", refresh);
 		};
@@ -127,7 +148,13 @@ function Shell({
 	const navigate = useNavigate();
 	const [open, setOpen] = useState(false);
 	const [dialog, selectDialog] = useState<
-		"search" | "preferences" | "more" | "preview" | null
+		| "notifications"
+		| "switchWorkspace"
+		| "search"
+		| "preferences"
+		| "more"
+		| "preview"
+		| null
 	>(null);
 	const [query, search] = useState("");
 	const [track, selectTrack] = useState<(typeof tracks)[number]>("engineering");
@@ -142,8 +169,14 @@ function Shell({
 		selectDialog(next);
 		setOpen(true);
 	}
-	const menu = pages(role);
+	const combined = member && (role === "admin" || role === "lead");
+	const menu = pages(role).filter((item) => !combined || item !== "learners");
+	const label = (item: Page) => (member ? navKey(role, item) : item);
 	const learner = role === "learner";
+	const availableRoles = roles.filter((r) =>
+		member?.grants.some((g) => g.role === r),
+	);
+	const reading = member && learner && (page === "home" || page === "learn");
 	useEffect(() => {
 		function shortcut(e: KeyboardEvent) {
 			if (
@@ -178,24 +211,44 @@ function Shell({
 		selectState("normal");
 		requestAnimationFrame(() => main.current?.focus());
 	}
-	const links = (items: Page[], compact = false) =>
+	const links = (items: Page[], compact = false, mobile = false) =>
 		items.map((item) => {
 			const Icon = icons[item];
 			return (
 				<Link
 					key={item}
-					to={address(role, item)}
-					aria-current={item === page ? "page" : undefined}
-					title={t(item)}
+					to={address(role, combined && item === "cohorts" ? "learners" : item)}
+					aria-current={
+						item === page ||
+						(combined && item === "cohorts" && page === "learners")
+							? "page"
+							: undefined
+					}
+					title={t(label(item))}
 					onClick={reset}
 				>
 					<Icon size={20} strokeWidth={1.7} />
-					<span className={compact ? "sr-only" : ""}>{t(item)}</span>
+					<span className={compact ? "sr-only" : ""}>
+						{t(
+							mobile && combined && item === "cohorts"
+								? "learners"
+								: mobile && item === "competencies"
+									? "skillsShort"
+									: mobile && item === "defence"
+										? "defenceShort"
+										: mobile
+											? item
+											: label(item),
+						)}
+					</span>
 				</Link>
 			);
 		});
-	const matches = menu.filter((item) =>
-		t(item).toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
+	const matches = pages(role).filter((item) =>
+		[t(item), t(label(item))]
+			.join(" ")
+			.toLocaleLowerCase()
+			.includes(query.trim().toLocaleLowerCase()),
 	);
 	const picker = (
 		<label>
@@ -239,10 +292,33 @@ function Shell({
 				>
 					<ChevronLeft size={18} aria-hidden="true" />
 				</button>
-				<nav id="sidebar-links">{links(menu, collapsed)}</nav>
+				{member && !collapsed && (
+					<span className="workspace-chip">
+						{t(role)} {t("workspace").toLocaleLowerCase(i18n.language)}
+					</span>
+				)}
+				<nav id="sidebar-links">
+					{links(
+						menu.filter((item) => !member || item !== "profile"),
+						collapsed,
+					)}
+				</nav>
 			</aside>
 			<div className="stage">
-				<header>
+				<header className={member ? "workspace-header" : undefined}>
+					{member && (
+						<span className="desk-crumb">
+							{t("workspace")}
+							<ChevronLeft size={14} />
+							<strong>
+								{t(
+									combined && page === "learners"
+										? "cohortRoster"
+										: label(page),
+								)}
+							</strong>
+						</span>
+					)}
 					{page !== menu[0] && (
 						<Link
 							className="mobile mobile-return"
@@ -261,29 +337,72 @@ function Shell({
 					>
 						<Search size={18} />
 						<span>{t("find")}</span>
-						<kbd>⌘ K</kbd>
-					</button>
-					<button
-						type="button"
-						aria-label={t("preferences")}
-						onClick={() => show("preferences")}
-					>
-						<SlidersHorizontal size={18} />
+						<kbd>{/Mac/.test(navigator.platform) ? "⌘" : "Ctrl"} K</kbd>
 					</button>
 					{member ? (
-						<span className="switcher">{t(role)}</span>
+						<>
+							{availableRoles.length > 1 && (
+								<button
+									type="button"
+									className="top-icon"
+									aria-label={t("switchWorkspace")}
+									title={t("switchWorkspace")}
+									onClick={() => show("switchWorkspace")}
+								>
+									<ArrowLeftRight size={18} />
+								</button>
+							)}
+							<ThemeSwitch member={member} />
+							<button
+								type="button"
+								className="top-icon"
+								aria-label={t("notifications")}
+								title={t("notifications")}
+								onClick={() => show("notifications")}
+							>
+								<Bell size={19} />
+							</button>
+							<Link
+								className="desk-account"
+								title={member.name}
+								aria-label={t(learner ? "profile" : "settings")}
+								to={address(role, learner ? "profile" : "settings")}
+							>
+								<span className="desk-avatar">
+									{member.name
+										.trim()
+										.split(/\s+/)
+										.slice(0, 2)
+										.map((n) => n.charAt(0))
+										.join("")}
+								</span>
+								<span>
+									<strong>{member.name}</strong>
+									<small>{t(role)}</small>
+								</span>
+							</Link>
+							<SignOut />
+						</>
 					) : (
-						<button
-							type="button"
-							className="switcher"
-							aria-label={t("role")}
-							onClick={() => show("preview")}
-						>
-							<ArrowLeftRight size={15} />
-							{t(role)}
-						</button>
+						<>
+							<button
+								type="button"
+								aria-label={t("preferences")}
+								onClick={() => show("preferences")}
+							>
+								<SlidersHorizontal size={18} />
+							</button>
+							<button
+								type="button"
+								className="switcher"
+								aria-label={t("role")}
+								onClick={() => show("preview")}
+							>
+								<ArrowLeftRight size={15} />
+								{t(role)}
+							</button>
+						</>
 					)}
-					{member && <SignOut />}
 				</header>
 				<main id="main" tabIndex={-1} ref={main}>
 					{!member && (
@@ -294,7 +413,7 @@ function Shell({
 							<span className="track-label">{t(learner ? track : role)}</span>
 						</div>
 					)}
-					{offline ? (
+					{offline && !reading ? (
 						<>
 							<Problem
 								state="offline"
@@ -319,10 +438,69 @@ function Shell({
 					) : state !== "normal" ? (
 						<Problem state={state} retry={reset} />
 					) : null}
-					<div hidden={offline || state !== "normal"}>
-						{member ? (
+					<div hidden={(offline && !reading) || state !== "normal"}>
+						{member && reading ? (
+							<Learning
+								name={member.name}
+								account={member.id}
+								home={page === "home"}
+								key={member.id + JSON.stringify(member.grants)}
+							/>
+						) : member &&
+							page === "reports" &&
+							(role === "lead" || role === "admin") ? (
+							<Reports key={member.id + role} />
+						) : member && page === "calendar" ? (
+							<Calendar
+								admin={role === "admin"}
+								key={member.id + JSON.stringify(member.grants)}
+							/>
+						) : member &&
+							(page === "competencies" || page === "graduation") &&
+							(["mentor", "lead", "evaluator"].includes(role) ||
+								(role === "admin" && page === "competencies")) ? (
+							<Matrix
+								key={member.id + role + page}
+								graduation={page === "graduation"}
+							/>
+						) : member &&
+							page === "reviews" &&
+							["mentor", "evaluator", "lead"].includes(role) ? (
+							<Reviews
+								key={member.id + role}
+								lead={role === "lead"}
+								evaluator={role === "evaluator"}
+							/>
+						) : member && page === "content" ? (
+							<div className="flow">
+								{role === "lead" ? (
+									<Builder key={member.id + JSON.stringify(member.grants)}>
+										<Library lead />
+									</Builder>
+								) : (
+									<Library key={member.id + JSON.stringify(member.grants)} />
+								)}
+							</div>
+						) : member && page === "cohorts" ? (
+							<Cohorts
+								key={member.id + JSON.stringify(member.grants)}
+								lead={role === "lead" ? member.id : undefined}
+							/>
+						) : member && page === "learners" ? (
+							<Roster
+								self={member.id}
+								role={role}
+								key={member.id + JSON.stringify(member.grants)}
+								mentor={role === "mentor"}
+							/>
+						) : member && page === "programs" ? (
+							<Programs
+								role={role === "admin" ? "admin" : "lead"}
+								key={member.id + JSON.stringify(member.grants)}
+							/>
+						) : member ? (
 							<Dashboard
-								key={member.id}
+								key={member.id + role + page + JSON.stringify(member.grants)}
 								member={member}
 								role={role}
 								page={page}
@@ -340,7 +518,11 @@ function Shell({
 				</main>
 			</div>
 			<nav className="bottom">
-				{links(menu.slice(0, learner ? 5 : Math.min(4, menu.length - 1)))}
+				{links(
+					menu.slice(0, learner ? 5 : Math.min(4, menu.length - 1)),
+					false,
+					true,
+				)}
 				{!learner && (
 					<button type="button" onClick={() => show("more")}>
 						<Ellipsis size={20} />
@@ -367,6 +549,27 @@ function Shell({
 							<X size={18} />
 						</DialogClose>
 					</div>
+					{dialog === "notifications" && (
+						<div className="flow notification-space">
+							<Bell size={26} />
+							<p>{t("feedPending")}</p>
+							<nav>{links([menu[0]])}</nav>
+						</div>
+					)}
+					{member && dialog === "switchWorkspace" && (
+						<nav>
+							{availableRoles.map((r) => (
+								<Link
+									key={r}
+									aria-current={r === role ? "page" : undefined}
+									onClick={reset}
+									to={address(r, pages(r)[0])}
+								>
+									{t(r)}
+								</Link>
+							))}
+						</nav>
+					)}
 					{dialog === "preferences" && (
 						<Preferences member={member} hideHeading />
 					)}

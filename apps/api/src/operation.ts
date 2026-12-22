@@ -1,3 +1,4 @@
+import { apiError } from "@dexta/pkg-contracts";
 import {
 	applyDecorators,
 	HttpCode,
@@ -5,18 +6,27 @@ import {
 } from "@nestjs/common";
 import {
 	ApiBody,
-	ApiOperation,
+	ApiCookieAuth,
 	ApiExtension,
 	ApiOkResponse,
-	ApiResponse,
-	ApiCookieAuth,
+	ApiOperation,
 	ApiParam,
+	ApiResponse,
 } from "@nestjs/swagger";
-import { apiError } from "@dexta/pkg-contracts";
-import { z } from "zod";
 import type { Request } from "express";
+import { z } from "zod";
+
 const schema = (type: z.ZodType) =>
 	z.toJSONSchema(type, { target: "openapi-3.0" }) as Record<string, unknown>;
+const standardError = apiError.extend({
+	code: apiError.shape.code.exclude(["ACTIVITY_CLOSED"]),
+});
+const activityWrites = new Set([
+	"syncProgress",
+	"startTest",
+	"saveAnswers",
+	"submitTest",
+]);
 export function input<T extends z.ZodType>(
 	type: T,
 	value: unknown,
@@ -52,7 +62,14 @@ export function operation(
 				(read
 					? "Read only."
 					: "Changes require exact browser origin and explicit intent. Refresh state before retrying.") +
-				(id === "listAccess"
+				([
+					"listAccess",
+					"listPrograms",
+					"listTracks",
+					"listCohorts",
+					"listEnrollments",
+					"listVersions",
+				].includes(id)
 					? " Rate limited. Pass next as after for the next 20 records."
 					: " Rate limited. No pagination."),
 		}),
@@ -63,7 +80,11 @@ export function operation(
 		ApiExtension("x-dexta-risk", sensitive ? "high" : "low"),
 		ApiExtension(
 			"x-idempotency",
-			read ? "safe" : id === "inviteMember" ? "idempotencyKey" : "check-state",
+			read
+				? "safe"
+				: ["inviteMember", "commitMigration"].includes(id)
+					? "idempotencyKey"
+					: "check-state",
 		),
 		...(withId ? [ApiParam({ name: "id", format: "uuid", type: String })] : []),
 		...(!isPublic ? [ApiCookieAuth()] : []),
@@ -73,7 +94,9 @@ export function operation(
 			ApiResponse({
 				status,
 				description: "Safe API error",
-				schema: schema(apiError),
+				schema: schema(
+					status === 409 && activityWrites.has(id) ? apiError : standardError,
+				),
 			}),
 		),
 	);

@@ -1,10 +1,11 @@
-import type { NestExpressApplication } from "@nestjs/platform-express";
 import { apiError } from "@dexta/pkg-contracts";
-import request from "supertest";
-import { createApp } from "../src/bootstrap.js";
-import { ReadinessRepository } from "../src/modules/health/readiness.repository.js";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { PinoLogger } from "nestjs-pino";
+import request from "supertest";
 import { vi } from "vitest";
+import { contract, createApp } from "../src/bootstrap.js";
+import { ReadinessRepository } from "../src/modules/health/readiness.repository.js";
+
 describe("API boundary", () => {
 	let app: NestExpressApplication;
 	beforeAll(async () => {
@@ -74,6 +75,35 @@ describe("API boundary", () => {
 		} finally {
 			repository.onApplicationBootstrap();
 		}
+	});
+	it("limits closure errors to activity conflicts and preserves the file list shape", () => {
+		const { paths } = contract(app);
+		const closed = [];
+		for (const [path, route] of Object.entries(paths)) {
+			for (const method of ["get", "post", "patch", "put", "delete"] as const) {
+				for (const [status, response] of Object.entries(
+					route[method]?.responses ?? {},
+				)) {
+					if (JSON.stringify(response).includes("ACTIVITY_CLOSED"))
+						closed.push(`${method} ${path} ${status}`);
+				}
+			}
+		}
+		expect(closed.sort()).toEqual([
+			"post /api/v1/assessments/{id}/attempts 409",
+			"post /api/v1/attempts/{id}/answers 409",
+			"post /api/v1/attempts/{id}/submit 409",
+			"post /api/v1/learning/sync 409",
+		]);
+		const files = paths["/api/v1/files"]?.get;
+		expect(files?.parameters).toContainEqual(
+			expect.objectContaining({
+				name: "curriculum",
+				in: "query",
+				required: false,
+			}),
+		);
+		expect(JSON.stringify(files?.responses["200"])).not.toContain("curriculum");
 	});
 	it("hides documentation outside development", async () => {
 		const { body } = await request(app.getHttpServer())

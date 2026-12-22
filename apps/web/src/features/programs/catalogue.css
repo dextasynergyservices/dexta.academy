@@ -1,0 +1,222 @@
+.catalogue {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	gap: 24px;
+}
+.cat-head,
+.cat-actions,
+.cat-filter,
+.cat-tags {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+.cat-head {
+	justify-content: space-between;
+}
+.cat-title {
+	display: grid;
+	gap: 9px;
+	min-width: 0;
+	flex: 1 1 280px;
+}
+.cat-title p {
+	max-width: 64ch;
+	line-height: 1.65;
+	white-space: pre-line;
+}
+.cat-head button,
+.cat-actions button,
+.cat-back {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	min-height: 44px;
+	font-size: 0.875rem;
+}
+.cat-back {
+	justify-self: start;
+	color: var(--muted-foreground);
+	width: fit-content;
+}
+.cat-head button:not(.action),
+.cat-actions button:not(.action) {
+	border-radius: 12px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	padding: 0 14px;
+}
+.cat-filter {
+	flex: 1 1 300px;
+	max-width: 580px;
+}
+.cat-filter label {
+	position: relative;
+	flex: 1 1 190px;
+	min-width: 0;
+}
+.cat-filter label svg {
+	position: absolute;
+	top: 50%;
+	left: 14px;
+	transform: translateY(-50%);
+	color: var(--muted-foreground);
+}
+.cat-filter input {
+	padding-inline-start: 42px;
+	width: 100%;
+}
+.cat-filter :is(select, input) {
+	background: var(--card);
+	border-color: var(--border);
+	font-size: 0.875rem;
+}
+.cat-list {
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	box-shadow: 0 4px 14px #00000004;
+	min-width: 0;
+}
+.cat-list[aria-busy="true"] {
+	opacity: 0.65;
+}
+.cat-row {
+	display: grid;
+	align-items: center;
+	grid-template-columns: 48px minmax(0, 1fr) minmax(7rem, 25%) auto 20px;
+	gap: 18px;
+	padding: 20px 24px;
+	color: inherit;
+	text-decoration: none;
+	transition: background 0.16s;
+}
+.cat-row:first-child {
+	border-radius: var(--radius) var(--radius) 0 0;
+}
+.cat-row:last-child {
+	border-radius: 0 0 var(--radius) var(--radius);
+}
+.cat-row + .cat-row {
+	border-top: 1px solid var(--border);
+}
+.cat-row:hover,
+.cat-head button:not(.action):hover {
+	background: var(--muted);
+}
+.cat-row h3 {
+	font-size: 1rem;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+}
+.cat-row small,
+.cat-title .meta {
+	font: 600 0.75rem var(--font-metric);
+	letter-spacing: 0.09em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+}
+.cat-icon {
+	width: 46px;
+	aspect-ratio: 1;
+	display: grid;
+	place-items: center;
+	background: var(--muted);
+	border: 1px solid var(--border);
+	border-radius: 14px;
+}
+.cat-row .cat-icon svg {
+	width: 21px;
+}
+.cat-tag {
+	display: inline-flex;
+	align-items: center;
+	background: var(--muted);
+	padding: 5px 10px;
+	border-radius: 50px;
+	font-size: 0.76rem;
+	font-weight: 600;
+	max-width: 100%;
+}
+.cat-empty {
+	text-align: center;
+	padding: 48px 16px;
+}
+.cat-editor {
+	padding-top: 18px;
+}
+.cat-editor [role="alert"] {
+	color: var(--foreground);
+	font-weight: 700;
+}
+.cat-editor input[readonly] {
+	background: var(--muted);
+}
+.cat-editor textarea {
+	resize: vertical;
+	min-height: 80px;
+}
+.cat-editor .cat-actions {
+	justify-content: flex-end;
+}
+@media (max-width: 800px) {
+	.catalogue {
+		gap: 16px;
+	}
+	.cat-row {
+		grid-template-columns: 38px minmax(0, 1fr) auto 16px;
+		gap: 6px 9px;
+		padding: 16px 12px;
+	}
+	.cat-icon {
+		width: 38px;
+		border-radius: 11px;
+		grid-row: 1 / 3;
+	}
+	.cat-row p,
+	.cat-row .cat-subtitle {
+		grid-row: 2;
+		grid-column: 2 / 4;
+		font-size: 0.78rem;
+	}
+	.cat-row h3 {
+		font-size: 0.925rem;
+	}
+	.cat-row > .cat-tag {
+		font-size: 0.68rem;
+		padding: 4px 7px;
+	}
+	.cat-head:has(.cat-filter) {
+		display: grid;
+		grid-template-columns: 1fr auto;
+	}
+	.cat-filter {
+		grid-column: 1 / -1;
+		grid-row: 2;
+		max-width: none;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 8px;
+	}
+	.cat-filter select {
+		max-width: 8rem;
+	}
+	.cat-head:has(.cat-filter) .action {
+		grid-column: 2;
+		grid-row: 1;
+	}
+	.cat-head:has(.cat-filter):not(:has(h2)) .action {
+		grid-row: 3;
+		grid-column: 1 / -1;
+	}
+}
+@media (max-width: 389px) {
+	.cat-filter {
+		grid-template-columns: 1fr;
+	}
+	.cat-filter select {
+		max-width: none;
+	}
+}
