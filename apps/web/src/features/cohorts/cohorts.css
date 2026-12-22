@@ -1,0 +1,106 @@
+.co-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+	gap: 16px;
+	align-items: start;
+}
+.co-grid button {
+	align-self: end;
+	min-height: 44px;
+}
+.co-wizard label,
+.co-grid > *,
+.co-wizard fieldset {
+	min-width: 0;
+}
+.co-wizard input:not([type="checkbox"]),
+.co-wizard select {
+	width: 100%;
+	background: var(--card);
+}
+.co-wizard .co-checkbox {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 44px;
+	cursor: pointer;
+}
+.co-wizard .co-checkbox input {
+	width: 20px;
+	min-height: 20px;
+	height: 20px;
+	accent-color: var(--foreground);
+}
+.co-event {
+	display: grid;
+	grid-template-columns: 6rem 1fr;
+	gap: 10px;
+	padding-block: 12px;
+	border-block-start: 1px solid var(--border);
+}
+.co-event strong {
+	font-family: var(--font-metric);
+}
+.co-wizard .cat-actions {
+	justify-content: flex-end;
+}
+@media (max-width: 649px) {
+	.co-wizard .cat-actions {
+		display: grid;
+		grid-auto-flow: column;
+	}
+	.co-grid {
+		gap: 12px;
+	}
+}
+
+@media (max-width: 767px) {
+	.staff-roster .roster-toolbar {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px;
+	}
+	.staff-roster .roster-toolbar .cat-title {
+		grid-column: 1 / -1;
+	}
+	.staff-roster .roster-toolbar :is(button, .jump-link) {
+		justify-content: center;
+		min-height: 44px;
+		font-size: 0.82rem;
+		line-height: 1.3;
+		padding: 8px;
+		white-space: normal;
+		text-align: center;
+	}
+	.staff-roster .roster-toolbar .jump-link {
+		display: flex;
+		align-items: center;
+		gap: 5px;
+	}
+	.staff-roster .roster-toolbar svg {
+		flex-shrink: 0;
+	}
+}
+
+.version-migration .migration-summary {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+	gap: 10px;
+	font-size: 0.85rem;
+	line-height: 1.5;
+}
+.migration-summary section {
+	border-radius: 14px;
+	background: var(--muted);
+	padding: 12px;
+	overflow-wrap: anywhere;
+}
+.migration-summary ul {
+	list-style: disc;
+	padding-inline-start: 18px;
+	margin-top: 6px;
+}
+.version-migration select {
+	max-width: 100%;
+	min-width: 0;
+}

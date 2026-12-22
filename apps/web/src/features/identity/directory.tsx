@@ -1,3 +1,4 @@
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePrompt } from "@/components/ui/prompt";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -46,22 +47,27 @@ export function ScopePicker({ scopes }: { scopes: Scope[] }) {
 	);
 }
 export function Directory({
+	inviteOnly = false,
 	admin,
 	self,
 	version,
 	onScopes,
 	refresh,
 }: {
+	inviteOnly?: boolean | "staff";
 	admin: boolean;
 	self: string;
 	version: number;
-	onScopes: (v: Scope[]) => void;
+	onScopes?: (v: Scope[]) => void;
 	refresh: () => void;
 }) {
 	const { t } = useTranslation("identity"),
 		{ t: s } = useTranslation("shell");
 	const { ask, prompt } = usePrompt();
-	const [kind, setKind] = useState<"invitations" | "grants">("invitations");
+	const [inspect, inspectGrant] = useState<string>();
+	const [kind, setKind] = useState<"invitations" | "grants">(
+		admin && !inviteOnly ? "grants" : "invitations",
+	);
 	const [history, move] = useState<string[]>([]);
 	const [data, set] = useState<Data | null>();
 	const [busy, work] = useState(false),
@@ -88,12 +94,12 @@ export function Directory({
 				);
 				if (!controller.signal.aborted) {
 					set(result);
-					onScopes(result.scopes);
+					onScopes?.(result.scopes);
 				}
 			} catch {
 				if (!controller.signal.aborted) {
 					set(null);
-					onScopes([]);
+					onScopes?.([]);
 				}
 			}
 		}
@@ -117,23 +123,25 @@ export function Directory({
 	return (
 		<section className="flow">
 			{prompt}
-			<div className="controls">
-				{(["invitations", "grants"] as const).map((k) => (
-					<button
-						type="button"
-						aria-pressed={kind === k}
-						disabled={busy}
-						key={k}
-						onClick={() => {
-							setKind(k);
-							move([]);
-							say("");
-						}}
-					>
-						{t(k)}
-					</button>
-				))}
-			</div>
+			{!inviteOnly && (
+				<div className="controls">
+					{(["invitations", "grants"] as const).map((k) => (
+						<button
+							type="button"
+							aria-pressed={kind === k}
+							disabled={busy}
+							key={k}
+							onClick={() => {
+								setKind(k);
+								move([]);
+								say("");
+							}}
+						>
+							{t(k)}
+						</button>
+					))}
+				</div>
+			)}
 			<output>{notice}</output>
 			{data === undefined ? (
 				<Loading />
@@ -174,186 +182,261 @@ export function Directory({
 								{t("email")}
 								<input type="email" required name="email" />
 							</label>
-							<ScopePicker scopes={data.scopes} />
+							<ScopePicker
+								scopes={
+									inviteOnly === true
+										? data.scopes
+												.filter((v) => v.roles.includes("learner"))
+												.map((v) => ({ ...v, roles: ["learner"] }))
+										: data.scopes
+								}
+							/>
 							<button className="action" type="submit" disabled={busy}>
 								{t("inviteOne")}
 							</button>
 						</form>
 					)}
-					{!data.rows.length && <p>{s("hint")}</p>}
-					{data.rows.map((row) => (
-						<article key={row.id} className="panel flow">
-							<strong>{row.email}</strong>
-							<span>
-								{s(row.role)} ·{" "}
-								{data.scopes.find((v) => v.id === row.scope)?.label ??
-									row.scope}
-							</span>
-							<span>
-								{row.state === "pending"
-									? t("pendingMailStatus")
-									: t(row.state)}
-							</span>
-							{row.memberId && (
-								<code>
-									{t("target")} · {row.memberId}
-								</code>
+					{!inviteOnly && (
+						<>
+							{!data.rows.length && <p>{s("hint")}</p>}
+							{admin && kind === "grants" && data.rows.length > 0 && (
+								<div className="grant-head">
+									<span>{t("email")}</span>
+									<span>{t("role")}</span>
+									<span>{t("scope")}</span>
+									<span>{s("grantStatus")}</span>
+								</div>
 							)}
-							{kind === "invitations" &&
-								["pending", "expired"].includes(row.state) && (
-									<div className="controls">
-										{(["resend", "cancel"] as const).map((action) => (
-											<button
-												key={action}
-												type="button"
-												disabled={busy}
-												onClick={async () => {
+							{data.rows.map((row) => (
+								<article
+									key={row.id}
+									className={
+										admin && kind === "grants" ? "grant-row" : "panel flow"
+									}
+								>
+									<strong>{row.email}</strong>
+									{admin && kind === "grants" ? (
+										<>
+											<span>{s(row.role)}</span>
+											<span>
+												{data.scopes.find((v) => v.id === row.scope)?.label ??
+													row.scope}
+											</span>
+										</>
+									) : (
+										<span>
+											{s(row.role)} ·{" "}
+											{data.scopes.find((v) => v.id === row.scope)?.label ??
+												row.scope}
+										</span>
+									)}
+									<span>
+										{row.state === "pending"
+											? t("pendingMailStatus")
+											: t(row.state)}
+									</span>
+									{!admin && row.memberId && (
+										<code>
+											{t("target")} · {row.memberId}
+										</code>
+									)}
+									{kind === "invitations" &&
+										["pending", "expired"].includes(row.state) && (
+											<div className="controls">
+												{(["resend", "cancel"] as const).map((action) => (
+													<button
+														key={action}
+														type="button"
+														disabled={busy}
+														onClick={async () => {
+															if (
+																!(await ask(
+																	t(
+																		action === "cancel"
+																			? "confirmRevoke"
+																			: "confirmResend",
+																		{ email: row.email },
+																	),
+																))
+															)
+																return;
+															const params = { path: { id: row.id } };
+															void run(async () => {
+																checked(
+																	action === "cancel"
+																		? await api.POST(
+																				"/api/v1/invitations/{id}/revoke",
+																				{ params },
+																			)
+																		: await api.POST(
+																				"/api/v1/invitations/{id}/resend",
+																				{ params },
+																			),
+																);
+															});
+														}}
+													>
+														{t(action)}
+													</button>
+												))}
+											</div>
+										)}
+									{!admin &&
+										kind === "grants" &&
+										row.role === "learner" &&
+										row.memberId &&
+										row.memberId !== self &&
+										row.state === "active" && (
+											<form
+												className="flow"
+												onSubmit={async (event) => {
+													event.preventDefault();
+													const reason = String(
+														new FormData(event.currentTarget).get("reason"),
+													).trim();
+													const scope =
+														data.scopes.find((v) => v.id === row.scope)
+															?.label ?? row.scope;
+													if (reason.length < 3) {
+														say(t("reasonRequired"));
+														return;
+													}
 													if (
 														!(await ask(
-															t(
-																action === "cancel"
-																	? "confirmRevoke"
-																	: "confirmResend",
-																{ email: row.email },
-															),
+															t("confirmScopeSuspension", {
+																email: row.email,
+																scope,
+															}),
 														))
 													)
 														return;
-													const params = { path: { id: row.id } };
 													void run(async () => {
 														checked(
-															action === "cancel"
-																? await api.POST(
-																		"/api/v1/invitations/{id}/revoke",
-																		{ params },
-																	)
-																: await api.POST(
-																		"/api/v1/invitations/{id}/resend",
-																		{ params },
-																	),
+															await api.POST(
+																"/api/v1/roles/grants/{id}/suspend",
+																{
+																	params: { path: { id: row.id } },
+																	body: { reason },
+																},
+															),
 														);
 													});
 												}}
 											>
-												{t(action)}
+												<label>
+													{t("reason")}
+													<input
+														name="reason"
+														required
+														minLength={3}
+														maxLength={200}
+													/>
+												</label>
+												<button
+													type="submit"
+													className="action"
+													disabled={busy}
+												>
+													{t("suspendScope")}
+												</button>
+											</form>
+										)}
+									{admin && kind === "grants" && (
+										<>
+											<button
+												type="button"
+												onClick={() => inspectGrant(row.id)}
+											>
+												{s("inspectGrant")}
 											</button>
-										))}
-									</div>
-								)}
-							{!admin &&
-								kind === "grants" &&
-								row.role === "learner" &&
-								row.memberId &&
-								row.memberId !== self &&
-								row.state === "active" && (
-									<form
-										className="flow"
-										onSubmit={async (event) => {
-											event.preventDefault();
-											const reason = String(
-												new FormData(event.currentTarget).get("reason"),
-											).trim();
-											const scope =
-												data.scopes.find((v) => v.id === row.scope)?.label ??
-												row.scope;
-											if (reason.length < 3) {
-												say(t("reasonRequired"));
-												return;
-											}
-											if (
-												!(await ask(
-													t("confirmScopeSuspension", {
-														email: row.email,
-														scope,
-													}),
-												))
-											)
-												return;
-											void run(async () => {
-												checked(
-													await api.POST("/api/v1/roles/grants/{id}/suspend", {
-														params: { path: { id: row.id } },
-														body: { reason },
-													}),
-												);
-											});
-										}}
-									>
-										<label>
-											{t("reason")}
-											<input
-												name="reason"
-												required
-												minLength={3}
-												maxLength={200}
-											/>
-										</label>
-										<button type="submit" className="action" disabled={busy}>
-											{t("suspendScope")}
-										</button>
-									</form>
-								)}
-							{admin &&
-								row.memberId &&
-								row.memberId !== self &&
-								row.state === "active" && (
-									<form
-										className="flow"
-										onSubmit={async (e) => {
-											e.preventDefault();
-											const reason = String(
-												new FormData(e.currentTarget).get("reason"),
-											);
-											if (
-												await ask(
-													t("confirmRemove", {
-														email: row.email,
-														role: s(row.role),
-													}),
-												)
-											)
-												void run(async () => {
-													checked(
-														await api.POST("/api/v1/roles/grants/{id}/revoke", {
-															params: { path: { id: row.id } },
-															body: { reason },
-														}),
-													);
-												});
-										}}
-									>
-										<label>
-											{t("reason")}
-											<input
-												required
-												name="reason"
-												minLength={3}
-												maxLength={200}
-											/>
-										</label>
-										<button type="submit" disabled={busy}>
-											{t("remove")}
-										</button>
-									</form>
-								)}
-						</article>
-					))}
-					<div className="between">
-						<button
-							type="button"
-							disabled={busy || !history.length}
-							onClick={() => move(history.slice(0, -1))}
-						>
-							{t("previous")}
-						</button>
-						<button
-							type="button"
-							disabled={busy || !data.next}
-							onClick={() => data.next && move([...history, data.next])}
-						>
-							{t("next")}
-						</button>
-					</div>
+											{inspect === row.id && (
+												<Dialog
+													open
+													onOpenChange={(v) => {
+														if (!v) inspectGrant(undefined);
+													}}
+												>
+													<DialogContent>
+														<DialogTitle>{s("scopedGrant")}</DialogTitle>
+														<strong>{row.email}</strong>
+														<p>
+															{s(row.role)} ·{" "}
+															{data.scopes.find((v) => v.id === row.scope)
+																?.label ?? row.scope}
+														</p>
+														<p>{t(row.state)}</p>
+														{row.memberId &&
+															row.memberId !== self &&
+															row.state === "active" && (
+																<form
+																	className="flow"
+																	onSubmit={async (e) => {
+																		e.preventDefault();
+																		const reason = String(
+																			new FormData(e.currentTarget).get(
+																				"reason",
+																			),
+																		);
+																		if (
+																			await ask(
+																				t("confirmRemove", {
+																					email: row.email,
+																					role: s(row.role),
+																				}),
+																			)
+																		)
+																			void run(async () => {
+																				checked(
+																					await api.POST(
+																						"/api/v1/roles/grants/{id}/revoke",
+																						{
+																							params: { path: { id: row.id } },
+																							body: { reason },
+																						},
+																					),
+																				);
+																			});
+																	}}
+																>
+																	<label>
+																		{t("reason")}
+																		<input
+																			required
+																			name="reason"
+																			minLength={3}
+																			maxLength={200}
+																		/>
+																	</label>
+																	<button type="submit" disabled={busy}>
+																		{t("remove")}
+																	</button>
+																</form>
+															)}
+													</DialogContent>
+												</Dialog>
+											)}
+										</>
+									)}
+								</article>
+							))}
+							<div className="between">
+								<button
+									type="button"
+									disabled={busy || !history.length}
+									onClick={() => move(history.slice(0, -1))}
+								>
+									{t("previous")}
+								</button>
+								<button
+									type="button"
+									disabled={busy || !data.next}
+									onClick={() => data.next && move([...history, data.next])}
+								>
+									{t("next")}
+								</button>
+							</div>
+						</>
+					)}
 				</>
 			)}
 		</section>

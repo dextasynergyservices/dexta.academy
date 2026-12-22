@@ -93,7 +93,7 @@ export class SessionService {
 					profile.two_factor_enabled,
 				));
 		const { rows: grants } = await db.query(
-			`select g.id,g.scope_id as scope,g.role,s.label from role_grants g join access_scopes s on s.id=g.scope_id where s.active and g.user_id=$1 and g.revoked_at is null and g.suspended_at is null and (g.role='learner' or $2) order by g.created_at` +
+			`select g.id,g.scope_id as scope,g.role,s.label from role_grants g join access_scopes s on s.id=g.scope_id where s.active and g.user_id=$1 and g.revoked_at is null and g.suspended_at is null and (g.role='learner' or $2) and (g.role<>'learner' or not exists(select 1 from cohort_tracks ct join cohorts h on h.id=ct.cohort_id where ct.id=g.scope_id and h.state in ('cancelled','archived'))) order by g.created_at` +
 				(tx ? " for share of g" : ""),
 			[session.user.id, staffAuthorized],
 		);

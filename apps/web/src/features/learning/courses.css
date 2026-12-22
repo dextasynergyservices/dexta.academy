@@ -1,0 +1,166 @@
+.version-pill {
+	letter-spacing: 0;
+	text-transform: none;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	padding: 5px 9px;
+	background: var(--card);
+	color: var(--foreground);
+	font-size: 0.85rem;
+}
+.weekly-cards {
+	display: grid;
+	gap: 20px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.week-card,
+.week-meter {
+	display: grid;
+	gap: 18px;
+	min-width: 0;
+}
+.week-card {
+	grid-template-rows: auto auto auto 1fr;
+	align-content: start;
+}
+.week-card h3 {
+	font-family: var(--font-display);
+	line-height: 1.18;
+	letter-spacing: -0.035em;
+	margin-top: 6px;
+}
+.week-card h3 {
+	font-size: 1.45rem;
+}
+.week-caption {
+	font-size: 0.72rem;
+	text-transform: uppercase;
+	letter-spacing: 0.09em;
+	font-weight: 700;
+	color: var(--muted-foreground);
+}
+.week-meter {
+	gap: 8px;
+}
+.study .week-card .course-link,
+.study-reader .step-links button {
+	min-height: 44px;
+	display: flex;
+	justify-content: center;
+	gap: 10px;
+	align-items: center;
+	font-size: 0.88rem;
+	font-weight: 650;
+	border-radius: 12px;
+	padding: 10px 15px;
+}
+.study .week-card .course-link,
+.step-links button:first-child {
+	border: 1px solid var(--border);
+	background: var(--card);
+	align-self: end;
+}
+.week-card .course-link:disabled,
+.step-links button:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+.week-card .state-chip[data-status="complete"] {
+	color: var(--success);
+	background: var(--success-bg);
+	border-color: transparent;
+}
+.week-card .state-chip[data-status="inProgress"] {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.track-cover .action {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	justify-content: center;
+}
+.study .track-cover progress {
+	flex: 1 1 50%;
+}
+.step-links {
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.week-card .lesson-line {
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 8px;
+	padding: 14px;
+}
+.week-card .lesson-line .tile-icon,
+.week-card .lesson-line > svg {
+	display: none;
+}
+.week-card .lesson-line .state-chip {
+	grid-column: 1;
+	grid-row: 2;
+}
+@container (max-width: 610px) {
+	.weekly-cards {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.study:has(.weekly-cards) {
+	container-type: inline-size;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.week-card:has(.course-link:enabled) {
+		transition:
+			box-shadow 0.2s,
+			translate 0.2s;
+	}
+	.week-card:has(.course-link:enabled):hover {
+		translate: 0 -3px;
+		box-shadow: 0 10px 25px #0000000d;
+	}
+}
+@media (max-width: 800px) {
+	.weekly-cards {
+		gap: 14px;
+	}
+}
+@media (max-width: 540px) {
+	.study .track-cover {
+		gap: 10px;
+		padding: 14px;
+	}
+	.study .track-cover > div {
+		flex: 1 1 45%;
+	}
+	.study .track-cover > strong {
+		font-size: 1.25rem;
+	}
+	.study .track-cover .tile-icon {
+		width: 36px;
+		height: 36px;
+	}
+	.track-cover .action {
+		width: 100%;
+	}
+	.step-links button {
+		flex: 1 1 135px;
+	}
+	.study .track-cover progress {
+		flex-basis: 100%;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.week-card {
+		animation: enter-study 0.25s ease-out both;
+	}
+	.week-card .course-link {
+		transition:
+			background 0.18s,
+			transform 0.18s;
+	}
+}
+@media (hover: hover) {
+	.study .week-card .course-link:enabled:hover {
+		background: var(--muted);
+	}
+}

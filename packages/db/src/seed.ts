@@ -50,6 +50,24 @@ try {
 				],
 			);
 		}
+		await tx.query(
+			"insert into access_scopes(id,label,kind) values($1,'Synthetic Academy','program') on conflict do nothing",
+			[id(6)],
+		);
+		await tx.query(
+			"insert into programs(id,code,name,description) values($1,'ACADEMY','Synthetic Academy','Local training fixture') on conflict do nothing",
+			[id(6)],
+		);
+		for (const [index, name] of [
+			"Engineering",
+			"Product",
+			"Graphic Design",
+		].entries()) {
+			await tx.query(
+				"insert into tracks(id,program_id,code,name,description,competencies) values($1,$2,$3,$4,'', '{}') on conflict do nothing",
+				[id(20 + index), id(6), ["ENG", "PROD", "GD"][index], name],
+			);
+		}
 		for (const { id: user, role, email } of seedUsers) {
 			await tx.query(
 				'insert into "user"(id,name,email,email_verified) values($1,$2,$3,true) on conflict (id) do nothing',
@@ -74,8 +92,10 @@ try {
 				[user],
 			);
 			for (const scope of role === "lead"
-				? [1, 2, 3]
-				: [role === "admin" ? 5 : role === "talent" ? 4 : 1]) {
+				? [1, 2, 3, 6]
+				: role === "mentor"
+					? [1, 6]
+					: [role === "admin" ? 5 : role === "talent" ? 4 : 1]) {
 				await tx.query(
 					"insert into role_grants(user_id,role,scope_id) values($1,$2,$3) on conflict do nothing",
 					[user, role, id(scope)],

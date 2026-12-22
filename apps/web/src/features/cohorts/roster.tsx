@@ -1,0 +1,1025 @@
+import {
+	type enrollmentAction,
+	enrollmentState,
+	matrix,
+	type RosterRow,
+	roster,
+	staffList,
+	transferPreview,
+} from "@dexta/pkg-contracts";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import {
+	Award,
+	BriefcaseBusiness,
+	CalendarCheck,
+	ChartNoAxesColumn,
+	ChevronRight,
+	ClipboardCheck,
+	Ellipsis,
+	NotebookPen,
+	UserPlus,
+	UserRound,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { api } from "@/lib/api";
+import { Directory } from "../identity/directory";
+import { address, type Role } from "../shell/navigation";
+import { Loading, Problem } from "../shell/states";
+import "../programs/catalogue.css";
+
+type Scopes = ReturnType<typeof staffList.parse>["scopes"];
+type Mode = ReturnType<typeof enrollmentAction.parse> | "enroll";
+export default function Roster({
+	self,
+	mentor,
+	role,
+}: {
+	self: string;
+	mentor: boolean;
+	role: Role;
+}) {
+	const { t } = useTranslation("cohorts");
+	const [scopes, assign] = useState<Scopes>([]);
+	const hash = useLocation({ select: (l) => l.hash });
+	const [scope, choose] = useState(
+		() => new URLSearchParams(hash).get("scope") ?? "",
+	);
+	const profileHash = (id: string) =>
+		new URLSearchParams({
+			learner: id,
+			...(scope ? { scope } : {}),
+		}).toString();
+	const [quick, refine] = useState("allRows");
+	const [loading, markLoading] = useState(true);
+	const [q, search] = useState("");
+	const [state, filter] = useState<RosterRow["state"]>();
+	const [pages, move] = useState<string[]>([]);
+	const [data, show] = useState<ReturnType<typeof roster.parse>>();
+	const [error, fail] = useState(false);
+	const { t: s } = useTranslation("shell");
+
+	const follow = new URLSearchParams(hash).get("learner");
+	const [profile, inspect] = useState<RosterRow>();
+	const [average, setAverage] = useState<{ id: string; score: number }>();
+	useEffect(() => {
+		if (!profile || role !== "lead") return;
+		const ctrl = new AbortController();
+		api
+			.GET("/api/v1/academic-tracks/{id}/competencies", {
+				params: { path: { id: profile.scope } },
+				cache: "no-store",
+				signal: ctrl.signal,
+			})
+			.then((r) => {
+				if (ctrl.signal.aborted) return;
+				const score = matrix.parse(r.data).find((p) => p.id === profile.id)
+					?.grade?.assessments;
+				setAverage(score == null ? undefined : { id: profile.id, score });
+			})
+			.catch(() => {
+				if (!ctrl.signal.aborted) setAverage(undefined);
+			});
+		return () => ctrl.abort();
+	}, [profile, role]);
+	const [actions, menu] = useState<RosterRow>();
+	const [note, showNote] = useState<RosterRow>();
+	const navigate = useNavigate();
+	const [filters, toggleFilters] = useState(false);
+	const [phone, setPhone] = useState(
+		() => matchMedia("(max-width: 767px)").matches,
+	);
+	useEffect(() => {
+		const media = matchMedia("(max-width: 767px)");
+		const resize = () => {
+			menu(undefined);
+			setPhone(media.matches);
+		};
+		media.addEventListener("change", resize);
+		return () => media.removeEventListener("change", resize);
+	}, []);
+	function choices(row: RosterRow) {
+		const profile = (): void =>
+			void navigate({ to: ".", hash: profileHash(row.id) });
+		const items = [
+			{
+				label: phone ? t("learnerProfile") : t("viewProfile"),
+				Icon: UserRound,
+				run: profile,
+			},
+			{ label: t("viewProgress"), Icon: ChartNoAxesColumn, run: profile },
+		];
+		items.push({
+			label: t("mentorNote"),
+			Icon: NotebookPen,
+			run: () => showNote(row),
+		});
+		items.push({
+			label: t("reviewSkills"),
+			Icon: Award,
+			run: () =>
+				void navigate({
+					to: address(role, "competencies"),
+					hash: `learner=${row.id}&scope=${row.scope}`,
+				}),
+		});
+		if (!mentor)
+			items.push({
+				label: s("assignTeam"),
+				Icon: UserPlus,
+				run: () =>
+					void navigate({
+						to: address(role, "teams"),
+						hash: `learner=${row.id}`,
+					}),
+			});
+		return items.map(({ label, Icon, run }) =>
+			phone ? (
+				<button
+					key={label}
+					type="button"
+					onClick={() => {
+						menu(undefined);
+						run();
+					}}
+				>
+					<Icon size={17} />
+					{label}
+					<ChevronRight size={15} />
+				</button>
+			) : (
+				<DropdownMenuItem key={label} onClick={run}>
+					<Icon size={16} />
+					{label}
+				</DropdownMenuItem>
+			),
+		);
+	}
+	const [invite, showInvite] = useState(false);
+	const [selected, select] = useState<RosterRow>();
+	const [mode, open] = useState<Mode>();
+	const [version, bump] = useState(0);
+	const [saving, busy] = useState(false);
+	const [problem, warn] = useState(false);
+	const after = pages.at(-1);
+	const [downloadError, report] = useState(false);
+	async function exportRoster() {
+		busy(true);
+		report(false);
+		try {
+			const result = await api.POST("/api/v1/enrollments/export", {
+				body: { scope, q, state },
+			});
+			if (!result.data) throw Error();
+			const link = document.createElement("a");
+			link.href = URL.createObjectURL(
+				new Blob(["\ufeff", result.data.csv], {
+					type: "text/csv;charset=utf-8",
+				}),
+			);
+			link.download = "roster.csv";
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+		} catch {
+			report(true);
+		} finally {
+			busy(false);
+		}
+	}
+	useEffect(() => {
+		const ctrl = new AbortController();
+		markLoading(true);
+		const timer = setTimeout(async () => {
+			try {
+				const [members, assignments] = await Promise.all([
+					api.GET("/api/v1/enrollments", {
+						params: { query: { q, state, scope: scope || undefined, after } },
+						signal: ctrl.signal,
+						cache: version ? "reload" : "no-store",
+					}),
+					api.GET("/api/v1/staff", { signal: ctrl.signal }),
+				]);
+				if (ctrl.signal.aborted) return;
+				assign(staffList.parse(assignments.data).scopes);
+				show(roster.parse(members.data));
+				markLoading(false);
+				fail(false);
+			} catch {
+				if (!ctrl.signal.aborted) fail(true);
+			}
+		}, 200);
+		return () => {
+			clearTimeout(timer);
+			ctrl.abort();
+		};
+	}, [q, scope, state, after, version]);
+	useEffect(() => {
+		menu(undefined);
+		inspect(undefined);
+		if (!follow) return;
+		const ctrl = new AbortController();
+		api
+			.GET("/api/v1/enrollments/{id}", {
+				params: { path: { id: follow } },
+				signal: ctrl.signal,
+				cache: version ? "reload" : "no-store",
+			})
+			.then((r) => {
+				if (!ctrl.signal.aborted) {
+					const row = roster.parse(r.data).items[0];
+					if (!row) throw Error();
+					inspect(row);
+				}
+			})
+			.catch(() => {
+				if (!ctrl.signal.aborted) fail(true);
+			});
+		return () => ctrl.abort();
+	}, [follow, version]);
+	const [plan, preview] = useState<ReturnType<typeof transferPreview.parse>>();
+	const [mapping, match] = useState<Record<string, string>>({});
+	async function review(destination: string) {
+		preview(undefined);
+		match({});
+		warn(false);
+		if (!selected || !destination) return;
+		busy(true);
+		try {
+			const result = await api.POST(
+				"/api/v1/enrollments/{id}/transfer-preview",
+				{ params: { path: { id: selected.id } }, body: { destination } },
+			);
+			preview(transferPreview.parse(result.data));
+		} catch {
+			warn(true);
+		} finally {
+			busy(false);
+		}
+	}
+	function close() {
+		preview(undefined);
+		match({});
+		warn(false);
+		open(undefined);
+		select(undefined);
+	}
+	async function submit(form: FormData) {
+		if (!mode || saving || (mode === "transfer" && !plan)) return;
+		const reason = String(form.get("reason"));
+		const destination = form.get("destination")?.toString();
+		busy(true);
+		warn(false);
+		try {
+			const result =
+				mode === "enroll"
+					? await api.POST("/api/v1/enrollments", {
+							body: {
+								scope: String(form.get("scope")),
+								userId: String(form.get("userId")).trim(),
+								reason,
+							},
+						})
+					: selected &&
+						(await api.PATCH("/api/v1/enrollments/{id}", {
+							params: { path: { id: selected.id } },
+							body: {
+								reason,
+								action: mode,
+								revision: selected.revision,
+								credit:
+									mode === "transfer" && plan?.source && plan.target
+										? {
+												source: plan.source,
+												target: plan.target,
+												matches: Object.entries(mapping)
+													.filter(([, to]) => to)
+													.map(([from, to]) => ({ from, to })),
+											}
+										: undefined,
+								destination,
+							},
+						}));
+			if (!result?.data) throw Error();
+			close();
+			move([]);
+			bump((v) => v + 1);
+		} catch {
+			warn(true);
+		} finally {
+			busy(false);
+		}
+	}
+	const available = scopes.filter((s) => s.canManage);
+	const owner = available.find((s) => s.id === selected?.scope);
+	const destinations = available.filter(
+		(s) => s.id !== selected?.scope && s.cohortId === owner?.cohortId,
+	);
+	if (error) return <Problem state="error" retry={() => bump((v) => v + 1)} />;
+	if (!data) return <Loading />;
+	if (follow && profile?.id !== follow) return <Loading />;
+	const groups = {
+		allRows: data.items,
+		delayed: data.items.filter((r) => r.summary?.overdue),
+		blocked: data.items.filter((r) => r.summary?.blockers),
+		awaiting: data.items.filter((r) => r.summary?.pendingReview),
+	};
+	const visible = groups[quick as keyof typeof groups];
+	const progress = profile?.summary;
+	const attention = !!(progress?.blockers || progress?.overdue);
+	const active = profile?.state === "active" && progress?.total;
+	return (
+		<section
+			className={
+				mentor ? "flow catalogue mentor-list" : "flow catalogue staff-roster"
+			}
+		>
+			{note && (
+				<Dialog
+					open
+					onOpenChange={(v) => {
+						if (!v) showNote(undefined);
+					}}
+				>
+					<DialogContent>
+						<DialogTitle>{t("mentorNote")}</DialogTitle>
+						<strong>{note.name}</strong>
+						<p>{t("noteUnavailable")}</p>
+					</DialogContent>
+				</Dialog>
+			)}
+			{follow && profile ? (
+				<>
+					<Link
+						className="jump-link"
+						to="."
+						hash={scope ? `scope=${scope}` : ""}
+					>
+						&larr; {s(mentor ? "myLearners" : "cohortRoster")}
+					</Link>
+					<div className="profile-heading">
+						<div className="cat-title">
+							<span className="staff-caption">
+								{profile.cohort} · {s(role)}
+							</span>
+							<h1>{profile.name}</h1>
+							<p>
+								{profile.track} · {profile.cohort}
+							</p>
+						</div>
+						<span
+							className={
+								active
+									? attention
+										? "list-pill warning"
+										: "list-pill profile-good"
+									: "list-pill"
+							}
+						>
+							{active
+								? t(attention ? "supportNeeded" : "onTrack")
+								: t(profile.state)}
+						</span>
+					</div>
+					<div className="overview-metrics profile-metrics">
+						{(
+							[
+								[
+									ChartNoAxesColumn,
+									"progressMetric",
+									progress?.total
+										? Math.round((100 * progress.completed) / progress.total) +
+											"%"
+										: "—",
+									profile.day &&
+									profile.days &&
+									profile.day > 0 &&
+									profile.day <= profile.days
+										? t("profileDay", { day: profile.day, total: profile.days })
+										: t("requiredLessons"),
+								],
+								[
+									ClipboardCheck,
+									"assessmentMetric",
+									average?.id === profile.id
+										? `${average.score.toFixed(1)}%`
+										: "—",
+									t("publishedAverage"),
+								],
+								[CalendarCheck, "attendanceMetric", "—", s("workshops")],
+								[
+									BriefcaseBusiness,
+									"projectMetric",
+									"—",
+									t("reviewedProjects"),
+								],
+							] as const
+						).map(([Icon, key, value, caption]) => (
+							<section className="panel" key={key}>
+								<span className="item-symbol">
+									<Icon size={18} />
+								</span>
+								<small>{t(key)}</small>
+								<b>
+									{value === "—" ? (
+										<>
+											<span aria-hidden="true">—</span>
+											<span className="sr-only">{s("notLive")}</span>
+										</>
+									) : (
+										value
+									)}
+								</b>
+								<small>{caption}</small>
+							</section>
+						))}
+					</div>
+					<div className="dashboard-panes profile-columns">
+						<section className="dashboard-block">
+							<h2>{t("learningRecord")}</h2>
+							<div className="dashboard-list">
+								{(
+									[
+										[
+											ChartNoAxesColumn,
+											"curriculumRecord",
+											progress?.total
+												? t("lessonRatio", {
+														done: progress.completed,
+														total: progress.total,
+													})
+												: s("notLive"),
+											progress?.overdue ? t("overdue") : t(profile.state),
+										],
+										[
+											ClipboardCheck,
+											"checkRecord",
+											t("pendingReview"),
+											progress?.pendingReview ?? "—",
+										],
+										[
+											NotebookPen,
+											"mentorFeedback",
+											t("blockers"),
+											progress?.blockers ?? "—",
+										],
+									] as const
+								).map(([Icon, key, subtitle, status]) => (
+									<div className="dashboard-item" key={key}>
+										<span className="item-symbol">
+											<Icon size={18} />
+										</span>
+										<div className="item-copy">
+											<strong>{t(key)}</strong>
+											<small>{subtitle}</small>
+										</div>
+										<span className="list-pill">{status}</span>
+									</div>
+								))}
+							</div>
+						</section>
+						<section className="dashboard-block">
+							<h2>{t("supportActions")}</h2>
+							<div className="panel flow profile-actions">
+								<button
+									type="button"
+									className="action"
+									onClick={() => showNote(profile)}
+								>
+									{t("mentorNote")}
+								</button>
+								<Link
+									className="staff-action"
+									to={address(role, "competencies")}
+									hash={`learner=${profile.id}&scope=${profile.scope}`}
+								>
+									{t("reviewSkills")}
+								</Link>
+								{!mentor && profile.canManage && (
+									<button
+										type="button"
+										className="staff-action"
+										onClick={() => select(profile)}
+									>
+										{t("manageEnrollment")}
+									</button>
+								)}
+							</div>
+						</section>
+					</div>
+				</>
+			) : (
+				<>
+					<div className="cat-head roster-toolbar">
+						<div className="cat-title">
+							{!mentor && <span className="meta">{t("roster")}</span>}
+							<h1>{s(mentor ? "myLearners" : "cohortRoster")}</h1>
+							<p>{t(mentor ? "assignedIntro" : "manageIntro")}</p>
+						</div>
+						{(mentor || phone) && (
+							<button
+								type="button"
+								aria-expanded={filters}
+								aria-controls="mentor-filters"
+								onClick={() => toggleFilters(!filters)}
+							>
+								{t("filters")}
+								{(q || scope || state || quick !== "allRows") &&
+									` (${visible.length})`}
+							</button>
+						)}
+						{!mentor && (
+							<button
+								className="action"
+								type="button"
+								onClick={() => showInvite(true)}
+							>
+								<UserPlus size={16} />
+								{t("inviteLearner")}
+							</button>
+						)}
+
+						{!mentor && (
+							<Link className="jump-link" to={address(role, "cohorts")}>
+								{t("cohortsLink")}
+								<ChevronRight size={16} />
+							</Link>
+						)}
+						{!mentor && available.length > 0 && (
+							<button
+								type="button"
+								className="roster-enroll"
+								onClick={() => open("enroll")}
+							>
+								<UserPlus size={16} />
+								{t("enroll")}
+							</button>
+						)}
+					</div>
+					<div id="mentor-filters" hidden={(mentor || phone) && !filters}>
+						<div className="flow">
+							{(after || data.next) && <small>{t("pageOnly")}</small>}
+							<div className="cat-head">
+								<input
+									type="search"
+									aria-label={t("find")}
+									placeholder={t("find")}
+									maxLength={100}
+									value={q}
+									onChange={(e) => {
+										search(e.target.value);
+										move([]);
+									}}
+								/>
+								<select
+									aria-label={t("scope")}
+									value={scope}
+									onChange={(e) => {
+										choose(e.target.value);
+										move([]);
+									}}
+								>
+									<option value="">{t("scopes")}</option>
+									{scopes.map((s) => (
+										<option key={s.id} value={s.id}>
+											{s.name}
+										</option>
+									))}
+								</select>
+								<select
+									aria-label={t("all")}
+									value={state ?? ""}
+									onChange={(e) => {
+										filter(enrollmentState.safeParse(e.target.value).data);
+										move([]);
+									}}
+								>
+									<option value="">{t("all")}</option>
+									{enrollmentState.options.map((s) => (
+										<option key={s} value={s}>
+											{t(s)}
+										</option>
+									))}
+								</select>
+							</div>
+							<div className="roster-groups">
+								{(Object.keys(groups) as (keyof typeof groups)[]).map((key) => (
+									<button
+										type="button"
+										key={key}
+										aria-pressed={quick === key}
+										onClick={() => refine(key)}
+									>
+										<strong>{groups[key].length}</strong>
+										{t(key)}
+									</button>
+								))}
+							</div>
+						</div>
+					</div>
+					{!mentor &&
+						(!phone || filters) &&
+						available.some((s) => s.id === scope) && (
+							<div className="cat-actions">
+								<button
+									type="button"
+									disabled={saving}
+									onClick={() => void exportRoster()}
+								>
+									{t("export")}
+								</button>
+								<small>{t("exportFields")}</small>
+								{downloadError && <p role="alert">{t("error")}</p>}
+							</div>
+						)}
+					{!!version && <p role="status">{t("changeSaved")}</p>}
+					{loading && <p role="status">{t("refreshing")}</p>}
+					{(mentor
+						? Array.from(new Set(visible.map((row) => row.track)))
+						: [""]
+					).map((track) => (
+						<section key={track} className="flow">
+							{mentor && <h2>{track}</h2>}
+							<div className="cat-list roster-sheet" aria-busy={loading}>
+								<div className="roster-line roster-labels">
+									<span>{t("student")}</span>
+									{!mentor && <span>{s("track")}</span>}
+									<span>{t("completionRate")}</span>
+									{!mentor && (
+										<span className="roster-score">{t("score")}</span>
+									)}
+									<span>{t("standing")}</span>
+								</div>
+								{visible
+									.filter((row) => !mentor || row.track === track)
+									.map((row) => {
+										const summary = row.summary;
+										const percent = summary?.total
+											? Math.round((100 * summary.completed) / summary.total)
+											: null;
+										return (
+											<div key={row.id} className="roster-wrap">
+												<button
+													type="button"
+													className="roster-line"
+													disabled={loading}
+													onClick={() =>
+														mentor
+															? void navigate({
+																	to: ".",
+																	hash: profileHash(row.id),
+																})
+															: select(row)
+													}
+												>
+													<span className="roster-person">
+														<span className="desk-avatar">
+															{row.name
+																.split(/\s+/)
+																.slice(0, 2)
+																.map((n) => n.charAt(0))
+																.join("")}
+														</span>
+														<strong>{row.name}</strong>
+													</span>
+													{!mentor && (
+														<span className="roster-track">
+															{row.track}
+															<small>{row.cohort}</small>
+														</span>
+													)}
+													<span className="roster-meter">
+														{percent === null ? (
+															t("na")
+														) : (
+															<>
+																<progress
+																	aria-label={t("requiredLessons")}
+																	value={summary?.completed}
+																	max={summary?.total}
+																/>
+																<strong>{percent}%</strong>
+															</>
+														)}
+													</span>
+													{!mentor && (
+														<span className="roster-score" title={s("notLive")}>
+															—
+														</span>
+													)}
+													<span
+														className="roster-status"
+														data-state={
+															row.state === "active" &&
+															(summary?.overdue || summary?.blockers)
+																? "attention"
+																: row.state
+														}
+													>
+														<span className="cat-tag">
+															{row.state === "active" &&
+															(summary?.overdue || summary?.blockers)
+																? s("needsHelp")
+																: t(row.state)}
+														</span>
+														{!!summary?.blockers && (
+															<small>
+																{t("blocked")} · {summary.blockers}
+															</small>
+														)}
+														{!!summary?.overdue && (
+															<small>
+																{t("overdue")} · {summary.overdue}
+															</small>
+														)}
+													</span>
+												</button>
+												{phone ? (
+													<button
+														type="button"
+														className="row-options"
+														aria-label={t("actionsFor", { name: row.name })}
+														disabled={loading}
+														onClick={() => menu(row)}
+													>
+														<Ellipsis size={18} />
+													</button>
+												) : (
+													<DropdownMenu>
+														<DropdownMenuTrigger
+															className="row-options"
+															aria-label={t("actionsFor", { name: row.name })}
+															disabled={loading}
+														>
+															<Ellipsis size={18} />
+														</DropdownMenuTrigger>
+														<DropdownMenuContent
+															align="end"
+															className="learner-menu"
+														>
+															<small>{row.name}</small>
+															{choices(row)}
+														</DropdownMenuContent>
+													</DropdownMenu>
+												)}
+											</div>
+										);
+									})}
+							</div>
+						</section>
+					))}
+					{!visible.length && <p className="cat-empty">{t("noStudents")}</p>}
+					<div className="cat-actions">
+						{after && (
+							<button type="button" onClick={() => move(pages.slice(0, -1))}>
+								{t("previous")}
+							</button>
+						)}
+						{data.next && (
+							<button
+								type="button"
+								onClick={() => data.next && move([...pages, data.next])}
+							>
+								{t("next")}
+							</button>
+						)}
+					</div>
+					{actions && (
+						<Dialog
+							open
+							onOpenChange={(v) => {
+								if (!v) menu(undefined);
+							}}
+						>
+							<DialogContent>
+								<DialogTitle>{actions.name}</DialogTitle>
+								<small>{t("learnerActions")}</small>
+								<div className="learner-sheet">{choices(actions)}</div>
+							</DialogContent>
+						</Dialog>
+					)}
+					{!mentor && invite && (
+						<Dialog open onOpenChange={showInvite}>
+							<DialogContent>
+								<DialogTitle>{t("inviteLearner")}</DialogTitle>
+								<Directory
+									inviteOnly
+									admin={role === "admin"}
+									self={self}
+									version={version}
+									refresh={() => showInvite(false)}
+								/>
+							</DialogContent>
+						</Dialog>
+					)}
+				</>
+			)}
+			{(selected || mode) && (
+				<Dialog
+					open
+					onOpenChange={(v) => {
+						if (!v && !saving) close();
+					}}
+				>
+					<DialogContent>
+						<DialogTitle>{mode ? t(mode) : selected?.name}</DialogTitle>
+						{selected && (
+							<p>
+								{selected.name} · {selected.cohort} · {selected.track} ·{" "}
+								{t(selected.state)}
+							</p>
+						)}
+						{!mode && selected && (
+							<>
+								{selected.summary && <EnrollmentProgress selected={selected} />}
+								{!mentor && selected.canManage && (
+									<div className="cat-actions">
+										{selected.canTransfer && destinations.length > 0 && (
+											<button type="button" onClick={() => open("transfer")}>
+												{t("transfer")}
+											</button>
+										)}
+										{selected.state === "active" && (
+											<>
+												<button type="button" onClick={() => open("suspend")}>
+													{t("suspend")}
+												</button>
+												<button type="button" onClick={() => open("complete")}>
+													{t("complete")}
+												</button>
+											</>
+										)}
+										{selected.state === "suspended" && (
+											<button type="button" onClick={() => open("reinstate")}>
+												{t("reinstate")}
+											</button>
+										)}
+										{["active", "suspended"].includes(selected.state) && (
+											<button type="button" onClick={() => open("withdraw")}>
+												{t("withdraw")}
+											</button>
+										)}
+									</div>
+								)}
+							</>
+						)}
+						{mode && (
+							<form
+								className="flow"
+								onSubmit={(e) => {
+									e.preventDefault();
+									void submit(new FormData(e.currentTarget));
+								}}
+							>
+								{mode === "enroll" && (
+									<>
+										<label>
+											{t("studentId")}
+											<input required name="userId" maxLength={36} />
+										</label>
+										<label>
+											{t("scope")}
+											<select required name="scope" defaultValue={scope}>
+												<option value="">{t("select")}</option>
+												{available.map((s) => (
+													<option value={s.id} key={s.id}>
+														{s.name}
+													</option>
+												))}
+											</select>
+										</label>
+									</>
+								)}
+								{mode === "transfer" && (
+									<label>
+										{t("destination")}
+										<select
+											required
+											name="destination"
+											disabled={saving}
+											onChange={(e) => void review(e.target.value)}
+										>
+											<option value="">{t("select")}</option>
+											{destinations.map((s) => (
+												<option value={s.id} key={s.id}>
+													{s.name}
+												</option>
+											))}
+										</select>
+									</label>
+								)}
+								{mode === "transfer" && plan?.required && (
+									<fieldset className="flow">
+										<legend>{t("credits")}</legend>
+										<p>{t("creditPolicy")}</p>
+										{plan.completed.map((l) => (
+											<div key={l.id} className="panel flow">
+												<strong>{l.title}</strong>
+												<small>{l.objectives}</small>
+												<label>
+													{t("equivalent")}
+													<select
+														value={mapping[l.id] ?? "pending"}
+														onChange={(e) =>
+															match({ ...mapping, [l.id]: e.target.value })
+														}
+													>
+														<option disabled value="pending">
+															{t("select")}
+														</option>
+														<option value="">{t("unmatched")}</option>
+														{plan.lessons.map((dest) => (
+															<option
+																value={dest.id}
+																key={dest.id}
+																disabled={
+																	dest.id !== mapping[l.id] &&
+																	Object.values(mapping).includes(dest.id)
+																}
+															>
+																{dest.title}
+															</option>
+														))}
+													</select>
+												</label>
+												<small>
+													{
+														plan.lessons.find((d) => d.id === mapping[l.id])
+															?.objectives
+													}
+												</small>
+											</div>
+										))}
+										<label>
+											<input type="checkbox" required /> {t("approveCredit")}
+										</label>
+									</fieldset>
+								)}
+								<label>
+									{t("reason")}
+									<textarea
+										name="reason"
+										minLength={3}
+										maxLength={500}
+										required
+									/>
+								</label>
+								{problem && <p role="alert">{t("error")}</p>}
+								<button
+									type="submit"
+									className="action"
+									disabled={
+										saving ||
+										(mode === "transfer" &&
+											(!plan || plan.completed.some((l) => !(l.id in mapping))))
+									}
+								>
+									{t("confirm")}
+								</button>
+							</form>
+						)}
+					</DialogContent>
+				</Dialog>
+			)}
+		</section>
+	);
+}
+
+function EnrollmentProgress({ selected }: { selected: RosterRow }) {
+	const { t } = useTranslation("cohorts");
+	if (!selected.summary) return null;
+	return (
+		<section className="panel flow learner-detail">
+			<h3>{t("requiredLessons")}</h3>
+			{selected.summary.total ? (
+				<>
+					<strong>
+						{selected.summary.completed} / {selected.summary.total}
+					</strong>
+					<progress
+						aria-label={t("requiredLessons")}
+						value={selected.summary.completed}
+						max={selected.summary.total}
+					/>
+					<p>
+						{t("overdue")} · {selected.summary.overdue}
+					</p>
+					<p>
+						{t("blockers")} · {selected.summary.blockers}
+					</p>
+					<p>
+						{t("pendingReview")} · {selected.summary.pendingReview ?? 0}
+					</p>
+				</>
+			) : (
+				<p>{t("na")}</p>
+			)}
+		</section>
+	);
+}

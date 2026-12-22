@@ -19,10 +19,15 @@ const codes: Record<number, ApiError["code"]> = {
 	429: "RATE_LIMITED",
 	503: "UNAVAILABLE",
 };
-export function reject(res: Response, status: number) {
+export class ActivityClosed extends HttpException {
+	constructor() {
+		super("ACTIVITY_CLOSED", 409);
+	}
+}
+export function reject(res: Response, status: number, closed = false) {
 	const requestId = String(res.getHeader("X-Request-Id") ?? randomUUID());
 	res.setHeader("X-Request-Id", requestId);
-	const code = codes[status] ?? "INTERNAL_ERROR";
+	const code = closed ? "ACTIVITY_CLOSED" : (codes[status] ?? "INTERNAL_ERROR");
 	const body: ApiError = {
 		code,
 		message: status >= 500 ? "Service unavailable" : "Request rejected",
@@ -40,6 +45,6 @@ export class SafeErrors implements ExceptionFilter {
 			res.locals.sentryEventId = Sentry.captureException(error, {
 				tags: { requestId: String(http.getRequest<Request>().id) },
 			});
-		if (!res.headersSent) reject(res, status);
+		if (!res.headersSent) reject(res, status, error instanceof ActivityClosed);
 	}
 }

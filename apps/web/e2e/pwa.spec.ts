@@ -57,21 +57,24 @@ test("production enforces role routes and renders scoped management tools", asyn
 	});
 	try {
 		let role = "learner";
+		await page.emulateMedia({ colorScheme: "light" });
 		const id = "00000000-0000-4000-8000-000000000001";
 		await page.route("**/api/v1/me", (route) =>
-			route.fulfill({
-				json: {
-					id,
-					email: "actor@example.invalid",
-					name: "Test Actor",
-					locale: "en",
-					timezone: "Africa/Lagos",
-					enabledMfa: true,
-					verifiedMfa: true,
-					requiresMfa: role !== "learner",
-					grants: [{ id, role, scope: id, label: "Test scope" }],
-				},
-			}),
+			route.request().method() === "PATCH"
+				? route.fulfill({ json: { ok: true } })
+				: route.fulfill({
+						json: {
+							id,
+							email: "actor@example.invalid",
+							name: "Test Actor",
+							locale: "en",
+							timezone: "Africa/Lagos",
+							enabledMfa: true,
+							verifiedMfa: true,
+							requiresMfa: role !== "learner",
+							grants: [{ id, role, scope: id, label: "Test scope" }],
+						},
+					}),
 		);
 		await page.route("**/api/v1/files", (route) =>
 			route.fulfill({ json: { files: [] } }),
@@ -276,6 +279,42 @@ test("production enforces role routes and renders scoped management tools", asyn
 		).toHaveCount(0);
 		await page.setViewportSize({ width: 1280, height: 820 });
 		await expect(signOut.locator("span")).toBeVisible();
+		const header = page.getByRole("banner");
+		for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+			await page.setViewportSize({ width, height: 820 });
+			await expect(
+				header.getByRole("button", { name: "Notifications" }),
+			).toBeVisible();
+			expect(
+				await header.evaluate((el) => el.scrollWidth <= el.clientWidth),
+			).toBe(true);
+			if (width >= 960) {
+				await expect(header.getByText("Find a page")).toBeVisible();
+				await expect(
+					header.getByRole("link", { name: "Profile" }),
+				).toBeVisible();
+				await expect(
+					page.locator("aside .desk-account, aside .rail-search"),
+				).toHaveCount(0);
+			}
+			await header.screenshot({
+				path: `../../docs/evidence/v15/header-${width}.png`,
+				animations: "disabled",
+			});
+		}
+		await header.getByRole("button", { name: "Notifications" }).click();
+		await expect(
+			page.getByRole("dialog", { name: "Notifications" }),
+		).toBeVisible();
+		await page.keyboard.press("Escape");
+		await header.getByRole("button", { name: "Search" }).click();
+		await expect(page.getByRole("searchbox")).toBeVisible();
+		await page.keyboard.press("Escape");
+		await header.getByRole("button", { name: "Switch to dark mode" }).click();
+		await expect(page.locator("html")).toHaveClass(/dark/);
+		await header.getByRole("button", { name: "Switch to light mode" }).click();
+		await expect(page.locator("html")).not.toHaveClass(/dark/);
+		await page.setViewportSize({ width: 1280, height: 820 });
 		const sidebar = page.getByRole("button", { name: "Toggle sidebar" });
 		await expect(sidebar).toHaveText("");
 		await expect(sidebar).toHaveAttribute("aria-expanded", "true");
@@ -368,6 +407,18 @@ test("production enforces role routes and renders scoped management tools", asyn
 				el.scrollIntoView({ block: "center", behavior: "instant" }),
 			);
 		await page.screenshot({ path: "../../docs/evidence/v15/grants.png" });
+		await page.getByRole("button", { name: "Inspect", exact: true }).click();
+		await expect(
+			page.getByRole("dialog", { name: "Scoped role grant" }),
+		).toBeVisible();
+		await page.keyboard.press("Escape");
+		await page
+			.getByRole("button", { name: "Invite user", exact: true })
+			.click();
+		await expect(
+			page.getByRole("dialog", { name: "Invite user" }).getByLabel("Email"),
+		).toBeVisible();
+		await page.keyboard.press("Escape");
 		await page.route("**/api/v1/me", (route) =>
 			route.fulfill({ status: 401, json: {} }),
 		);

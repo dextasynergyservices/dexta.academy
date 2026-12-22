@@ -1,0 +1,1 @@
+ALTER TABLE "activity_releases" ADD COLUMN "closed_revision" integer DEFAULT 0 NOT NULL;

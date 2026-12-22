@@ -42,6 +42,7 @@ export const icons = {
 	access: ShieldCheck,
 	audit: History,
 	candidates: ContactRound,
+	evidence: ClipboardCheck,
 	settings: Settings,
 };
 export type Page = keyof typeof icons;
@@ -51,10 +52,10 @@ export const menus = {
 		"overview",
 		"learners",
 		"reviews",
-		"workshops",
 		"competencies",
 		"teams",
 		"community",
+		"workshops",
 		"settings",
 	],
 	evaluator: ["overview", "reviews", "competencies", "defence", "settings"],
@@ -63,33 +64,54 @@ export const menus = {
 		"programs",
 		"content",
 		"cohorts",
+		"learners",
 		"calendar",
 		"reviews",
 		"competencies",
 		"teams",
 		"community",
 		"reports",
-		"graduation",
 		"settings",
+		"graduation",
 	],
 	admin: [
 		"overview",
 		"programs",
 		"content",
 		"cohorts",
+		"learners",
 		"calendar",
 		"reviews",
 		"competencies",
 		"teams",
 		"community",
 		"reports",
+		"settings",
 		"access",
 		"audit",
-		"settings",
 	],
-	talent: ["overview", "candidates", "settings"],
+	talent: ["overview", "candidates", "evidence", "settings"],
 } satisfies Record<string, Page[]>;
 export type Role = keyof typeof menus;
+export function navKey(role: Role, page: Page) {
+	if (page === "settings")
+		return role === "lead" || role === "admin"
+			? "settingsAudit"
+			: "preferences";
+	if (page === "reviews")
+		return role === "mentor" ? "assignedWork" : "reviewList";
+	if (page === "competencies" && role === "evaluator") return "skills";
+	if (page === "learners" && role === "mentor") return "myLearners";
+	if (page === "community" && role === "mentor") return "talk";
+	if (page === "teams" && role === "mentor") return "myTeams";
+	if (page === "candidates") return "pool";
+	if (page === "programs") return "programTracks";
+	if (page === "cohorts") return "cohortRoster";
+	if (page === "calendar") return "releaseNav";
+	if (page === "access") return "adminAccess";
+	if (page === "audit") return "adminLog";
+	return page;
+}
 export const roles = Object.keys(menus) as Role[];
 export const tracks = ["engineering", "product", "graphics"] as const;
 export const pages = (role: Role): Page[] => menus[role];

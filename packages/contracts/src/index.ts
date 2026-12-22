@@ -1,5 +1,12 @@
 import { z } from "zod";
+
+export * from "./catalogue.js";
+export * from "./cohorts.js";
+export * from "./content.js";
+export * from "./delivery.js";
+export * from "./enrollments.js";
 export * from "./identity.js";
+
 import createClient from "openapi-fetch";
 import type { paths } from "./openapi.gen.js";
 
@@ -12,6 +19,7 @@ export const errorCodes = [
 	"FORBIDDEN",
 	"NOT_FOUND",
 	"CONFLICT",
+	"ACTIVITY_CLOSED",
 	"TOO_LARGE",
 	"RATE_LIMITED",
 	"UNAVAILABLE",
@@ -26,4 +34,6 @@ export const apiError = z.object({
 export type ApiError = z.infer<typeof apiError>;
 export const probeResult = z.object({ status: z.enum(["ok", "ready"]) });
 export type ProbeResult = z.infer<typeof probeResult>;
-export type { paths, operations } from "./openapi.gen.js";
+
+export * from "./assessment.js";
+export type { operations, paths } from "./openapi.gen.js";

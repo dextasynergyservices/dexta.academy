@@ -2,6 +2,8 @@
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
 		"rootDir": "./src",
+		"incremental": true,
+		"tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo",
 		"declaration": false
 	},
 	"include": ["src"],

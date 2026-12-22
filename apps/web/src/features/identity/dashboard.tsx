@@ -1,13 +1,19 @@
-import { usePrompt } from "@/components/ui/prompt";
-import { Directory, ScopePicker, type Scope } from "./directory";
-import { useState } from "react";
-import { useTranslation } from "react-i18next";
-import { api } from "@/lib/api";
-import { auth, checked, type Member } from "./client";
-import { Preferences } from "../shell/preferences";
-import { address, pages, type Page, type Role } from "../shell/navigation";
-import { PrivateFiles } from "./files";
 import { roleName } from "@dexta/pkg-contracts";
+import { lazy, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { usePrompt } from "@/components/ui/prompt";
+import { api } from "@/lib/api";
+import { Oversight } from "../assessments/queue";
+import { Delivery } from "../shell/delivery";
+import { address, type Page, pages, type Role } from "../shell/navigation";
+import { AdminQueue, Overview, Pending } from "../shell/overview";
+import { Preferences } from "../shell/preferences";
+import { auth, checked, type Member } from "./client";
+import { Directory, type Scope, ScopePicker } from "./directory";
+import { PrivateFiles } from "./files";
+
+const Learning = lazy(() => import("../learning/pathway"));
 type Row = {
 	valid: boolean;
 	email: string;
@@ -17,7 +23,7 @@ type Row = {
 	key: string;
 	id?: string;
 };
-function Management({ admin, self }: { admin: boolean; self: string }) {
+export function Management({ admin, self }: { admin: boolean; self: string }) {
 	const { t } = useTranslation("identity");
 	const { t: s } = useTranslation("shell");
 	const { ask, prompt } = usePrompt();
@@ -26,6 +32,7 @@ function Management({ admin, self }: { admin: boolean; self: string }) {
 	const [rows, show] = useState<Row[]>([]);
 	const [status, set] = useState("");
 	const [busy, work] = useState(false);
+	const [invite, setInvite] = useState(false);
 	const [action, select] = useState("grant");
 	async function run(fn: () => Promise<void>) {
 		work(true);
@@ -43,7 +50,37 @@ function Management({ admin, self }: { admin: boolean; self: string }) {
 	return (
 		<section className="panel flow identity">
 			{prompt}
-			<h2>{t("csv")}</h2>
+			{admin ? (
+				<div className="between">
+					<h2>{s("accounts")}</h2>
+					<button
+						type="button"
+						className="action"
+						onClick={() => setInvite(true)}
+					>
+						{s("inviteUser")}
+					</button>
+				</div>
+			) : (
+				<h2>{t("csv")}</h2>
+			)}
+			{admin && invite && (
+				<Dialog open onOpenChange={setInvite}>
+					<DialogContent>
+						<DialogTitle>{s("inviteUser")}</DialogTitle>
+						<Directory
+							self={self}
+							admin
+							inviteOnly="staff"
+							version={version}
+							refresh={() => {
+								bump((v) => v + 1);
+								setInvite(false);
+							}}
+						/>
+					</DialogContent>
+				</Dialog>
+			)}
 			<Directory
 				admin={admin}
 				self={self}
@@ -51,6 +88,7 @@ function Management({ admin, self }: { admin: boolean; self: string }) {
 				onScopes={loadScopes}
 				refresh={() => bump((n) => n + 1)}
 			/>
+			{admin && <h2>{t("csv")}</h2>}
 			<form
 				className="flow"
 				onSubmit={(e) => {
@@ -236,6 +274,7 @@ export default function Dashboard({
 }) {
 	const { t } = useTranslation("identity");
 	const { t: s } = useTranslation("shell");
+	const [toolsOpen, showTools] = useState(false);
 	const grants = member.grants.filter((g) => g.role === role);
 	const [selected, choose] = useState(
 		() =>
@@ -246,65 +285,200 @@ export default function Dashboard({
 		grants.find((g) => g.scope === selected)?.scope ?? grants[0].scope;
 	const [notice, set] = useState("");
 	const profile = page === "settings" || page === "profile";
-	return (
-		<div className="flow identity">
-			<h1>{s(page)}</h1>
-			{!profile &&
-				!(
-					(role === "lead" && page === "cohorts") ||
-					(role === "admin" && ["access", "reviews"].includes(page)) ||
-					(role === "learner" && page === "projects")
-				) && <p>{t("unavailable")}</p>}
-			<section className="panel flow">
-				<div className="row">
-					<span className="account-avatar" aria-hidden="true">
-						{member.name
-							.split(/\s+/)
-							.slice(0, 2)
-							.map((word) => word.charAt(0))
-							.join("")
-							.toUpperCase()}
+	if (role === "mentor" && page === "workshops")
+		return <Delivery role={role} full />;
+	if (page === "overview") return <Overview name={member.name} role={role} />;
+	if (role === "talent" && (page === "candidates" || page === "evidence"))
+		return (
+			<div className="desk flow">
+				<div className="desk-heading flow">
+					<span className="meta">
+						{s(role)}
+						<span className="cat-tag talent-label">{s("restrictedArea")}</span>
 					</span>
-					<div>
-						<strong>{member.name}</strong>
-						<p>{member.email}</p>
-					</div>
+					<h1>{s(page === "candidates" ? "talentReview" : "evidence")}</h1>
+					<p>{s("restrictedIntro")}</p>
 				</div>
-				<div className="controls">
-					{member.grants.map((g) => (
-						<a
-							className="under"
-							aria-current={
-								g.role === role && g.scope === scope ? "true" : undefined
-							}
-							key={g.id}
-							href={`${address(g.role, pages(g.role)[0])}#scope=${g.scope}`}
-							onClick={(e) => {
-								if (g.role === role) {
-									e.preventDefault();
-									choose(g.scope);
-								}
-							}}
-						>
-							{s(g.role)} · {g.label}
-						</a>
-					))}
-				</div>
-				<label>
-					{t("scope")}
-					<select value={scope} onChange={(e) => choose(e.target.value)}>
-						{grants.map((g) => (
-							<option value={g.scope} key={g.id}>
-								{g.label}
-							</option>
+				<div className="review-notice">{s("separation")}</div>
+				{page === "candidates" ? (
+					<section className="flow">
+						<h2>{s("poolTitle")}</h2>
+						<div className="panel">{t("unavailable")}</div>
+					</section>
+				) : (
+					<div className="review-columns">
+						{(["academicEvidence", "recommendation"] as const).map((k) => (
+							<section key={k} className="flow">
+								<h2>{s(k)}</h2>
+								<div className="panel">{t("unavailable")}</div>
+							</section>
 						))}
-					</select>
-				</label>
-				{(role === "admin" || role === "lead") && <code>{scope}</code>}
-			</section>
+					</div>
+				)}
+			</div>
+		);
+	if (role === "learner" && page === "projects")
+		return (
+			<div className="flow project-workspace">
+				<Learning
+					projects
+					home={false}
+					account={member.id}
+					name={member.name}
+				/>
+				<details className="panel project-files">
+					<summary>{s("portfolio")}</summary>
+					<div className="flow">
+						<label>
+							{t("scope")}
+							<select value={scope} onChange={(e) => choose(e.target.value)}>
+								{grants.map((g) => (
+									<option key={g.id} value={g.scope}>
+										{g.label}
+									</option>
+								))}
+							</select>
+						</label>
+						<PrivateFiles key={scope} admin={false} scope={scope} />
+					</div>
+				</details>
+			</div>
+		);
+	if (role === "admin" && page === "reviews")
+		return (
+			<div className="desk flow">
+				<Oversight />
+				<button
+					type="button"
+					className="jump-link queue-tools"
+					onClick={() => showTools(true)}
+				>
+					{s("reviewTools")}
+				</button>
+				<Dialog open={toolsOpen} onOpenChange={showTools}>
+					<DialogContent>
+						<DialogTitle>{s("reviewTools")}</DialogTitle>
+						<details>
+							<summary>{s("pendingTasks")}</summary>
+							<AdminQueue />
+						</details>
+						<details>
+							<summary>{s("fileReviews")}</summary>
+							<div className="identity flow">
+								<label>
+									{t("scope")}
+									<select
+										value={scope}
+										onChange={(e) => choose(e.target.value)}
+									>
+										{grants.map((g) => (
+											<option value={g.scope} key={g.id}>
+												{g.label}
+											</option>
+										))}
+									</select>
+								</label>
+								<PrivateFiles key={scope} admin scope={scope} />
+							</div>
+						</details>
+					</DialogContent>
+				</Dialog>
+			</div>
+		);
+	const adminTool = role === "admin" && page === "access";
+	return (
+		<div
+			className={
+				profile && (role === "talent" || role === "admin" || role === "lead")
+					? "flow identity desk talent-preferences"
+					: "flow identity desk"
+			}
+		>
+			<div className="desk-heading flow">
+				<span className="meta">{s(role)}</span>
+				<h1>
+					{s(
+						role === "talent"
+							? "personalSettings"
+							: page === "access"
+								? "adminAccess"
+								: page === "settings" && (role === "admin" || role === "lead")
+									? "settingsAudit"
+									: page,
+					)}
+				</h1>
+				{page === "access" && <p>{s("accessIntro")}</p>}
+				{role === "talent" && <p>{s("personalIntro")}</p>}
+			</div>
+
+			{!profile && !adminTool && <Pending page={page} />}
 			{profile && (
 				<section className="panel flow">
-					<Preferences member={member} />
+					{profile && (
+						<>
+							{role === "talent" && <h2>{s("accountTitle")}</h2>}
+							{(role === "admin" || role === "lead") && (
+								<>
+									<h2>{s("auditActivity")}</h2>
+									<p>{t("unavailable")}</p>
+									{role === "admin" && (
+										<a className="jump-link" href={address(role, "audit")}>
+											{s("adminLog")}
+										</a>
+									)}
+								</>
+							)}
+							<div className="row">
+								<span className="account-avatar" aria-hidden="true">
+									{member.name
+										.split(/\s+/)
+										.slice(0, 2)
+										.map((word) => word.charAt(0))
+										.join("")
+										.toUpperCase()}
+								</span>
+								<div>
+									<strong>{member.name}</strong>
+									<p>{member.email}</p>
+								</div>
+							</div>
+							<h2>{s("myAccess")}</h2>
+							<div className="desk-links">
+								{member.grants.map((g) => (
+									<a
+										className="under"
+										aria-current={
+											g.role === role && g.scope === scope ? "true" : undefined
+										}
+										key={g.id}
+										href={`${address(g.role, pages(g.role)[0])}#scope=${g.scope}`}
+										onClick={(e) => {
+											if (g.role === role) {
+												e.preventDefault();
+												choose(g.scope);
+											}
+										}}
+									>
+										{s(g.role)} · {g.label}
+									</a>
+								))}
+							</div>
+						</>
+					)}
+				</section>
+			)}
+			{role === "learner" && profile && (
+				<Learning profile home={false} account={member.id} name={member.name} />
+			)}
+			{profile && (
+				<section className="panel flow">
+					{(role === "admin" || role === "lead") && (
+						<h2>{s("workspaceSettings")}</h2>
+					)}
+					<Preferences
+						member={member}
+						hideHeading={role === "admin" || role === "lead"}
+					/>
 					<form
 						className="flow"
 						onSubmit={(e) => {
@@ -343,13 +517,8 @@ export default function Dashboard({
 					<output>{notice}</output>
 				</section>
 			)}
-			{((role === "lead" && page === "cohorts") ||
-				(role === "admin" && page === "access")) && (
+			{role === "admin" && page === "access" && (
 				<Management self={member.id} admin={role === "admin"} />
-			)}
-			{((role === "learner" && page === "projects") ||
-				(role === "admin" && page === "reviews")) && (
-				<PrivateFiles key={scope} admin={role === "admin"} scope={scope} />
 			)}
 		</div>
 	);

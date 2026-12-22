@@ -61,6 +61,7 @@ export const accountView = z.strictObject({
 	grants: z.array(grant.extend({ id: z.uuid(), label: z.string() })),
 });
 export const upload = z.strictObject({
+	curriculum: z.boolean().optional(),
 	scope: z.uuid(),
 	mime: z.enum(["application/pdf", "image/jpeg", "image/png", "image/webp"]),
 	bytes: z.number().int().positive().max(25_000_000),

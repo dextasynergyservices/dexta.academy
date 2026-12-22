@@ -4,11 +4,18 @@ import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { SentryModule } from "@sentry/nestjs/setup";
 import { LoggerModule } from "nestjs-pino";
 import { config } from "./config.js";
-import { HealthModule } from "./modules/health/health.module.js";
 import { DatabaseModule } from "./database.module.js";
-import { MailModule } from "./modules/mail/mail.module.js";
-import { IdentityModule } from "./modules/identity/identity.module.js";
+import { AssessmentsModule } from "./modules/assessments/assessments.module.js";
+import { CohortsModule } from "./modules/cohorts/cohorts.module.js";
+import { ContentModule } from "./modules/content/content.module.js";
+import { EnrollmentsModule } from "./modules/enrollments/enrollments.module.js";
 import { FilesModule } from "./modules/files/files.module.js";
+import { HealthModule } from "./modules/health/health.module.js";
+import { IdentityModule } from "./modules/identity/identity.module.js";
+import { LearningModule } from "./modules/learning/learning.module.js";
+import { MailModule } from "./modules/mail/mail.module.js";
+import { ProgramsModule } from "./modules/programs/programs.module.js";
+import { ReleasesModule } from "./modules/releases/releases.module.js";
 
 const env = config(process.env);
 @Module({
@@ -68,6 +75,13 @@ const env = config(process.env);
 		MailModule,
 		IdentityModule,
 		FilesModule,
+		ProgramsModule,
+		CohortsModule,
+		EnrollmentsModule,
+		ContentModule,
+		ReleasesModule,
+		AssessmentsModule,
+		LearningModule,
 	],
 	providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
