@@ -11,6 +11,7 @@ import type { z } from "zod";
 import { createAuth, origin } from "../../auth.js";
 import { DatabaseService, hash, record, token } from "../../database.js";
 import { enqueue } from "../mail/mail.module.js";
+import { reserveEnrollment, syncEnrollment } from "../enrollments/index.js";
 import {
 	AuthorizationService as Access,
 	type Actor,
@@ -79,9 +80,18 @@ export class IdentityService {
 		@Inject(Turnstile) private readonly challenge: Turnstile,
 	) {}
 	run<T>(req: Request, work: (tx: Transaction, actor: Actor) => Promise<T>) {
-		return this.storage.db.transaction(async (tx) =>
-			work(tx, await this.sessions.current(req, tx)),
-		);
+		return this.storage.db.transaction(async (tx) => {
+			const actor = await this.sessions.current(req, tx);
+			const programs = actor.grants
+				.filter((g) => g.role === "lead")
+				.map((g) => g.scope);
+			if (!programs.length) return work(tx, actor);
+			const { rows } = await tx.query(
+				`select o.id,o.id as scope,'lead' as role,s.label from cohort_tracks o join cohorts c on c.id=o.cohort_id join access_scopes s on s.id=o.id where c.program_id=any($1::uuid[]) and c.state in ('scheduled','active') and s.active and not(o.id=any($1::uuid[]))`,
+				[programs],
+			);
+			return work(tx, { ...actor, grants: [...actor.grants, ...rows] });
+		});
 	}
 	directory(req: Request, query: z.infer<typeof c.directoryQuery>) {
 		return this.run(req, async (tx, actor) => {
@@ -294,6 +304,16 @@ from role_grants g join "user" u on g.user_id=u.id join profiles p on p.user_id=
 				"insert into profiles(user_id,timezone,support_request,device_ready,policy_version) values($1,$2,$3,$4,$5) on conflict(user_id) do update set policy_version=excluded.policy_version,acknowledged_at=now(),device_ready=excluded.device_ready,revision=profiles.revision+1",
 				[userId, data.timezone, data.support, data.deviceReady, data.policy],
 			);
+			if (invite.role === "learner")
+				await reserveEnrollment(
+					tx,
+					invite.scope_id,
+					userId,
+					userId,
+					requestId(req),
+					"Invitation accepted",
+					true,
+				);
 			await tx.query(
 				"insert into role_grants(user_id,scope_id,role) values($1,$2,$3) on conflict do nothing",
 				[userId, invite.scope_id, invite.role],
@@ -320,6 +340,16 @@ from role_grants g join "user" u on g.user_id=u.id join profiles p on p.user_id=
 			Access.require(actor, data.scope, "manage");
 			if (data.userId === actor.id) throw new ForbiddenException();
 			await allowed(tx, actor, data.scope, data.role);
+			if (data.role === "learner")
+				await reserveEnrollment(
+					tx,
+					data.scope,
+					data.userId,
+					actor.id,
+					requestId(req),
+					data.reason,
+					true,
+				);
 			const {
 				rows: [added],
 			} = await tx.query(
@@ -361,6 +391,7 @@ where g.id=$1 and g.scope_id=any($2::uuid[]) and g.user_id<>$3 and g.role='learn
 				"update role_grants set suspended_at=now(),revision=revision+1 where id=$1",
 				[id],
 			);
+			await syncEnrollment(tx, grant.user_id, grant.scope_id, "suspended");
 			await record(
 				tx,
 				actor.id,
@@ -397,6 +428,8 @@ where g.id=$1 and g.scope_id=any($2::uuid[]) and g.user_id<>$3 and g.role='learn
 					).rows[0];
 			if (!row) throw new ConflictException();
 			if (suspend) await tx.query("delete from session where user_id=$1", [id]);
+			else if (row.role === "learner")
+				await syncEnrollment(tx, row.user_id, row.scope_id, "withdrawn");
 			await record(
 				tx,
 				actor.id,

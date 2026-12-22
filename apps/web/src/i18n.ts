@@ -1,8 +1,14 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
-import type shell from "./features/shell/locales/en.json";
+import type assessments from "./features/assessments/locales/en.json";
+import type cohorts from "./features/cohorts/locales/en.json";
+import type content from "./features/content/locales/en.json";
 import type home from "./features/home/locales/en.json";
 import type identity from "./features/identity/locales/en.json";
+import type learning from "./features/learning/locales/en.json";
+import type programs from "./features/programs/locales/en.json";
+import type shell from "./features/shell/locales/en.json";
+
 declare module "i18next" {
 	interface CustomTypeOptions {
 		defaultNS: "shell";
@@ -10,6 +16,11 @@ declare module "i18next" {
 			shell: typeof shell;
 			home: typeof home;
 			identity: typeof identity;
+			programs: typeof programs;
+			cohorts: typeof cohorts;
+			content: typeof content;
+			learning: typeof learning;
+			assessments: typeof assessments;
 		};
 	}
 }

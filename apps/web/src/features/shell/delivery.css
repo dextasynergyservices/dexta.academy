@@ -1,0 +1,221 @@
+.release-context .release-impact {
+	background: var(--muted);
+	color: var(--foreground);
+	border-radius: 12px;
+	padding: 14px 16px;
+	font-size: 0.9rem;
+	line-height: 1.5;
+}
+.release-form > button.action {
+	width: 100%;
+	justify-content: center;
+}
+.shell .staff-caption {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font: 600 0.7rem var(--font-metric);
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: var(--muted-foreground);
+	flex-wrap: wrap;
+}
+.staff-caption::before {
+	content: "";
+	background: var(--foreground);
+	border-radius: 50%;
+	width: 7px;
+	height: 7px;
+}
+.shell .queue-page {
+	gap: 8px;
+}
+.shell .queue-page > .flow,
+.shell .queue-page:has(> .review-heading) {
+	gap: 20px;
+}
+.shell .queue-page > .staff-caption + .review-heading {
+	margin-top: -12px;
+}
+.shell .review-heading p,
+.shell .release-title p,
+.shell .staff-agenda .desk-heading p {
+	color: var(--muted-foreground);
+	line-height: 1.55;
+}
+.shell .queue-page .review-tabs button {
+	min-height: 40px;
+	padding: 9px 14px;
+	border: 1px solid var(--border);
+	border-radius: 11px;
+}
+.shell .queue-page .review-tabs button[aria-pressed="false"] {
+	background: var(--card);
+	color: var(--foreground);
+}
+.shell .queue-page .review-tabs button[aria-pressed="true"] {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.shell .release-title {
+	align-items: start;
+	flex-wrap: nowrap;
+}
+.shell .release-page .release-title > button {
+	flex-shrink: 0;
+	white-space: nowrap;
+}
+.shell .release-page .release-controls {
+	padding: clamp(12px, 2vw, 24px);
+	gap: 8px;
+}
+.shell .release-page .release-controls h2 {
+	font-size: clamp(1rem, 1.6vw, 1.35rem);
+}
+.release-tools {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	max-width: 100%;
+}
+.shell .release-page .release-tools button {
+	padding: 6px;
+	min-height: 34px;
+	border: 0;
+	background: transparent;
+}
+.shell select.scope-chip {
+	margin-left: auto;
+	width: auto;
+	max-width: min(42vw, 16rem);
+	min-height: 32px;
+	border: 0;
+	padding: 4px 10px;
+	border-radius: 100px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	font-size: 0.8rem;
+	font-weight: 500;
+	background: var(--muted);
+	color: var(--foreground);
+	text-transform: none;
+	letter-spacing: normal;
+}
+.shell .release-line + .release-line {
+	border-top: 1px solid var(--border);
+}
+.shell :is(.staff-agenda, .release-page, .review-rows) .dashboard-item {
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: clamp(8px, 1vw, 14px);
+	padding: 14px 2px;
+	align-items: center;
+}
+.shell .staff-agenda button.dashboard-item {
+	width: 100%;
+	background: transparent;
+	text-align: left;
+	color: var(--foreground);
+	border: 0;
+	border-radius: 10px;
+}
+.shell .release-summary {
+	min-width: 0;
+	justify-self: stretch;
+	padding: 0;
+	justify-items: start;
+	justify-content: stretch;
+	grid-template-columns: minmax(0, 1fr);
+	display: grid;
+	gap: 4px;
+}
+.shell :is(.staff-agenda, .release-page) .list-pill {
+	grid-column: auto;
+	justify-self: start;
+	max-width: 100%;
+}
+.shell .release-line .dashboard-item .list-pill {
+	font-size: 0.75rem;
+	min-height: 23px;
+	padding: 3px 10px;
+}
+.shell .release-line .dashboard-item > .action,
+.shell .staff-action {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 600;
+	min-height: 38px;
+	border-radius: 11px;
+	padding: 7px 12px;
+	font-size: 0.85rem;
+}
+.shell .staff-action {
+	background: var(--card);
+	color: var(--foreground);
+	border: 1px solid var(--border);
+}
+.shell .review-rows .dashboard-item {
+	padding-inline: 6px;
+}
+.assign-review {
+	margin: 0 0 10px 52px;
+	font-size: 0.8rem;
+	color: var(--muted-foreground);
+}
+.shell .review-rows .dashboard-item strong {
+	margin: 0;
+}
+@media (hover: hover) {
+	.shell :is(.staff-agenda, .review-rows) button.dashboard-item:hover,
+	.shell button.staff-action:hover,
+	.shell .queue-page .review-tabs button[aria-pressed="false"]:hover {
+		background: var(--muted);
+		border-radius: 12px;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.shell :is(.staff-action, .staff-agenda button) {
+		transition:
+			background-color 0.18s ease,
+			border-radius 0.18s ease;
+	}
+}
+@media (max-width: 600px) {
+	.shell .release-title {
+		gap: 6px;
+	}
+	.shell .release-title h1 {
+		font-size: clamp(1.45rem, 6.65vw, 1.95rem);
+	}
+	.shell .release-title button,
+	.shell .staff-action,
+	.shell .release-line .dashboard-item > .action {
+		padding-inline: 9px;
+		font-size: 0.79rem;
+	}
+	.shell .release-page .release-controls > .cat-head:first-child {
+		flex-wrap: nowrap;
+		gap: 4px;
+	}
+	.shell .release-page .release-tools button {
+		padding: 4px;
+		min-width: 30px;
+	}
+	.shell .release-tools select.scope-chip {
+		max-width: 28vw;
+		font-size: 0.74rem;
+		padding-inline: 5px;
+	}
+	.shell .queue-page select.scope-chip {
+		max-width: 100%;
+	}
+	.shell .queue-page .review-tabs button {
+		padding-inline: 11px;
+	}
+	.shell .staff-caption {
+		font-size: 0.635rem;
+	}
+	.shell .review-rows .dashboard-item {
+		padding-inline: 2px;
+	}
+}

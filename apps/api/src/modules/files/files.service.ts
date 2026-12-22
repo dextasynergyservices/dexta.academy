@@ -20,14 +20,28 @@ export class FilesService {
 		@Inject(SessionService) private readonly sessions: SessionService,
 		@Inject(R2) private readonly r2: R2,
 	) {}
+	private canAuthor(
+		actor: Awaited<ReturnType<SessionService["current"]>>,
+		scope: string,
+	) {
+		return (
+			actor.staffAuthorized &&
+			actor.grants.some(
+				(g) => g.role === "admin" || (g.role === "lead" && g.scope === scope),
+			)
+		);
+	}
 	async list(req: Request) {
 		const actor = await this.sessions.current(req);
 		const admin = Access.permits(actor, "", "review");
 		const scopes = actor.grants
-			.filter((g) => g.role === "learner")
+			.filter(
+				(g) =>
+					g.role === "learner" || (actor.staffAuthorized && g.role === "lead"),
+			)
 			.map((g) => g.scope);
 		const { rows } = await this.storage.db.pool.query(
-			`select id,scope_id as scope,bytes,checksum,mime,state,attached_at is not null as attached,case when $3 and owner_id<>$1 and state='quarantine' then object_key end as "reviewKey" from stored_objects where (owner_id=$1 and scope_id=any($2::uuid[])) or ($3 and state='quarantine' and owner_id<>$1) order by created_at desc limit 100`,
+			`select id,curriculum,scope_id as scope,bytes,checksum,mime,state,attached_at is not null as attached,case when $3 and owner_id<>$1 and state='quarantine' then object_key end as "reviewKey" from stored_objects where (owner_id=$1 and (scope_id=any($2::uuid[]) or ($3 and curriculum))) or ($3 and state='quarantine' and owner_id<>$1) order by created_at desc limit 100`,
 			[actor.id, scopes, admin],
 		);
 		return {
@@ -40,7 +54,18 @@ export class FilesService {
 		const key = `private/${token()}`;
 		return this.storage.db.transaction(async (tx) => {
 			const actor = await this.sessions.current(req, tx);
-			Access.require(actor, data.scope, "file");
+			if (data.curriculum) {
+				if (
+					!this.canAuthor(actor, data.scope) ||
+					!(
+						await tx.query(
+							"select id from programs where id=$1 and archived_at is null for share",
+							[data.scope],
+						)
+					).rowCount
+				)
+					throw new ForbiddenException();
+			} else Access.require(actor, data.scope, "file");
 			await tx.query("select pg_advisory_xact_lock(hashtext($1))", [actor.id]);
 			const {
 				rows: [used],
@@ -58,8 +83,16 @@ export class FilesService {
 			const {
 				rows: [row],
 			} = await tx.query(
-				"insert into stored_objects(owner_id,scope_id,object_key,mime,bytes,checksum) values($1,$2,$3,$4,$5,$6) returning id",
-				[actor.id, data.scope, key, data.mime, data.bytes, data.checksum],
+				"insert into stored_objects(owner_id,scope_id,object_key,mime,bytes,checksum,curriculum) values($1,$2,$3,$4,$5,$6,$7) returning id",
+				[
+					actor.id,
+					data.scope,
+					key,
+					data.mime,
+					data.bytes,
+					data.checksum,
+					!!data.curriculum,
+				],
 			);
 			// Signing uses the configured local credentials. No upload or provider call happens in this transaction.
 			const url = await this.r2.put(key, data.mime, data.bytes, data.checksum);
@@ -75,7 +108,9 @@ export class FilesService {
 			[id, actor.id],
 		);
 		if (!file) throw new ForbiddenException();
-		Access.require(actor, file.scope_id, "file");
+		if (file.curriculum) {
+			if (!this.canAuthor(actor, file.scope_id)) throw new ForbiddenException();
+		} else Access.require(actor, file.scope_id, "file");
 		return file;
 	}
 	async complete(req: Request, id: string) {

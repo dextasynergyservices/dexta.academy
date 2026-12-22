@@ -1,0 +1,1 @@
+ALTER TABLE "stored_objects" ADD COLUMN "curriculum" boolean DEFAULT false NOT NULL;

@@ -52,7 +52,14 @@ export function operation(
 				(read
 					? "Read only."
 					: "Changes require exact browser origin and explicit intent. Refresh state before retrying.") +
-				(id === "listAccess"
+				([
+					"listAccess",
+					"listPrograms",
+					"listTracks",
+					"listCohorts",
+					"listEnrollments",
+					"listVersions",
+				].includes(id)
 					? " Rate limited. Pass next as after for the next 20 records."
 					: " Rate limited. No pagination."),
 		}),
@@ -63,7 +70,11 @@ export function operation(
 		ApiExtension("x-dexta-risk", sensitive ? "high" : "low"),
 		ApiExtension(
 			"x-idempotency",
-			read ? "safe" : id === "inviteMember" ? "idempotencyKey" : "check-state",
+			read
+				? "safe"
+				: ["inviteMember", "commitMigration"].includes(id)
+					? "idempotencyKey"
+					: "check-state",
 		),
 		...(withId ? [ApiParam({ name: "id", format: "uuid", type: String })] : []),
 		...(!isPublic ? [ApiCookieAuth()] : []),

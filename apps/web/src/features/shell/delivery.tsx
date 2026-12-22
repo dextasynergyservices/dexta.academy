@@ -1,0 +1,348 @@
+import { type RosterRow, schedule, staffList } from "@dexta/pkg-contracts";
+import { Link } from "@tanstack/react-router";
+import {
+	ArrowUpRight,
+	CalendarDays,
+	ClipboardCheck,
+	CodeXml,
+	LockKeyhole,
+	MessagesSquare,
+	PenTool,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api } from "@/lib/api";
+import { Agenda } from "../learning/agenda";
+import { displayDate } from "../learning/month";
+import { address, type Role } from "./navigation";
+import { Loading, Problem } from "./states";
+
+type Staff = ReturnType<typeof staffList.parse>;
+
+export function Delivery({
+	role,
+	full = false,
+}: {
+	role: Role;
+	full?: boolean;
+}) {
+	const { t, i18n } = useTranslation("shell");
+	const [staff, show] = useState<Staff>();
+	const [retry, refresh] = useState(0);
+	const [failed, fail] = useState(false);
+	const [scope, select] = useState("");
+	useEffect(() => {
+		const ctrl = new AbortController();
+		api
+			.GET("/api/v1/staff", {
+				signal: ctrl.signal,
+				cache: retry ? "reload" : "no-store",
+			})
+			.then((r) => {
+				if (ctrl.signal.aborted) return;
+				const data = staffList.parse(r.data);
+				show(data);
+				select(data.scopes.find((s) => s.canManage)?.id ?? "");
+			})
+			.catch(() => {
+				if (!ctrl.signal.aborted) fail(true);
+			});
+		return () => ctrl.abort();
+	}, [retry]);
+	if (failed)
+		return (
+			<Problem
+				state="error"
+				retry={() => {
+					fail(false);
+					refresh(retry + 1);
+				}}
+			/>
+		);
+	if (!staff) return <Loading />;
+	if (role === "mentor") {
+		const workshops = staff.workshops ?? [];
+		const next = workshops[0];
+		const date = (value: string) =>
+			displayDate(value, i18n.language, { dateStyle: "full" });
+		if (full) return <WorkshopAgenda staff={staff} />;
+		return (
+			<section className="hero session-promo">
+				<div>
+					<span className="eyebrow">{t("nextSession")}</span>
+					<h2>{next?.label ?? t("sessions")}</h2>
+					<p>{next ? `${date(next.date)} · ${next.cohort}` : t("noSession")}</p>
+				</div>
+				<Link className="action" to={address(role, "workshops")}>
+					<CalendarDays size={17} />
+					{t(next ? "openWorkshop" : "workshops")}
+				</Link>
+			</section>
+		);
+	}
+	const options = staff.scopes.filter((s) => s.canManage);
+	return (
+		<section className="dashboard-block">
+			<div className="between">
+				<h2>{t(role === "admin" ? "upcomingList" : "releasesList")}</h2>
+				{role === "admin" && (
+					<Link
+						className="jump-link"
+						to={address(role, "calendar")}
+						hash={scope ? `scope=${scope}` : ""}
+					>
+						{t("manageVersion")}
+					</Link>
+				)}
+			</div>
+			<div className="dashboard-list">
+				{scope ? (
+					<>
+						{options.length > 1 && (
+							<select
+								aria-label={t("chooseGroup")}
+								value={scope}
+								onChange={(e) => select(e.target.value)}
+							>
+								{options.map((s) => (
+									<option key={s.id} value={s.id}>
+										{s.name}
+									</option>
+								))}
+							</select>
+						)}
+						<Releases key={scope} scope={scope} role={role} />
+					</>
+				) : (
+					<p>{t("releaseNone")}</p>
+				)}
+			</div>
+		</section>
+	);
+}
+function Releases({ scope, role }: { scope: string; role: Role }) {
+	const { t, i18n } = useTranslation("shell");
+	const { t: l } = useTranslation("learning");
+	const [data, show] = useState<ReturnType<typeof schedule.parse>>();
+	const [failed, fail] = useState(false);
+	const [retry, refresh] = useState(0);
+	useEffect(() => {
+		const ctrl = new AbortController();
+		api
+			.GET("/api/v1/activities", {
+				params: { query: { scope } },
+				signal: ctrl.signal,
+				cache: retry ? "reload" : "no-store",
+			})
+			.then((r) => {
+				if (!ctrl.signal.aborted) show(schedule.parse(r.data));
+			})
+			.catch(() => {
+				if (!ctrl.signal.aborted) fail(true);
+			});
+		return () => ctrl.abort();
+	}, [scope, retry]);
+	if (failed)
+		return (
+			<Problem
+				state="error"
+				retry={() => {
+					fail(false);
+					refresh(retry + 1);
+				}}
+			/>
+		);
+	if (!data) return <Loading />;
+	const rows = data.activities
+		.filter((a) => a.status !== "draft")
+		.sort((a, b) => {
+			const rank = { open: 0, scheduled: 1, closed: 2, draft: 3 };
+			return (
+				rank[a.status] - rank[b.status] ||
+				(a.status === "closed"
+					? b.closes.localeCompare(a.closes)
+					: a.due.localeCompare(b.due))
+			);
+		})
+		.slice(0, 3);
+	return rows.length ? (
+		rows.map((a) => {
+			const date =
+				a.status === "scheduled"
+					? a.opens
+					: a.status === "closed"
+						? a.closes
+						: a.due;
+			const Icon =
+				a.category === "task"
+					? CodeXml
+					: a.category === "lesson"
+						? CalendarDays
+						: ClipboardCheck;
+			return (
+				<Link
+					className="dashboard-item"
+					key={a.id}
+					to={address(role, "calendar")}
+					hash={`scope=${scope}&activity=${a.id}`}
+				>
+					<span className="item-symbol">
+						<Icon size={18} />
+					</span>
+					<span className="item-copy">
+						<strong>{a.title}</strong>
+						<small>
+							<time dateTime={date}>
+								{displayDate(date, i18n.language, {
+									month: "short",
+									day: "numeric",
+									hour: "numeric",
+									minute: "2-digit",
+								})}{" "}
+								WAT
+							</time>
+						</small>
+					</span>
+					<span
+						className={
+							role === "admin" && a.status === "open"
+								? "list-pill live"
+								: "list-pill"
+						}
+					>
+						{l(a.status)}
+					</span>
+				</Link>
+			);
+		})
+	) : (
+		<p>{t("releaseNone")}</p>
+	);
+}
+function WorkshopAgenda({ staff }: { staff: Staff }) {
+	const { t } = useTranslation("shell");
+	const [restricted, restrict] = useState(false);
+	if (restricted)
+		return (
+			<section className="panel center">
+				<LockKeyhole />
+				<h1>{t("restricted")}</h1>
+				<p>{t("denied")}</p>
+				<Link className="staff-action" to={address("mentor", "overview")}>
+					{t("returnWorkspace")}
+				</Link>
+			</section>
+		);
+	return (
+		<Agenda
+			entries={[
+				...(staff.workshops ?? []).map((w) => ({
+					id: w.id,
+					title: w.label,
+					date: w.date,
+					context: w.cohort,
+					type: "inPerson" as const,
+				})),
+				...(staff.deadlines ?? []).map((d) => ({
+					id: d.id,
+					title: d.title,
+					date: d.due,
+					context: d.track,
+					type: d.task ? ("task" as const) : ("assessment" as const),
+					open: () => restrict(true),
+				})),
+			]}
+		/>
+	);
+}
+export function MentorPanels() {
+	const { t } = useTranslation("shell");
+	return (
+		<div className="flow">
+			{(["community", "reviews"] as const).map((page) => {
+				const questions = page === "community";
+				const Icon = questions ? MessagesSquare : ClipboardCheck;
+				return (
+					<section key={page} className="panel flow">
+						<div className="between">
+							<h2>{t(questions ? "mentorQuestions" : "mentorAssignments")}</h2>
+							<Icon size={20} />
+						</div>
+						<p>{t(questions ? "noDiscussion" : "noReviews")}</p>
+						<Link className="jump-link" to={address("mentor", page)}>
+							{t(page)}
+							<ArrowUpRight size={16} />
+						</Link>
+					</section>
+				);
+			})}
+		</div>
+	);
+}
+export function ActivitySummary({
+	rows,
+	role,
+}: {
+	rows: RosterRow[];
+	role: Role;
+}) {
+	const { t } = useTranslation("shell");
+	const { t: c } = useTranslation("cohorts");
+	const tracks = new Map<
+		string,
+		{ name: string; total: number; done: number; count: number }
+	>();
+	for (const row of rows) {
+		const item = tracks.get(row.scope) ?? {
+			name: row.track,
+			count: 0,
+			total: 0,
+			done: 0,
+		};
+		item.count++;
+		item.total += row.summary?.total ?? 0;
+		item.done += row.summary?.completed ?? 0;
+		tracks.set(row.scope, item);
+	}
+	return (
+		<section className="dashboard-block">
+			<div className="between">
+				<h2>{t(role === "lead" ? "programHealth" : "activitySummary")}</h2>
+				<Link className="jump-link" to={address(role, "learners")}>
+					{t("viewAll")}
+					<ArrowUpRight size={16} />
+				</Link>
+			</div>
+			<div className="dashboard-list">
+				{!rows.length && <p>{t("noneActive")}</p>}
+				{[...tracks].map(([key, item]) => {
+					const Icon = /engineer|software/i.test(item.name) ? CodeXml : PenTool;
+					return (
+						<Link
+							key={key}
+							className="dashboard-item track-activity"
+							to={address(role, "learners")}
+							hash={`scope=${key}`}
+						>
+							<span className="item-symbol">
+								<Icon size={18} />
+							</span>
+							<span className="item-copy">
+								<strong>{item.name}</strong>
+								<small>
+									{t("membersCount", { n: item.count })} ·{" "}
+									{item.total
+										? c("completeRate", {
+												value: Math.round((100 * item.done) / item.total),
+											})
+										: t("notLive")}
+								</small>
+							</span>
+							<span className="list-pill">{t("programActive")}</span>
+						</Link>
+					);
+				})}
+			</div>
+		</section>
+	);
+}

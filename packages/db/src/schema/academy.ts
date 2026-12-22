@@ -138,6 +138,7 @@ export const files = pgTable(
 		scope_id: uuid()
 			.notNull()
 			.references(() => scopes.id),
+		curriculum: boolean().notNull().default(false),
 		object_key: text().unique().notNull(),
 		state: text().notNull().default("pending"),
 		mime: text().notNull(),

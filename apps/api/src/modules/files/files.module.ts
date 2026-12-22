@@ -101,5 +101,7 @@ class FilesController {
 	imports: [IdentityModule],
 	controllers: [FilesController],
 	providers: [FilesService, R2],
+	exports: [R2],
 })
 export class FilesModule {}
+export { R2 };

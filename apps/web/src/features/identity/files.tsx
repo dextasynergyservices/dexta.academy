@@ -6,10 +6,12 @@ import { api } from "@/lib/api";
 import { checked } from "./client";
 export function PrivateFiles({
 	scope,
+	curriculum = false,
 	admin,
 }: {
 	scope: string;
 	admin: boolean;
+	curriculum?: boolean;
 }) {
 	const { t } = useTranslation("identity");
 	const [files, setFiles] = useState<z.infer<typeof fileList>["files"]>([]);
@@ -26,10 +28,14 @@ export function PrivateFiles({
 			fileList
 				.parse(result)
 				.files.filter((f) =>
-					admin ? Boolean(f.reviewKey) : f.scope === scope && !f.reviewKey,
+					admin
+						? Boolean(f.reviewKey)
+						: f.scope === scope &&
+							!!f.curriculum === curriculum &&
+							!f.reviewKey,
 				),
 		);
-	}, [scope, admin]);
+	}, [scope, admin, curriculum]);
 	useEffect(() => {
 		void refresh()
 			.catch(() => set(t("failure")))
@@ -70,6 +76,7 @@ export function PrivateFiles({
 		const body = upload.parse({
 			scope,
 			bytes: file.size,
+			curriculum: curriculum || undefined,
 			mime: file.type,
 			checksum,
 		});
