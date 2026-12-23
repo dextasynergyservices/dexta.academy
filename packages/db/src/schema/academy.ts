@@ -1,19 +1,19 @@
 import { sql } from "drizzle-orm";
 import {
-	pgTable,
-	pgEnum,
-	text,
-	uuid,
-	integer,
-	timestamp,
-	jsonb,
 	boolean,
-	index,
-	uniqueIndex,
-	primaryKey,
 	check,
+	index,
+	integer,
+	jsonb,
+	pgEnum,
+	pgTable,
+	primaryKey,
+	text,
+	timestamp,
+	uniqueIndex,
+	uuid,
 } from "drizzle-orm/pg-core";
-import { user, session } from "./auth.js";
+import { session, user } from "./auth.js";
 export const mfaProofs = pgTable("mfa_proofs", {
 	session_id: uuid()
 		.primaryKey()
@@ -163,6 +163,7 @@ export const outbox = pgTable(
 		locale: text().notNull(),
 		recipient: text().notNull(),
 		sealed: text(),
+		digest_count: integer(),
 		event_key: text().unique().notNull(),
 		provider_id: text().unique(),
 		status: text().default("pending").notNull(),

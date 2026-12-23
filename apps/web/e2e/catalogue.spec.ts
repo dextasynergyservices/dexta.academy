@@ -259,6 +259,8 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 						],
 					},
 				});
+			if (path.endsWith("/project-totals"))
+				return r.fulfill({ json: { total: 2, reviewed: 1 } });
 			if (path.endsWith("/enrollments") || path.endsWith(`/enrollments/${id}`))
 				return r.fulfill({
 					json: {
@@ -599,6 +601,7 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 				page.getByRole("heading", { name: "Learning record" }),
 			).toBeVisible();
 			await expect(page.locator(".profile-metrics section")).toHaveCount(4);
+			await expect(page.locator(".profile-metrics")).toContainText("1/2");
 			if (role !== "mentor") await checkLayout(page, `${role}-profile`);
 		}
 		role = "admin";
@@ -622,7 +625,7 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 			.click();
 		await page.getByRole("button", { name: "Grading policy" }).click();
 		await page.getByText("Policy 2", { exact: true }).click();
-		for (const action of ["Publish", "Retire"]) {
+		for (const action of ["Publish", "Archive published version"]) {
 			await page.getByRole("button", { name: action, exact: true }).click();
 			const dialog = page.getByRole("dialog");
 			await dialog.getByRole("textbox").fill("Synthetic changelog");

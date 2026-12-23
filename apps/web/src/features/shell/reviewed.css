@@ -38,6 +38,19 @@
 	text-decoration: none;
 	min-height: 44px;
 }
+.shell .record-grid .dashboard-item {
+	padding-block: 17px;
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+.record-grid .item-copy small {
+	display: block;
+	white-space: normal;
+	margin-top: 4px;
+}
 .shell
 	.dashboard-list
 	.dashboard-item:is(.track-activity, .decision, .course-management) {
@@ -169,5 +182,114 @@
 	.profile-metrics,
 	.course-list {
 		animation: arrive 0.2s ease-out;
+	}
+}
+
+.shell .record-head {
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.shell .record-head h1 {
+	font: 500 clamp(2rem, 3vw, 2.9rem) / 1.13 var(--font-display);
+	letter-spacing: -0.04em;
+}
+.shell .record-head .cat-title p {
+	color: var(--muted-foreground);
+	font-size: 0.94rem;
+}
+.shell .record-head .list-pill {
+	padding: 8px 14px;
+	border-radius: 99px;
+}
+.shell .record-metrics {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: clamp(10px, 1.35vw, 20px);
+}
+.shell .record-metrics .panel {
+	display: grid;
+	align-content: start;
+	gap: 7px;
+	padding: clamp(16px, 1.7vw, 26px);
+	border-radius: 20px;
+}
+.shell .record-metrics .item-symbol {
+	width: 38px;
+	height: 38px;
+	border-radius: 12px;
+	background: var(--muted);
+}
+.shell .record-metrics .panel b {
+	font:
+		600 clamp(1.6rem, 2.4vw, 2.25rem) / 1.15 "Exo 2",
+		sans-serif;
+	letter-spacing: -0.02em;
+}
+.shell .record-grid {
+	display: grid;
+	align-items: start;
+	grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+	gap: 24px;
+}
+.shell .record-grid .dashboard-block {
+	min-width: 0;
+	gap: 13px;
+}
+.shell .record-grid .dashboard-list,
+.shell .record-grid .profile-actions {
+	border-radius: 20px;
+	padding: 8px 20px;
+}
+.record-grid .item-copy {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.record-grid progress {
+	grid-column: 2 / -1;
+	width: 100%;
+	height: 6px;
+	accent-color: var(--primary);
+}
+.shell .record-grid .profile-actions {
+	padding: 20px;
+}
+.shell .record-grid .profile-actions :is(button, a) {
+	border-radius: 13px;
+	min-height: 48px;
+}
+@media (max-width: 1080px) {
+	.shell .record-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (max-width: 840px) {
+	.shell .record-metrics {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (max-width: 530px) {
+	.shell .record-grid .dashboard-list {
+		padding-inline: 14px;
+	}
+	.shell .record-grid .dashboard-item {
+		gap: 8px;
+	}
+	.shell .record-head .cat-title {
+		flex: 1 1 200px;
+	}
+	.shell .record-head h1 {
+		font-size: 1.8rem;
+	}
+	.shell .record-head .list-pill {
+		font-size: 0.75rem;
+		padding: 7px 10px;
+	}
+	.shell .record-metrics .panel {
+		padding: 14px;
+	}
+	.shell .record-metrics .item-symbol {
+		width: 32px;
+		height: 32px;
 	}
 }

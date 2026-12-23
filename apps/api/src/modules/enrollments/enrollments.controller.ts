@@ -97,6 +97,19 @@ export class EnrollmentsController {
 	exportRoster(@Req() req: Request, @Body() body: unknown) {
 		return this.service.exportRoster(req, input(c.rosterExport, body));
 	}
+	@Get("enrollments/:id/project-totals")
+	@operation(
+		"getEnrollmentProjectTotals",
+		"Count individual assignments and published reviews for the current curriculum. Excludes evidence, marks and private feedback.",
+		"admin, lead or assigned mentor",
+		c.projectTotals,
+		undefined,
+		true,
+		true,
+	)
+	projects(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
+		return this.service.projects(req, id);
+	}
 	@Get("enrollments/:id")
 	@operation(
 		"getEnrollment",

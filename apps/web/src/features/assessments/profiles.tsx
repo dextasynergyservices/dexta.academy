@@ -3,16 +3,62 @@ import {
 	type AcademicScope,
 	academicProfile,
 	matrix,
+	pathway,
 } from "@dexta/pkg-contracts";
-import { ChevronRight } from "lucide-react";
+import {
+	CalendarDays,
+	ChevronRight,
+	ClipboardList,
+	GraduationCap,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { initials } from "../identity/profile";
+import { completion } from "../learning/completion";
 import { Scope } from "./common";
 import { Tests, useTests } from "./learner";
 
-export function MyProfile({ enrollment }: { enrollment: string }) {
+export function MyProfile({
+	name,
+	context,
+	picker,
+	preferences,
+	enrollment,
+	version,
+}: {
+	enrollment: string;
+	name: string;
+	context: string;
+	picker: React.ReactNode;
+	preferences: React.ReactNode;
+	version: string;
+}) {
+	const [expanded, expand] = useState(false);
+	const [percent, setPercent] = useState<number | null | "error">();
+	const [attempt, retry] = useState(0);
+	useEffect(() => {
+		const ctrl = new AbortController();
+		if (attempt > 0) setPercent(undefined);
+		api
+			.GET("/api/v1/learning/{id}", {
+				params: { path: { id: enrollment } },
+				cache: "no-store",
+				signal: ctrl.signal,
+			})
+			.then((r) => {
+				if (ctrl.signal.aborted) return;
+				const data = pathway.parse(r.data);
+				setPercent(
+					data.version === version ? completion(data).percent : "error",
+				);
+			})
+			.catch(() => {
+				if (!ctrl.signal.aborted) setPercent("error");
+			});
+		return () => ctrl.abort();
+	}, [enrollment, version, attempt]);
 	const { t } = useTranslation("assessments");
 	const [profile, set] = useState<AcademicProfile>();
 	const [error, fail] = useState(false);
@@ -34,21 +80,129 @@ export function MyProfile({ enrollment }: { enrollment: string }) {
 			live = false;
 		};
 	}, [enrollment]);
+	const score = profile?.snapshots
+		.filter((s) => s.assessments !== null)
+		.sort((a, b) => b.date.localeCompare(a.date))[0]?.assessments;
 	return (
-		<section className="academic flow" id="skills">
-			{profile ? (
-				<Detail p={profile} />
-			) : (
-				<p role="status">{t(error ? "error" : "loading")}</p>
-			)}
-			<details>
-				<summary>{t("history")}</summary>
-				<Tests
-					tests={tests}
-					select={(id) => location.assign(`/app/home#${id}`)}
-				/>
-			</details>
-		</section>
+		<div className="pf-grid">
+			<div className="pf-side">
+				<section className="pf-card pf-bio account-summary">
+					<div className="pf-row">
+						<span className="pf-avatar">{initials(name)}</span>
+						<div>
+							<strong>{name}</strong>
+							<small>{context}</small>
+						</div>
+					</div>
+					<div className="pf-metrics">
+						<div>
+							{percent === "error" ? (
+								<button
+									type="button"
+									className="under"
+									onClick={() => retry((n) => n + 1)}
+								>
+									{t("retry")}
+								</button>
+							) : (
+								<strong>
+									{percent === undefined
+										? t("loading")
+										: percent === null
+											? "—"
+											: `${percent}%`}
+								</strong>
+							)}
+							<small>{t("profileProgress")}</small>
+						</div>
+						<div>
+							<strong>
+								{score == null
+									? "—"
+									: `${score.toLocaleString(undefined, {
+											maximumFractionDigits: 2,
+										})}%`}
+							</strong>
+							<small>{t("assessmentMark")}</small>
+						</div>
+					</div>
+				</section>
+				<section className="pf-block" id="skills">
+					<div className="between">
+						<h2>{t("profile")}</h2>
+						{!!profile?.skills.length && (
+							<button
+								type="button"
+								className="under"
+								aria-expanded={expanded}
+								onClick={() => expand(!expanded)}
+							>
+								{t(expanded ? "hideSkills" : "showSkills")}
+							</button>
+						)}
+					</div>
+					{profile ? (
+						<Detail p={profile} learner expanded={expanded} />
+					) : (
+						<p className="pf-card" role="status">
+							{t(error ? "error" : "loading")}
+						</p>
+					)}
+				</section>
+			</div>
+			<div className="pf-side">
+				<section className="pf-block">
+					<h2>{t("recordsTitle")}</h2>
+					<div className="pf-card pf-records">
+						<details>
+							<summary className="pf-row">
+								<span className="pf-icon">
+									<ClipboardList size={18} />
+								</span>
+								<span>
+									<strong>{t("history")}</strong>
+									<small>
+										{tests.items
+											? t("submittedCount", {
+													count: tests.items.filter((test) =>
+														test.history.some((x) => x.submitted),
+													).length,
+												})
+											: t(tests.error ? "error" : "loading")}
+									</small>
+								</span>
+								<ChevronRight size={16} />
+							</summary>
+							<Tests
+								tests={tests}
+								select={(id) => location.assign(`/app/home#${id}`)}
+							/>
+						</details>
+						<a className="pf-row" href="/app/home#calendar">
+							<span className="pf-icon">
+								<CalendarDays size={18} />
+							</span>
+							<span>
+								<strong>{t("calendarRecord")}</strong>
+								<small>{t("openSchedule")}</small>
+							</span>
+							<ChevronRight size={16} />
+						</a>
+						<div className="pf-row">
+							<span className="pf-icon">
+								<GraduationCap size={18} />
+							</span>
+							<span>
+								<strong>{t("graduationRecord")}</strong>
+								<small>{t("afterGraduation")}</small>
+							</span>
+						</div>
+					</div>
+				</section>
+				{picker}
+				{preferences}
+			</div>
+		</div>
 	);
 }
 export default function Matrix({
@@ -178,12 +332,21 @@ function Records({ s, graduation }: { s: AcademicScope; graduation: boolean }) {
 		</>
 	);
 }
-function Detail({ p }: { p: AcademicProfile }) {
+function Detail({
+	p,
+	learner = false,
+	expanded = false,
+}: {
+	p: AcademicProfile;
+	learner?: boolean;
+	expanded?: boolean;
+}) {
 	const { t } = useTranslation("assessments");
 	return (
 		<>
-			<h2>{t("profile")}</h2>
-			<div className="dashboard-list">
+			{!learner && <h2>{t("profile")}</h2>}
+			<div className={learner ? "pf-card pf-skills" : "dashboard-list"}>
+				{learner && !p.skills.length && <p>{t("empty")}</p>}
 				{p.skills.map((skill) => {
 					const history = p.history.filter((v) => v.skill === skill);
 					const baseline = history.findLast((v) =>
@@ -193,11 +356,17 @@ function Detail({ p }: { p: AcademicProfile }) {
 						p.sources.some((x) => x.id === v.result),
 					);
 					return (
-						<details key={skill}>
+						<details key={skill} open={learner ? expanded : undefined}>
 							<summary className="dashboard-item">
 								<strong>
 									{skill}
-									{current?.level ? (
+									{learner ? (
+										<progress
+											aria-label={skill}
+											max={4}
+											value={current?.level ?? 0}
+										/>
+									) : current?.level ? (
 										<progress
 											aria-label={skill}
 											max={4}
@@ -215,7 +384,7 @@ function Detail({ p }: { p: AcademicProfile }) {
 									{t("entry")} · {baseline.level}/4
 								</p>
 							)}
-							{current && (
+							{!learner && current && (
 								<p>
 									{t("nextStep")} · {current.next}
 								</p>

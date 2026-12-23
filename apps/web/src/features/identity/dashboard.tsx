@@ -6,14 +6,16 @@ import { usePrompt } from "@/components/ui/prompt";
 import { api } from "@/lib/api";
 import { Oversight } from "../assessments/queue";
 import { Delivery } from "../shell/delivery";
-import { address, type Page, pages, type Role } from "../shell/navigation";
+import type { Page, Role } from "../shell/navigation";
 import { AdminQueue, Overview, Pending } from "../shell/overview";
-import { Preferences } from "../shell/preferences";
-import { auth, checked, type Member } from "./client";
+import { checked, type Member } from "./client";
 import { Directory, type Scope, ScopePicker } from "./directory";
 import { PrivateFiles } from "./files";
+import { ProfileSettings } from "./profile";
 
 const Learning = lazy(() => import("../learning/pathway"));
+const Teams = lazy(() => import("../teams/workspace"));
+const Defence = lazy(() => import("../teams/defence"));
 type Row = {
 	valid: boolean;
 	email: string;
@@ -283,8 +285,11 @@ export default function Dashboard({
 	);
 	const scope =
 		grants.find((g) => g.scope === selected)?.scope ?? grants[0].scope;
-	const [notice, set] = useState("");
+
 	const profile = page === "settings" || page === "profile";
+	if (page === "defence" && role === "evaluator") return <Defence />;
+	if (page === "teams" && ["admin", "lead", "mentor"].includes(role))
+		return <Teams mentor={role === "mentor"} />;
 	if (role === "mentor" && page === "workshops")
 		return <Delivery role={role} full />;
 	if (page === "overview") return <Overview name={member.name} role={role} />;
@@ -316,6 +321,10 @@ export default function Dashboard({
 					</div>
 				)}
 			</div>
+		);
+	if (role === "learner" && page === "teams")
+		return (
+			<Learning teams home={false} account={member.id} name={member.name} />
 		);
 	if (role === "learner" && page === "projects")
 		return (
@@ -385,140 +394,69 @@ export default function Dashboard({
 				</Dialog>
 			</div>
 		);
+	if (profile) {
+		const management = role === "admin" || role === "lead";
+		const settings = (
+			<ProfileSettings
+				member={member}
+				role={role}
+				scope={scope}
+				choose={choose}
+			/>
+		);
+		return (
+			<div className="identity desk profile-page">
+				<div className="desk-heading">
+					{management && (
+						<span className="staff-caption">
+							{grants.find((g) => g.scope === scope)?.label} · {s(role)}
+						</span>
+					)}
+					<h1>
+						{s(
+							role === "learner"
+								? "myProfile"
+								: management
+									? "settingsAudit"
+									: "personalSettings",
+						)}
+					</h1>
+					<p>
+						{s(
+							role === "learner"
+								? "profileLead"
+								: management
+									? "workspaceIntro"
+									: "personalIntro",
+						)}
+					</p>
+				</div>
+				{role === "learner" ? (
+					<Learning
+						profile
+						home={false}
+						account={member.id}
+						name={member.name}
+						preferences={settings}
+					/>
+				) : (
+					settings
+				)}
+			</div>
+		);
+	}
 	const adminTool = role === "admin" && page === "access";
 	return (
-		<div
-			className={
-				profile && (role === "talent" || role === "admin" || role === "lead")
-					? "flow identity desk talent-preferences"
-					: "flow identity desk"
-			}
-		>
+		<div className="flow identity desk">
 			<div className="desk-heading flow">
 				<span className="meta">{s(role)}</span>
-				<h1>
-					{s(
-						role === "talent"
-							? "personalSettings"
-							: page === "access"
-								? "adminAccess"
-								: page === "settings" && (role === "admin" || role === "lead")
-									? "settingsAudit"
-									: page,
-					)}
-				</h1>
-				{page === "access" && <p>{s("accessIntro")}</p>}
-				{role === "talent" && <p>{s("personalIntro")}</p>}
+				<h1>{s(adminTool ? "adminAccess" : page)}</h1>
+				{adminTool && <p>{s("accessIntro")}</p>}
 			</div>
-
-			{!profile && !adminTool && <Pending page={page} />}
-			{profile && (
-				<section className="panel flow">
-					{profile && (
-						<>
-							{role === "talent" && <h2>{s("accountTitle")}</h2>}
-							{(role === "admin" || role === "lead") && (
-								<>
-									<h2>{s("auditActivity")}</h2>
-									<p>{t("unavailable")}</p>
-									{role === "admin" && (
-										<a className="jump-link" href={address(role, "audit")}>
-											{s("adminLog")}
-										</a>
-									)}
-								</>
-							)}
-							<div className="row">
-								<span className="account-avatar" aria-hidden="true">
-									{member.name
-										.split(/\s+/)
-										.slice(0, 2)
-										.map((word) => word.charAt(0))
-										.join("")
-										.toUpperCase()}
-								</span>
-								<div>
-									<strong>{member.name}</strong>
-									<p>{member.email}</p>
-								</div>
-							</div>
-							<h2>{s("myAccess")}</h2>
-							<div className="desk-links">
-								{member.grants.map((g) => (
-									<a
-										className="under"
-										aria-current={
-											g.role === role && g.scope === scope ? "true" : undefined
-										}
-										key={g.id}
-										href={`${address(g.role, pages(g.role)[0])}#scope=${g.scope}`}
-										onClick={(e) => {
-											if (g.role === role) {
-												e.preventDefault();
-												choose(g.scope);
-											}
-										}}
-									>
-										{s(g.role)} · {g.label}
-									</a>
-								))}
-							</div>
-						</>
-					)}
-				</section>
-			)}
-			{role === "learner" && profile && (
-				<Learning profile home={false} account={member.id} name={member.name} />
-			)}
-			{profile && (
-				<section className="panel flow">
-					{(role === "admin" || role === "lead") && (
-						<h2>{s("workspaceSettings")}</h2>
-					)}
-					<Preferences
-						member={member}
-						hideHeading={role === "admin" || role === "lead"}
-					/>
-					<form
-						className="flow"
-						onSubmit={(e) => {
-							e.preventDefault();
-							const timezone = String(
-								new FormData(e.currentTarget).get("timezone"),
-							);
-							void api
-								.PATCH("/api/v1/me", { body: { timezone, locale: "en" } })
-								.then(checked)
-								.then(() => {
-									window.dispatchEvent(new Event("academy-session"));
-									set(t("success"));
-								})
-								.catch(() => set(t("failure")));
-						}}
-					>
-						<label>
-							{t("zone")}
-							<input required name="timezone" defaultValue={member.timezone} />
-						</label>
-						<button type="submit" className="action">
-							{t("save")}
-						</button>
-					</form>
-					<button
-						type="button"
-						onClick={() =>
-							auth("revoke-other-sessions")
-								.then(() => set(t("success")))
-								.catch(() => set(t("failure")))
-						}
-					>
-						{t("revoke")}
-					</button>
-					<output>{notice}</output>
-				</section>
-			)}
-			{role === "admin" && page === "access" && (
-				<Management self={member.id} admin={role === "admin"} />
+			{adminTool ? (
+				<Management self={member.id} admin />
+			) : (
+				<Pending page={page} />
 			)}
 		</div>
 	);

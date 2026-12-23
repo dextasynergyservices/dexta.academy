@@ -1,6 +1,6 @@
+import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { preview } from "vite";
-import { existsSync } from "node:fs";
 
 test.beforeEach(async ({ context }) => {
 	await context.route(/^https:\/\//, (route) => route.abort());
@@ -171,6 +171,7 @@ test("production enforces role routes and renders scoped management tools", asyn
 		await page.goto(`${host}/admin/admin/access`);
 		await expect(page.getByText("Access restricted")).toBeVisible();
 		await page.goto(`${host}/app/projects`);
+		await page.getByText("Project files", { exact: true }).click();
 		await expect(
 			page.getByRole("heading", { name: "Private files" }),
 		).toBeVisible();
@@ -255,6 +256,7 @@ test("production enforces role routes and renders scoped management tools", asyn
 			}),
 		);
 		await page.reload();
+		await page.getByText("Project files", { exact: true }).click();
 		await expect(page.getByText(/Awaiting admin review/)).toBeVisible();
 		await expect(
 			page.getByRole("button", { name: /Download|Attach/ }),

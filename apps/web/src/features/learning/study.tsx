@@ -27,7 +27,10 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { TestPage, Tests, useTests } from "../assessments/learner";
 import { Ranking } from "../assessments/ranking";
+import { TeamTeaser } from "../teams/data";
+import Teams from "../teams/workspace";
 import { Agenda } from "./agenda";
+import { completion } from "./completion";
 import { CalendarPanel, dateKey, displayDate, plusDays } from "./month";
 import "./study.css";
 import "./lesson.css";
@@ -141,12 +144,7 @@ export function Study({
 	const day =
 		Math.round((Date.parse(today) - Date.parse(data.start)) / 86400000) + 1;
 	const hour = (new Date().getUTCHours() + 1) % 24;
-	const releases = new Map(data.activities.map((a) => [a.lesson, a]));
-	const required = data.lessons.filter((l) => releases.get(l.id)?.required);
-	const done = required.filter((l) => l.complete).length;
-	const percent = required.length
-		? Math.round((done / required.length) * 100)
-		: null;
+	const { releases, required, done, percent } = completion(data);
 	const active = data.lessons
 		.filter((l) => !l.locked && !l.complete)
 		.sort((a, b) =>
@@ -380,6 +378,31 @@ export function Study({
 				)}
 			</section>
 		);
+	if (subpage === "team" || subpage.startsWith("team="))
+		return (
+			<section className="study flow">
+				<Link
+					to="/app/$page"
+					params={{ page: "projects" }}
+					className="cat-back"
+				>
+					<ArrowLeft size={16} />
+					{t("toProjects")}
+				</Link>
+				<button
+					type="button"
+					className="cat-back"
+					onClick={() => select("home")}
+				>
+					{t("backHome")}
+				</button>
+				<Teams
+					key={data.enrollment + subpage}
+					initial={subpage.split("=")[1]}
+					enrollment={data.enrollment}
+				/>
+			</section>
+		);
 	if (subpage)
 		return (
 			<section className="study flow">
@@ -391,33 +414,11 @@ export function Study({
 					<ArrowLeft size={16} />
 					{t("backHome")}
 				</button>
-				<h1>
-					{t(
-						subpage === "team"
-							? "teamSpace"
-							: subpage === "ranking"
-								? "rankings"
-								: "activityList",
-					)}
-				</h1>
+				<h1>{t(subpage === "ranking" ? "rankings" : "activityList")}</h1>
 				<p>
 					{data.cohort} · {data.track}
 				</p>
-				{subpage === "team" ? (
-					<>
-						<h2>{t("teamBrief")}</h2>
-						<div className="panel flow">
-							<p>{t("teamEmpty")}</p>
-							<Link
-								to="/app/$page"
-								params={{ page: "projects" }}
-								className="home-link"
-							>
-								{t("toProjects")}
-							</Link>
-						</div>
-					</>
-				) : subpage === "ranking" ? (
+				{subpage === "ranking" ? (
 					<>
 						<p>{t("rankHelp")}</p>
 						<h2>{t("rankList")}</h2>
@@ -610,7 +611,7 @@ export function Study({
 										<span className="tile-icon">
 											<BriefcaseBusiness size={18} />
 										</span>
-										<p>{t("teamEmpty")}</p>
+										<TeamTeaser enrollment={data.enrollment} />
 									</div>
 									<button
 										className="home-link"

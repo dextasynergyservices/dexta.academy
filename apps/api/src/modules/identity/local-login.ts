@@ -1,6 +1,10 @@
-import { seedUsers } from "@dexta/pkg-db";
 import type { IncomingHttpHeaders } from "node:http";
+import { seedUsers } from "@dexta/pkg-db";
 
+// Only the six additional synthetic learners enabled by the local collaboration demo.
+const demoLearners = new Set(
+	[0, 1, 4, 5, 8, 9].map((n) => `phase3-${n}@example.invalid`),
+);
 const hosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const peers = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
@@ -20,7 +24,8 @@ export function localPasswordLogin(
 			(key) => key === "forwarded" || key.startsWith("x-forwarded-"),
 		) ||
 		typeof email !== "string" ||
-		!seedUsers.some((user) => user.email === email.toLowerCase())
+		(!demoLearners.has(email.toLowerCase()) &&
+			!seedUsers.some((user) => user.email === email.toLowerCase()))
 	)
 		return false;
 	try {

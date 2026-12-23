@@ -34,3 +34,7 @@ The R2 client and presigner use AWS SDK 3.1192.0. The offline inspection helper 
 The existing web preset is shadcn base-nova with Base UI, neutral tokens, CSS variables and Lucide icons. The local browser harness uses Playwright 1.66.0 with Chromium and Vite 8.4.4. Preview-only role fixtures use a separate test cache. Verify Safari, Firefox and installed mobile behavior manually before the release gate.
 
 Only public configuration belongs under VITE_. The web client may receive its API origin, public Turnstile site key, monitoring DSN and release metadata. Database URLs, auth secrets, R2 and Resend credentials and private monitoring tokens stay outside the client bundle.
+
+## P5-E03 local chat dependencies
+
+Pinned on 2026-12-22 in apps/api with the root Bun lockfile. @nestjs/websockets and @nestjs/platform-ws 12.7.2 match the resolved Nest core. ws 8.23.4 handles server frames with @types/ws 8.18.2 for development. The browser uses its native WebSocket. See [protocol v1](api/events.md) and ADR-010. Check the production proxy and WSS session configuration before promotion.

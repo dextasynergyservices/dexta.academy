@@ -23,6 +23,8 @@ const standardError = apiError.extend({
 });
 const activityWrites = new Set([
 	"syncProgress",
+	"saveProjectEvidence",
+	"submitProjectEvidence",
 	"startTest",
 	"saveAnswers",
 	"submitTest",
@@ -65,6 +67,7 @@ export function operation(
 				([
 					"listAccess",
 					"listPrograms",
+					"listProjects",
 					"listTracks",
 					"listCohorts",
 					"listEnrollments",

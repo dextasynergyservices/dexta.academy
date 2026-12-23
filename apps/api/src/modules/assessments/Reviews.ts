@@ -11,6 +11,7 @@ import {
 import type { Request } from "express";
 import { record } from "../../database.js";
 import { requestId } from "../../operation.js";
+import { publishedResult } from "../notifications/index.js";
 import { Authoring, saveEdition } from "./Authoring.js";
 
 const fields = `x.id,u.name,a.body->>'title' as title,x.submitted_at,coalesce(r.revision,0) as revision,r.reviewer as assignee,exists(select 1 from assessment_results p where p.attempt_id=x.id) reviewed`;
@@ -241,6 +242,7 @@ export class Reviews {
 						"insert into assessment_outbox(result_id) values($1)",
 						[result.id],
 					);
+					await publishedResult(tx, result.id);
 					// Serialize components for the same learner before taking an immutable grade snapshot.
 					await tx.query(
 						"select e.id from enrollments e join assessment_attempts x on x.enrollment_id=e.id where x.id=$1 for update of e",

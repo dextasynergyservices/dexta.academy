@@ -1,5 +1,6 @@
 import { reviewOversight, staffList } from "@dexta/pkg-contracts";
 import { Link } from "@tanstack/react-router";
+import { ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
@@ -40,10 +41,69 @@ export function QueueHeader({
 		</>
 	);
 }
+export function useQueueView<
+	T extends { name: string; title: string; submitted: string },
+>(rows: T[]) {
+	const { t, i18n } = useTranslation("assessments");
+	const [query, search] = useState("");
+	const [order, sort] = useState("order");
+	const text = query.toLocaleLowerCase().trim();
+	const visible = rows.filter((item) =>
+		`${item.name} ${item.title}`.toLocaleLowerCase().includes(text),
+	);
+	if (order === "byName")
+		visible.sort((a, b) => a.name.localeCompare(b.name, i18n.language));
+	else if (order !== "order")
+		visible.sort(
+			(a, b) =>
+				(Date.parse(a.submitted) - Date.parse(b.submitted)) *
+				(order === "oldest" ? 1 : -1),
+		);
+	const controls = rows.length ? (
+		<div className="queue-controls">
+			<label>
+				<Search size={17} aria-hidden="true" />
+				<input
+					type="search"
+					aria-label={t("searchQueue")}
+					placeholder={t("findReview")}
+					value={query}
+					onChange={(e) => search(e.target.value)}
+				/>
+			</label>
+			<select
+				aria-label={t("sortQueue")}
+				value={order}
+				onChange={(e) => sort(e.target.value)}
+			>
+				{(["order", "oldest", "newest", "byName"] as const).map((key) => (
+					<option key={key} value={key}>
+						{t(key)}
+					</option>
+				))}
+			</select>
+			<small role="status">
+				{visible.length
+					? t("resultCount", { count: visible.length })
+					: t("noMatches")}
+			</small>
+		</div>
+	) : null;
+	return {
+		visible,
+		controls,
+		reset: () => {
+			search("");
+			sort("order");
+		},
+	};
+}
 export function ReviewRow({
 	item,
 	inspect,
+	overview = false,
 }: {
+	overview?: boolean;
 	item: Pick<List["rows"][number], "name" | "title" | "submitted" | "reviewed">;
 	inspect: () => void;
 }) {
@@ -51,7 +111,7 @@ export function ReviewRow({
 	return (
 		<button
 			type="button"
-			className="dashboard-item"
+			className="dashboard-item submission-row"
 			onClick={inspect}
 			title={displayDate(item.submitted, i18n.language, {
 				dateStyle: "medium",
@@ -68,10 +128,25 @@ export function ReviewRow({
 			<span className="item-copy">
 				<strong>{item.name}</strong>
 				<small>
-					{item.title} · {t(item.reviewed ? "reviewed" : "awaitingReview")}
+					{item.title}
+					{overview && (
+						<> · {t(item.reviewed ? "reviewed" : "awaitingReview")}</>
+					)}
 				</small>
 			</span>
-			<span className="staff-action">{t("review")}</span>
+			<time dateTime={item.submitted}>
+				{displayDate(item.submitted, i18n.language, {
+					dateStyle: "medium",
+					timeStyle: "short",
+				})}{" "}
+				WAT
+			</time>
+			<span className="queue-state" data-reviewed={item.reviewed}>
+				{t(item.reviewed ? "reviewed" : "awaitingReview")}
+			</span>
+			<span className="staff-action">
+				{t("review")} <ChevronRight size={15} aria-hidden="true" />
+			</span>
 		</button>
 	);
 }
@@ -86,6 +161,8 @@ export function Oversight() {
 	const [revision, retry] = useState(0);
 	const [failed, fail] = useState(false);
 	const [data, show] = useState<List>();
+	const view = useQueueView(data?.rows ?? []);
+	const [expanded, expand] = useState(false);
 	const [selected, inspect] = useState<List["rows"][number]>();
 	useEffect(() => {
 		const ctrl = new AbortController();
@@ -126,12 +203,13 @@ export function Oversight() {
 	}, [scope, filter, page, revision, tracks]);
 	const current = tracks?.find((x) => x.id === scope);
 	function reset() {
+		view.reset();
 		show(undefined);
 		fail(false);
 		go(0);
 	}
 	return (
-		<section className="academic flow queue-page">
+		<section className="academic flow queue-page oversight-desk">
 			{selected ? (
 				<>
 					<div className="tools">
@@ -190,16 +268,27 @@ export function Oversight() {
 							</select>
 						)}
 					</div>
-					<QueueHeader
-						admin
-						filter={filter}
-						change={(f) => {
-							if (f !== filter) {
-								reset();
-								setFilter(f);
-							}
-						}}
-					/>
+					<div className="oversight-heading">
+						<button
+							type="button"
+							className="review-filter"
+							aria-expanded={expanded}
+							onClick={() => expand(!expanded)}
+						>
+							<SlidersHorizontal size={16} />
+							{t("filterQueue")}
+						</button>
+						<QueueHeader
+							admin
+							filter={filter}
+							change={(f) => {
+								if (f !== filter) {
+									reset();
+									setFilter(f);
+								}
+							}}
+						/>
+					</div>
 					{failed ? (
 						<button
 							type="button"
@@ -216,11 +305,12 @@ export function Oversight() {
 						</p>
 					) : (
 						<>
+							<div hidden={!expanded}>{view.controls}</div>
 							<div className="dashboard-list review-rows">
 								{!data.rows.length && <p>{t("clear")}</p>}
-								{data.rows.map((x) => (
+								{view.visible.map((x) => (
 									<div key={x.id}>
-										<ReviewRow item={x} inspect={() => inspect(x)} />
+										<ReviewRow overview item={x} inspect={() => inspect(x)} />
 									</div>
 								))}
 							</div>

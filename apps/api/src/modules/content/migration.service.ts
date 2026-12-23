@@ -12,6 +12,7 @@ import type { z } from "zod";
 import { DatabaseService, hash, record } from "../../database.js";
 import { requestId } from "../../operation.js";
 import { SessionService } from "../identity/identity.module.js";
+import { scheduleEvent } from "../notifications/index.js";
 import { outstandingChecks } from "../releases/index.js";
 
 type Migration = z.infer<typeof c.migration>;
@@ -173,6 +174,7 @@ select p.enrollment_id,$3,$4,p.resource_id,p.visited_at,p.confirmed_at from reso
 				"insert into learning_notices(scope_id,kind) values($1,'migration')",
 				[input.scope],
 			);
+			await scheduleEvent(tx, "release", input.idempotencyKey, input.scope);
 			await tx.query(
 				"insert into idempotency_keys(actor_id,key,fingerprint,result_id) values($1,$2,$3,$2)",
 				[actor.id, input.idempotencyKey, hash(JSON.stringify(input))],

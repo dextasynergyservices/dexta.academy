@@ -10,6 +10,10 @@ import { Logger, PinoLogger } from "nestjs-pino";
 import { AppModule } from "./app.module.js";
 import { config } from "./config.js";
 import { reject, SafeErrors } from "./errors.js";
+import {
+	ChatGateway,
+	CommunityAdapter,
+} from "./modules/community/community.module.js";
 import { MailService } from "./modules/mail/mail.module.js";
 
 export function contract(app: NestExpressApplication) {
@@ -28,6 +32,13 @@ export function contract(app: NestExpressApplication) {
 		.addTag("Cohorts", "Cohort lifecycle, offerings and schedules")
 		.addTag("Enrollments", "Roster and cohort membership")
 		.addTag("Content", "Drafts and immutable teaching materials")
+		.addTag("Projects", "Program project briefs and immutable versions")
+		.addTag("Teams", "Team membership, milestones and shared tasks")
+		.addTag(
+			"Notifications",
+			"Scoped inbox, unread count and delivery preferences",
+		)
+		.addTag("Community", "Scoped channels, history and read markers")
 		.addTag(
 			"Assessments",
 			"Assessment authoring, attempts, grading, evidence and rankings",
@@ -46,6 +57,21 @@ export async function createApp() {
 		abortOnError: false,
 	});
 	app.useLogger(app.get(Logger));
+	app.useWebSocketAdapter(new CommunityAdapter(app, env.WEB_ORIGIN));
+	const gateway = app.get(ChatGateway);
+	app.use((req: Request, res: Response, next: NextFunction) => {
+		if (
+			!["GET", "OPTIONS", "HEAD"].includes(req.method) &&
+			/^\/api\/(?:auth|v1\/(auth|roles|teams|enrollments|cohorts|grants|users|access|programs|sessions|releases|staff|members|suspensions))(\/|$)/.test(
+				req.path,
+			)
+		) {
+			res.once("finish", () => {
+				if (res.statusCode < 400) gateway.revalidate();
+			});
+		}
+		next();
+	});
 	const mail = app.get(MailService);
 	app.set("trust proxy", env.TRUST_PROXY_HOPS || false);
 	app.disable("x-powered-by");

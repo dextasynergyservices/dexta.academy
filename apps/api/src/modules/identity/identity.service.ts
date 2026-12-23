@@ -1,25 +1,26 @@
+import * as c from "@dexta/pkg-contracts";
+import type { Transaction } from "@dexta/pkg-db";
 import {
 	ConflictException,
 	ForbiddenException,
-	Injectable,
 	Inject,
+	Injectable,
 	UnprocessableEntityException,
 } from "@nestjs/common";
-import type { Transaction } from "@dexta/pkg-db";
-import * as c from "@dexta/pkg-contracts";
+import type { Request } from "express";
 import type { z } from "zod";
 import { createAuth, origin } from "../../auth.js";
 import { DatabaseService, hash, record, token } from "../../database.js";
-import { enqueue } from "../mail/mail.module.js";
+import { requestId } from "../../operation.js";
 import { reserveEnrollment, syncEnrollment } from "../enrollments/index.js";
+import { enqueue } from "../mail/mail.module.js";
 import {
 	AuthorizationService as Access,
 	type Actor,
 	SessionService,
 } from "./session.service.js";
 import { Turnstile } from "./turnstile.js";
-import type { Request } from "express";
-import { requestId } from "../../operation.js";
+
 type Invite = z.infer<typeof c.invitation>;
 export function validZone(zone: string) {
 	try {
@@ -91,6 +92,26 @@ export class IdentityService {
 				[programs],
 			);
 			return work(tx, { ...actor, grants: [...actor.grants, ...rows] });
+		});
+	}
+	activity(req: Request) {
+		return this.run(req, async (tx, actor) => {
+			const admin = Access.permits(actor, "", "manage");
+			const programs = actor.grants
+				.filter((g) => g.role === "lead")
+				.map((g) => g.scope);
+			if (!actor.staffAuthorized || (!admin && !programs.length))
+				throw new ForbiddenException();
+			const { rows } = await tx.query(
+				`select action,created_at from audit_events where ($1 or scope_id=any($2::uuid[])) and action=any($3::text[]) order by created_at desc,action limit 3`,
+				[admin, programs, c.workspaceActivity.element.shape.action.options],
+			);
+			return c.workspaceActivity.parse(
+				rows.map((row) => ({
+					action: row.action,
+					at: row.created_at.toISOString(),
+				})),
+			);
 		});
 	}
 	directory(req: Request, query: z.infer<typeof c.directoryQuery>) {

@@ -1,0 +1,433 @@
+.tm {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	container-type: inline-size;
+}
+.tm :is(.panel, fieldset) {
+	padding: clamp(15px, 2vw, 24px);
+	min-width: 0;
+}
+.tm .panel {
+	align-content: start;
+	gap: 16px;
+}
+@container (max-width: 480px) {
+	.tm dl div {
+		display: grid;
+		gap: 4px;
+	}
+	.tm .tm-people li {
+		row-gap: 4px;
+	}
+}
+.team-summary > div {
+	display: grid;
+	flex: 1 1 190px;
+	gap: 7px;
+}
+.tm .tm-bar,
+.tm dl div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.tm .tm-bar > div:first-child {
+	flex: 1 1 240px;
+}
+.tm :is(small, dt) {
+	display: block;
+	color: var(--muted-foreground);
+	font-size: 0.82rem;
+}
+.tm :is(.tm-people, dl) {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+}
+.tm :is(.tm-people li, dl div) {
+	padding-block: 12px;
+	border-top: 1px solid var(--border);
+}
+.tm .tm-people li {
+	display: grid;
+	align-items: center;
+	gap: 12px;
+	grid-template-columns: 38px minmax(0, 1fr) auto;
+	font-size: 0.89rem;
+}
+.team-summary span {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.tm-people li > span {
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 38px;
+	border-radius: 50%;
+	background: var(--muted);
+	font-size: 0.78rem;
+	font-weight: 700;
+}
+.tm-people p {
+	font-size: 0.85rem;
+}
+.tm .tm-link,
+.tm a {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	font-weight: 650;
+	font-size: 0.85rem;
+	min-height: 44px;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.tm .tm-link {
+	display: flex;
+}
+.tm :is(.tm-pair, .tm-cards, .tm-grid) {
+	display: grid;
+	gap: 16px;
+	grid-template-columns: minmax(0, 1fr);
+}
+.tm :is(label, fieldset) {
+	display: grid;
+	gap: 8px;
+	min-width: 0;
+	font-size: 0.9rem;
+}
+.tm fieldset {
+	border: 1px solid var(--border);
+	border-radius: 14px;
+}
+.tm legend {
+	font-weight: 700;
+	padding-inline: 6px;
+}
+.tm .tm-check {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+}
+.tm :is(input:not([type="checkbox"]), textarea, select) {
+	min-width: 0;
+	width: 100%;
+	max-width: 100%;
+	min-height: 44px;
+}
+.tm .tm-info,
+.tm .list-pill {
+	background: var(--muted);
+	border-radius: 12px;
+	padding: 12px;
+	font-size: 0.85rem;
+}
+.tm .list-pill {
+	display: inline-block;
+	padding: 5px 10px;
+	font-weight: 650;
+}
+.tm [data-status="blocked"] {
+	border: 1px solid currentColor;
+}
+.tm summary {
+	cursor: pointer;
+	font-weight: 600;
+	padding-block: 10px;
+}
+.tm table {
+	width: 100%;
+	border-collapse: collapse;
+	text-align: start;
+	font-size: 0.9rem;
+	table-layout: fixed;
+}
+.tm th,
+.tm td {
+	text-align: start;
+	vertical-align: top;
+	border-top: 1px solid var(--border);
+	padding: 12px 8px;
+}
+.tm th:first-child {
+	width: 32%;
+}
+@container (max-width: 660px) {
+	.tm table,
+	.tm tbody,
+	.tm tr,
+	.tm td {
+		display: block;
+	}
+	.tm tr {
+		padding-block: 12px;
+		border-top: 1px solid var(--border);
+	}
+	.tm thead {
+		position: absolute;
+		clip-path: inset(50%);
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+	}
+	.tm td {
+		border: none;
+		padding: 3px 0;
+	}
+	.tm .tm-people li > small {
+		grid-column: 2;
+	}
+}
+@container (min-width: 470px) {
+	.tm .tm-pair {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@container (min-width: 810px) {
+	.tm .tm-grid,
+	.tm .tm-cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.tm .panel {
+		animation: tm-enter 0.18s ease-out;
+	}
+	.tm tr {
+		transition: background-color 0.15s;
+	}
+	.tm tr:hover {
+		background: var(--muted);
+	}
+}
+@keyframes tm-enter {
+	from {
+		opacity: 0;
+		transform: translateY(4px);
+	}
+}
+
+.tm .team-intro {
+	display: grid;
+	gap: 20px;
+	padding: clamp(16px, 2.2vw, 30px);
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 22px;
+	overflow-wrap: anywhere;
+}
+.team-intro :is(h1, h2) {
+	font-size: clamp(1.4rem, 2.2vw, 2rem);
+	letter-spacing: -0.035em;
+	line-height: 1.2;
+}
+.team-intro p {
+	margin-top: 6px;
+	color: var(--muted-foreground);
+}
+.team-summary {
+	border-top: 1px solid var(--border);
+	padding-top: 16px;
+	display: flex;
+	align-items: center;
+	gap: 16px 24px;
+	flex-wrap: wrap;
+	font-size: 0.84rem;
+}
+.team-summary progress,
+.work-progress progress {
+	width: 100%;
+	height: 7px;
+	border: 0;
+	border-radius: 9px;
+	overflow: hidden;
+	accent-color: var(--primary);
+}
+.tm .tm-grid > .panel {
+	align-content: start;
+	border-radius: 20px;
+}
+.tm .tm-people li {
+	align-items: center;
+	gap: 12px;
+}
+.tm .tm-people li:first-child {
+	border-top: 0;
+}
+.tm .tm-people li > span {
+	font-family: "Plus Jakarta Sans", sans-serif;
+	font-weight: 800;
+}
+.tm .tm-people li p {
+	margin-top: 4px;
+}
+.tm .team-chat-link {
+	justify-content: center;
+	border-radius: 14px;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	min-height: 50px;
+	padding-inline: 20px;
+}
+.team-milestones {
+	counter-reset: step;
+}
+.tm .team-milestones [data-step] {
+	counter-increment: step;
+	border-top: 1px solid var(--border);
+	padding-top: 15px;
+	display: grid;
+	grid-template-columns: 32px minmax(0, 1fr) auto;
+}
+.team-milestones [data-step]::before {
+	content: counter(step, decimal-leading-zero);
+	display: grid;
+	place-items: center;
+	border-radius: 50%;
+	aspect-ratio: 1;
+	background: var(--muted);
+	font:
+		600 0.9rem "Exo 2",
+		sans-serif;
+}
+.team-milestones [data-step="done"]::before {
+	content: "✓";
+	color: var(--primary-foreground);
+	background: var(--primary);
+}
+.tm summary,
+.tm > details > summary {
+	cursor: pointer;
+	font-weight: 650;
+	min-height: 44px;
+	align-content: center;
+}
+@media (max-width: 620px) {
+	.tm .team-milestones [data-step] {
+		grid-template-columns: 32px minmax(0, 1fr);
+	}
+	.team-milestones .list-pill {
+		grid-column: 2;
+		justify-self: start;
+	}
+	.tm .team-summary > div {
+		flex-basis: 100%;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.tm .team-chat-link {
+		transition: transform 0.18s ease-out;
+	}
+	.tm .team-chat-link:hover {
+		transform: translateY(-2px);
+	}
+}
+
+.tm .team-jumps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	background: var(--muted);
+	padding: 6px;
+	border-radius: 18px;
+}
+.team-jumps button {
+	flex: 1 1 120px;
+	min-height: 44px;
+	font-size: 0.86rem;
+	font-weight: 650;
+	border-radius: 13px;
+	background: var(--card);
+	padding: 6px 10px;
+}
+.team-find input {
+	width: min(100%, 32rem);
+	border: 1px solid var(--border);
+	background: var(--card);
+	border-radius: 14px;
+	padding: 12px 16px;
+	min-height: 46px;
+}
+.tm [tabindex="-1"] {
+	scroll-margin-top: 95px;
+}
+.tm .tm-cards article {
+	display: flex;
+	flex-direction: column;
+	border-radius: 22px;
+	gap: 18px;
+}
+.tm .tm-cards article > small {
+	margin-top: auto;
+	padding-top: 12px;
+	border-top: 1px solid var(--border);
+}
+.tm .tm-cards h2 {
+	font-size: 1.26rem;
+	letter-spacing: -0.03em;
+}
+.tm .tm-people li p {
+	font-size: 0.78rem;
+	margin-top: 5px;
+}
+.tm .tm-cards article > div > p {
+	color: var(--muted-foreground);
+	font-size: 0.9rem;
+	margin-top: 8px;
+}
+.tm .tm-people li > span {
+	width: 38px;
+	height: 38px;
+	background: var(--muted);
+	border: 1px solid var(--border);
+}
+.tm .tm-people li small {
+	line-height: 1.55;
+}
+.tm .team-intro {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.tm .team-intro :is(h1, h2, p, .tm-link) {
+	color: inherit;
+}
+.tm .team-intro .list-pill {
+	background: var(--card);
+	color: var(--foreground);
+}
+.tm .team-summary {
+	border-color: color-mix(in srgb, currentColor 22%, transparent);
+}
+.tm .team-summary progress {
+	accent-color: var(--primary-foreground);
+}
+.tm .team-summary progress::-webkit-progress-bar {
+	background: color-mix(in srgb, currentColor 25%, transparent);
+}
+.tm .team-summary progress::-webkit-progress-value {
+	background: var(--primary-foreground);
+}
+@media (hover: hover) {
+	.team-jumps button:hover {
+		background: var(--primary);
+		color: var(--primary-foreground);
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.tm .tm-cards article,
+	.team-jumps button {
+		transition:
+			transform 0.16s,
+			background 0.16s,
+			box-shadow 0.16s;
+	}
+	.tm .tm-cards article:focus-within,
+	.tm .tm-cards article:hover {
+		box-shadow: 0 10px 30px #0000000c;
+		transform: translateY(-2px);
+	}
+}

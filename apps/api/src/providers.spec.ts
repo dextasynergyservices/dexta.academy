@@ -1,12 +1,13 @@
+import { renderMail } from "@dexta/pkg-email";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { origin } from "./auth.js";
+import { R2 } from "./modules/files/r2.js";
 import {
 	localPasswordLogin,
 	localStaffFixture,
 } from "./modules/identity/local-login.js";
-import { afterEach, describe, expect, it, vi } from "vitest";
 import { Turnstile } from "./modules/identity/turnstile.js";
-import { R2 } from "./modules/files/r2.js";
-import { renderMail } from "@dexta/pkg-email";
-import { origin } from "./auth.js";
+
 afterEach(() => {
 	vi.unstubAllGlobals();
 	vi.unstubAllEnvs();
@@ -33,6 +34,12 @@ describe("provider boundaries", () => {
 				email,
 			);
 		expect(allowed()).toBe(true);
+		for (const n of [0, 1, 4, 5, 8, 9]) {
+			const email = `phase3-${n}@example.invalid`;
+			expect(allowed({}, "::1", {}, email)).toBe(true);
+			expect(allowed({ NODE_ENV: "production" }, "::1", {}, email)).toBe(false);
+		}
+		expect(allowed({}, "::1", {}, "phase3-12@example.invalid")).toBe(false);
 		for (const change of [
 			{ NODE_ENV: "production" },
 			{ NODE_ENV: "test" },
@@ -144,6 +151,17 @@ describe("provider boundaries", () => {
 			r2.onModuleDestroy();
 		}
 	});
+	it("renders only the unread count and secure destination in a daily digest", async () => {
+		const preview = await renderMail(
+			"digest",
+			"de",
+			"https://example.invalid/app/home#notifications",
+			false,
+			7,
+		);
+		expect(preview.text).toContain("Unread updates in your daily summary · 7");
+		expect(preview.html).toContain('lang="en"');
+	});
 	it("renders every version-one email with a safe app link", async () => {
 		for (const kind of [
 			"invite",
@@ -151,6 +169,8 @@ describe("provider boundaries", () => {
 			"verify",
 			"feedback",
 			"deadline",
+			"digest",
+			"critical",
 		] as const) {
 			const mail = await renderMail(
 				kind,

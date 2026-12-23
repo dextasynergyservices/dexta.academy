@@ -13,6 +13,7 @@ import type { z } from "zod";
 import { DatabaseService, record } from "../../database.js";
 import { requestId } from "../../operation.js";
 import { SessionService } from "../identity/identity.module.js";
+import { scheduleEvent } from "../notifications/index.js";
 import { flatten, resolve } from "./index.js";
 import { statusAt, validWindow } from "./window.js";
 
@@ -72,6 +73,35 @@ export class ReleasesService {
 				],
 			}),
 		);
+	}
+	async assignProject(
+		tx: Transaction,
+		d: c.ProjectAssignment,
+		scope: string,
+		version: string,
+		brief: c.ProjectBrief,
+	) {
+		if (!validWindow(d)) throw new UnprocessableEntityException();
+		const rules = {
+			title: brief.title,
+			ai: brief.ai,
+			required: true,
+			upcoming: true,
+			minutes: null,
+			visibility: "on-review",
+			late: d.late,
+			recipient: d.enrollment,
+		};
+		const result = await tx.query(
+			"insert into release_plans(id,scope_id,version_id,rules) values($1,$2,$3,$4) on conflict do nothing",
+			[d.id, scope, version, rules],
+		);
+		if (!result.rowCount) throw new ConflictException();
+		const release = await tx.query(
+			"insert into activity_releases(id,opens_at,due_at,closes_at,attempts,published) select $1,$2,$3,$4,$5,true where $4::timestamptz>clock_timestamp() and ($6='allow' or $3::timestamptz>=clock_timestamp())",
+			[d.id, d.opens, d.due, d.closes, d.attempts, d.late],
+		);
+		if (!release.rowCount) throw new UnprocessableEntityException();
 	}
 	async publishAssessment(
 		tx: Transaction,
@@ -154,6 +184,11 @@ export class ReleasesService {
 				throw new ConflictException();
 			const revision = row.revision + 1;
 			if ("opens" in input) {
+				if (
+					row.rules.recipient &&
+					(!("enrollment" in input) || input.enrollment !== row.rules.recipient)
+				)
+					throw new NotFoundException();
 				if (!validWindow(input) || !row.published)
 					throw new UnprocessableEntityException();
 				const grant = await tx.query(
@@ -203,7 +238,10 @@ where e.scope_id=$9 and e.state='active' and (e.id=$2 or m.id is not null)`,
 					[id, revision, closed, input.reason],
 				);
 			}
-			const enrollment = "enrollment" in input ? input.enrollment : null;
+			const enrollment =
+				"enrollment" in input
+					? input.enrollment
+					: (row.rules.recipient ?? null);
 			if ("team" in input)
 				await tx.query(
 					"insert into learning_notices(scope_id,enrollment_id,kind) select $1,enrollment_id,$2 from activity_overrides where release_id=$3 and revision=$4",
@@ -214,6 +252,14 @@ where e.scope_id=$9 and e.state='active' and (e.id=$2 or m.id is not null)`,
 					"insert into learning_notices(scope_id,enrollment_id,kind) values($1,$2,$3)",
 					[o.id, enrollment, action],
 				);
+			await scheduleEvent(
+				tx,
+				"release",
+				`${id}:${revision}`,
+				o.id,
+				enrollment,
+				"team" in input ? { release: id, revision } : undefined,
+			);
 			await record(
 				tx,
 				o.actor,

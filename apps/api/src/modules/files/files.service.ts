@@ -1,4 +1,5 @@
 import type { review, upload } from "@dexta/pkg-contracts";
+import type { Transaction } from "@dexta/pkg-db";
 import {
 	ConflictException,
 	ForbiddenException,
@@ -162,6 +163,51 @@ export class FilesService {
 			);
 			return { id, state };
 		});
+	}
+	async evidenceKey(
+		tx: Transaction,
+		owner: string,
+		scope: string,
+		id: string,
+	): Promise<string> {
+		const [file] = (
+			await tx.query(
+				"select object_key from stored_objects where id=$1 and owner_id=$2 and scope_id=$3 and not curriculum and state='ready' and attached_at is not null and reviewed_at is not null",
+				[id, owner, scope],
+			)
+		).rows;
+		if (!file) throw new ForbiddenException();
+		return file.object_key;
+	}
+	async signEvidence(id: string, key: string) {
+		return { id, url: await this.r2.get(key) };
+	}
+	async attachEvidence(
+		tx: Transaction,
+		owner: string,
+		scope: string,
+		files: { id: string; type: string }[],
+	) {
+		if (!files.length) return;
+		const result = await tx.query(
+			`update stored_objects set attached_at=coalesce(attached_at,now())
+		where owner_id=$1 and scope_id=$2 and not curriculum and state='ready' and reviewed_at is not null
+		and id=any($3::uuid[]) returning id,mime`,
+			[owner, scope, files.map((f) => f.id)],
+		);
+		if (
+			files.some(
+				(f) =>
+					!result.rows.some(
+						(row) =>
+							row.id === f.id &&
+							(f.type === "pdf"
+								? row.mime === "application/pdf"
+								: ["image/png", "image/jpeg", "image/webp"].includes(row.mime)),
+					),
+			)
+		)
+			throw new ForbiddenException();
 	}
 	async attach(req: Request, id: string) {
 		const file = await this.owned(req, id);

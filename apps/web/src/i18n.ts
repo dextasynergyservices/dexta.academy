@@ -2,12 +2,17 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import type assessments from "./features/assessments/locales/en.json";
 import type cohorts from "./features/cohorts/locales/en.json";
+import type community from "./features/community/locales/en.json";
 import type content from "./features/content/locales/en.json";
+import type decisions from "./features/decisions/locales/en.json";
+import type discussions from "./features/discussions/locales/en.json";
 import type home from "./features/home/locales/en.json";
 import type identity from "./features/identity/locales/en.json";
 import type learning from "./features/learning/locales/en.json";
+import type notifications from "./features/notifications/locales/en.json";
 import type programs from "./features/programs/locales/en.json";
 import type shell from "./features/shell/locales/en.json";
+import type teams from "./features/teams/locales/en.json";
 
 declare module "i18next" {
 	interface CustomTypeOptions {
@@ -20,7 +25,12 @@ declare module "i18next" {
 			cohorts: typeof cohorts;
 			content: typeof content;
 			learning: typeof learning;
+			teams: typeof teams;
+			community: typeof community;
+			discussions: typeof discussions;
+			notifications: typeof notifications;
 			assessments: typeof assessments;
+			decisions: typeof decisions;
 		};
 	}
 }

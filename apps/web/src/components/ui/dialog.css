@@ -127,3 +127,42 @@
 		transition: none;
 	}
 }
+
+.project-evidence {
+	overflow-wrap: anywhere;
+}
+.project-evidence fieldset {
+	min-width: 0;
+	border: 0;
+	padding: 0;
+}
+.project-evidence :is(input, textarea, select) {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+}
+.project-evidence textarea {
+	min-height: 90px;
+	resize: vertical;
+}
+.project-evidence summary {
+	cursor: pointer;
+	font-weight: 600;
+	padding-block: 10px;
+}
+.project-evidence ol {
+	list-style: decimal;
+	padding-inline-start: 24px;
+}
+.project-evidence .work-item {
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	padding: 16px;
+	gap: 10px;
+}
+.project-evidence p {
+	white-space: pre-wrap;
+}
+.project-evidence [role="alert"] {
+	color: var(--destructive);
+}
