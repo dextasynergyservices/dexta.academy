@@ -29,6 +29,8 @@ Better Auth, its CLI and Drizzle adapter use 1.7.30. Nest forwards allowlisted r
 
 The R2 client and presigner use AWS SDK 3.1192.0. The offline inspection helper uses file-type 22.3.0. Mail uses Resend 6.48.0, React Email components 1.0.12 and render 2.3.2. The web Turnstile widget uses @marsidev/react-turnstile 1.7.0. See the workspace manifests and bun.lock for resolution details.
 
+The root Bun override pins domutils 4.1.0 for CVE-2026-145164 and CVE-2026-145165. React Email brings in htmlparser2 8.0.2 and 10.1.0, both of which request domutils 3.x. Recheck email rendering and the production image when updating either path. Remove the override once both resolve a patched version independently.
+
 ## Frontend execution revision
 
 The existing web preset is shadcn base-nova with Base UI, neutral tokens, CSS variables and Lucide icons. The local browser harness uses Playwright 1.66.0 with Chromium and Vite 8.4.4. Preview-only role fixtures use a separate test cache. Verify Safari, Firefox and installed mobile behavior manually before the release gate.
