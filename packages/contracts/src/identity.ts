@@ -113,3 +113,19 @@ export const directory = z.strictObject({
 	),
 	next: z.uuid().nullable(),
 });
+
+export const workspaceActivity = z
+	.array(
+		z.strictObject({
+			action: z.enum([
+				"team.created",
+				"team.roster",
+				"publish-content",
+				"retire-content",
+				"project.publish",
+				"project.retire",
+			]),
+			at: z.iso.datetime(),
+		}),
+	)
+	.max(3);

@@ -1,8 +1,10 @@
 import { createHmac, randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import request from "supertest";
 import { vi } from "vitest";
+import { WebSocket } from "ws";
 import { origin } from "../src/auth.js";
 import { createApp } from "../src/bootstrap.js";
 import { DatabaseService, hash, token } from "../src/database.js";
@@ -11,6 +13,8 @@ import { R2 } from "../src/modules/files/r2.js";
 import { SessionService } from "../src/modules/identity/session.service.js";
 import { Turnstile } from "../src/modules/identity/turnstile.js";
 import { MailService } from "../src/modules/mail/mail.module.js";
+import { Delivery } from "../src/modules/notifications/delivery.js";
+import { scheduleEvent } from "../src/modules/notifications/index.js";
 
 const local = process.env.DATABASE_URL && new URL(process.env.DATABASE_URL);
 const isolated =
@@ -22,7 +26,7 @@ const isolated =
 describe.runIf(!!isolated)("Isolated identity workflow", () => {
 	it("scopes catalogue writes and retains archived history", async () => {
 		const app = await createApp();
-		await app.init();
+		await app.listen(0, "127.0.0.1");
 		const agent = request.agent(app.getHttpServer());
 		const post = (path: string) =>
 			agent.post(`/api/v1/${path}`).set("Origin", origin());
@@ -135,8 +139,14 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			).toEqual([]);
 			as("mentor", cohort.offerings[1].scope);
 			await agent.get(`/api/v1/enrollments/${enrollment}`).expect(404);
+			await agent
+				.get(`/api/v1/enrollments/${enrollment}/project-totals`)
+				.expect(404);
 			as("mentor", reservation.scope);
 			await agent.get(`/api/v1/enrollments/${enrollment}`).expect(200);
+			await agent
+				.get(`/api/v1/enrollments/${enrollment}/project-totals`)
+				.expect(200, { total: 0, reviewed: 0 });
 			await change("withdraw", 3).expect(404);
 			as("lead", fixture);
 			await change("withdraw", 3).expect(200);
@@ -225,6 +235,17 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 							.send({ trackId: offer.trackId, body })
 							.expect(200)
 					).body.id;
+				if (!pins.length) {
+					const tmp = await create(policy);
+					const discard = (revision: number) =>
+						post(`versions/${tmp}/discard`).send({
+							revision,
+							reason: "Unneeded fixture",
+						});
+					await discard(2).expect(409);
+					await discard(1).expect(200);
+					await agent.get(`/api/v1/versions/${tmp}`).expect(404);
+				}
 				const curriculumId = await create(curriculum);
 				if (pins.length === 0) {
 					await publish(curriculumId).expect(409);
@@ -254,6 +275,9 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				.send({ revision: 2, reason: "Fixture launch" })
 				.expect(200);
 			const original = pins[0].curriculumId;
+			await post(`versions/${original}/discard`)
+				.send({ revision: 1, reason: "Published fixture" })
+				.expect(409);
 			const clone = (
 				await post("versions")
 					.send({
@@ -349,6 +373,9 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					resource: lesson.resources[1].id,
 				});
 			await download().expect(404);
+			const discussions = () =>
+				agent.get("/api/v1/channels").query({ scope }).expect(200);
+			expect((await discussions()).body).toEqual([]);
 			await agent.get(`/api/v1/versions/${clone.id}`).expect(403);
 			as("lead", fixture);
 			await post(`releases/${activityId}/open`)
@@ -356,6 +383,298 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				.expect(200);
 			learner();
 			expect(JSON.stringify(await path())).not.toContain("Staff only");
+			const notices = async () =>
+				(await agent.get("/api/v1/notifications").expect(200)).body;
+			const initial = await notices();
+			expect(initial.items[0]).toMatchObject({ kind: "release", read: false });
+			const alert = initial.items[0].id;
+			const link = (id: string) =>
+				agent.get(`/api/v1/notifications/${id}/destination`);
+			await link(alert).expect(200);
+			const pref = { ...initial.preferences, digest: true };
+			await post("notifications/preferences").send(pref).expect(200);
+			await post("notifications/preferences").send(pref).expect(409);
+			for (let i = 0; i < 2; i++)
+				await post("notifications/read").send({ through: alert }).expect(200);
+			expect((await notices()).unread).toBe(0);
+			const alertSocket = new WebSocket(
+				(await app.getUrl()).replace("http:", "ws:") +
+					"/api/v1/notifications/live",
+				{ origin: origin() },
+			);
+			const signal = async () =>
+				JSON.parse(
+					String(
+						(
+							await once(alertSocket, "message", {
+								signal: AbortSignal.timeout(5000),
+							})
+						)[0],
+					),
+				);
+			expect(await signal()).toEqual({ v: 1, event: "notification.ready" });
+			const ping = signal();
+			await app.get(DatabaseService).db.transaction(async (tx) => {
+				for (let i = 0; i < 2; i++)
+					await scheduleEvent(tx, "workshop", "demo", scope, enrollmentId);
+				await scheduleEvent(tx, "due", "demo", scope, enrollmentId);
+			});
+			await app.get(Delivery).drain();
+			expect(await ping).toEqual({ v: 1, event: "notification.created" });
+			alertSocket.close();
+			await app.get(Delivery).drain();
+			expect((await notices()).unread).toBe(2);
+			expect(
+				(
+					await db.query(
+						"select kind from email_outbox where event_key like 'v1:notification:digest:%'",
+					)
+				).rows,
+			).toHaveLength(1);
+			const mail = app.get(MailService);
+			const sendNotification = vi
+				.spyOn(mail, "deliver")
+				.mockImplementation(async (_to, _kind, _locale, _url, key) => key);
+			sendNotification.mockRejectedValueOnce(new Error("temporary"));
+			await mail.drain();
+			const retryEmail = (
+				await db.query(
+					"update email_outbox set next_at=now() where event_key like 'v1:notification:%' and status='pending' and attempts=1 returning id",
+				)
+			).rows;
+			expect(retryEmail).toHaveLength(1);
+			await mail.drain();
+			expect(
+				sendNotification.mock.calls.filter(
+					(call) => call[4] === retryEmail[0].id,
+				),
+			).toHaveLength(2);
+			expect(
+				sendNotification.mock.calls.some((call) =>
+					call[3].endsWith("/app/home#notifications"),
+				),
+			).toBe(true);
+			sendNotification.mockRejectedValueOnce(new Error("temporary"));
+			await db.query(
+				"update email_outbox set next_at=now() where kind='digest'",
+			);
+			await mail.drain();
+			expect(
+				(
+					await db.query(
+						"select digest_count from email_outbox where kind='digest'",
+					)
+				).rows[0].digest_count,
+			).toBe(2);
+			await post("notifications/preferences")
+				.send({ ...pref, revision: 1, digest: false })
+				.expect(200);
+			await db.query(
+				"update email_outbox set next_at=now() where kind='digest'",
+			);
+			await mail.drain();
+			expect(
+				(await db.query("select status from email_outbox where kind='digest'"))
+					.rows[0].status,
+			).toBe("suppressed");
+			sendNotification.mockRestore();
+			const discussionId = `lesson:${scope}:${clone.id}:${lesson.id}`;
+			expect((await discussions()).body).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ kind: "course" }),
+					expect.objectContaining({ id: discussionId }),
+				]),
+			);
+			await agent.get(`/api/v1/channels/${discussionId}/messages`).expect(200);
+			{
+				const thread = randomUUID(),
+					answer = randomUUID();
+				const qa = (room = discussionId, search = "") =>
+					agent.get("/api/v1/threads").query({ room, search });
+				const patchPost = (
+					id: string,
+					action: string,
+					revision: number,
+					body?: string,
+				) =>
+					agent
+						.patch(`/api/v1/posts/${id}`)
+						.set("Origin", origin())
+						.send({ revision, action, body });
+				const mentor = () =>
+					current.mockResolvedValue({
+						id: options.mentors[0].id,
+						staffAuthorized: true,
+						grants: [{ scope: fixture, role: "mentor" }],
+					} as Awaited<ReturnType<SessionService["current"]>>);
+				await post("threads")
+					.send({ room: discussionId, id: thread, body: "How do I test?" })
+					.expect(200);
+				await post(`threads/${thread}/posts`)
+					.send({ id: answer, body: "Start small", reply: null })
+					.expect(200);
+				await patchPost(answer, "verify", 1).expect(403);
+				expect(
+					(await qa(discussionId, "small").expect(200)).body.items,
+				).toHaveLength(1);
+				await qa(discussionId.replace(scope, randomUUID()), "small").expect(
+					404,
+				);
+				mentor();
+				await patchPost(answer, "verify", 1).expect(200);
+				learner();
+				const replies = () =>
+					agent.get(`/api/v1/threads/${thread}/posts`).expect(200);
+				expect((await replies()).body.items[0].verified).toBe(true);
+				await patchPost(answer, "edit", 1, "Changed").expect(409);
+				await patchPost(answer, "edit", 2, "Edited answer").expect(200);
+				expect((await replies()).body.items[0].verified).toBe(false);
+				await patchPost(thread, "resolve", 1).expect(200);
+				await post(`threads/${thread}/posts`)
+					.send({ id: randomUUID(), body: "Another", reply: null })
+					.expect(409);
+				await patchPost(thread, "reopen", 2).expect(200);
+				mentor();
+				const report = (kind: string, target: string) =>
+					post("reports")
+						.send({
+							kind,
+							target,
+							reason: "Synthetic review",
+							category: "other",
+						})
+						.expect(200);
+				const issue = (await report("post", answer)).body.id;
+				expect((await report("post", answer)).body.id).toBe(issue);
+				learner();
+				expect((await replies()).body.items[0].body).toBeNull();
+				expect((await discussions()).body).toContainEqual(
+					expect.objectContaining({ id: discussionId, notice: "pending" }),
+				);
+				expect(
+					(await qa(discussionId, "Edited").expect(200)).body.items,
+				).toHaveLength(0);
+				await agent.get("/api/v1/reports").expect(403);
+				const decide = (action: string, revision: number) =>
+					post(`reports/${issue}/actions`).send({
+						action,
+						revision,
+						reason: "Reviewed synthetic report",
+					});
+				await decide("dismiss", 1).expect(403);
+				as("lead", fixture);
+				const queue = (await agent.get("/api/v1/reports").expect(200)).body;
+				expect(queue[0].id).toBe(issue);
+				expect(queue[0]).not.toHaveProperty("reporter_id");
+				await decide("mute", 1).expect(200);
+				learner();
+				await post(`threads/${thread}/posts`)
+					.send({ id: randomUUID(), body: "Muted", reply: null })
+					.expect(403);
+				as("lead", fixture);
+				await decide("unmute", 2).expect(200);
+				await decide("dismiss", 3).expect(200);
+				learner();
+				expect((await replies()).body.items[0].body).toBe("Edited answer");
+				await patchPost(answer, "delete", 3).expect(200);
+				expect((await replies()).body.items[0].body).toBeNull();
+				expect((await discussions()).body).toContainEqual(
+					expect.objectContaining({ id: discussionId, notice: "dismiss" }),
+				);
+				const dm = `dm:${enrollmentId}:${options.mentors[0].id}`,
+					direct = `channels/${dm}`;
+				const sendFile = (file: string) =>
+					post(`${direct}/messages`).send({
+						body: "Reviewed file",
+						file,
+						clientMessageId: randomUUID(),
+						reply: null,
+					});
+				const file = randomUUID();
+				await db.query(
+					"insert into stored_objects(id,owner_id,scope_id,object_key,mime,bytes,checksum,state,curriculum) values($1,$2,$3,$4,'application/pdf',100,$5,'quarantine',false)",
+					[file, reservation.userId, scope, `private/${file}`, hash(file)],
+				);
+				await sendFile(file).expect(403);
+				await db.query(
+					"update stored_objects set state='ready',reviewed_at=now() where id=$1",
+					[file],
+				);
+				const sent = (await sendFile(file).expect(200)).body;
+				const downloadFile = () => post(`messages/${sent.id}/download`);
+				const signer = vi
+					.spyOn(app.get(R2), "get")
+					.mockResolvedValue("https://example.invalid/test");
+				mentor();
+				await downloadFile().expect(200);
+				await link(alert).expect(404);
+				await post(`${direct}/messages`)
+					.send({
+						clientMessageId: randomUUID(),
+						reply: sent.id,
+						body: "Private reply",
+					})
+					.expect(200);
+				learner();
+				const replyNotice = (await notices()).items[0];
+				expect(replyNotice.kind).toBe("reply");
+				expect(JSON.stringify(replyNotice)).not.toContain("Private reply");
+				await link(replyNotice.id).expect(200);
+				const mentionName = (
+					await db.query('select name from "user" where id=$1', [
+						reservation.userId,
+					])
+				).rows[0].name;
+				mentor();
+				await post(`${direct}/messages`)
+					.send({
+						clientMessageId: randomUUID(),
+						reply: null,
+						body: `@${mentionName} hello`,
+					})
+					.expect(200);
+				learner();
+				expect((await notices()).items[0].kind).toBe("mention");
+				await post("notifications/preferences")
+					.send({ ...pref, revision: 2, mention: false, digest: false })
+					.expect(200);
+				mentor();
+				await post(`${direct}/messages`)
+					.send({
+						clientMessageId: randomUUID(),
+						reply: null,
+						body: `@${mentionName} again`,
+					})
+					.expect(200);
+				learner();
+				expect(
+					(await notices()).items.filter(
+						(x: { kind: string }) => x.kind === "mention",
+					),
+				).toHaveLength(1);
+				mentor();
+				await post(`${direct}/block`).send({ blocked: true }).expect(200);
+				learner();
+				await downloadFile().expect(404);
+				await sendFile(file).expect(404);
+				await link(replyNotice.id).expect(404);
+				mentor();
+				await post(`${direct}/block`).send({ blocked: false }).expect(200);
+				await report("message", sent.id);
+				learner();
+				const history = (
+					await agent.get(`/api/v1/${direct}/messages`).expect(200)
+				).body;
+				expect(history.items[0]).toMatchObject({ hidden: true, body: "" });
+				await downloadFile().expect(404);
+				expect(signer).toHaveBeenCalledTimes(1);
+				signer.mockRestore();
+			}
+			await agent
+				.get(
+					`/api/v1/channels/lesson:${scope}:${randomUUID()}:${lesson.id}/messages`,
+				)
+				.expect(404);
 			const directory = await agent
 				.get(`/api/v1/tracks?programId=${fixture}`)
 				.expect(403);
@@ -458,7 +777,22 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				feedback: "Good reasoning",
 				reason: "",
 			};
+			learner();
+			expect((await notices()).items).not.toContainEqual(
+				expect.objectContaining({ kind: "result" }),
+			);
+			as("lead", fixture);
 			await post(reviewPath).send(review).expect(200);
+			learner();
+			const updates = await notices();
+			expect(updates.items).toContainEqual(
+				expect.objectContaining({ kind: "result" }),
+			);
+			expect(updates.items).toContainEqual(
+				expect.objectContaining({ kind: "feedback" }),
+			);
+			expect(JSON.stringify(updates)).not.toContain(review.feedback);
+			as("lead", fixture);
 			await post(reviewPath).send(review).expect(409);
 			await post(reviewPath)
 				.send({ ...review, revision: 1 })
@@ -682,6 +1016,768 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				},
 			};
 			await post("rubrics").send(rubricInput).expect(200);
+			const project = {
+				id: randomUUID(),
+				program: fixture,
+				revision: 0,
+				body: {
+					title: "Synthetic community events",
+					scenario: "Help neighbours discover events",
+					objectives: "Plan and launch an event page",
+					criteria: "Complete the registration flow",
+					ai: "guided",
+					rubric: rubricId,
+					milestones: ["Review prototype"],
+					tracks: plan.offerings.map(
+						(item: { trackId: string }) => item.trackId,
+					),
+					deliverables: ["repository", "design", "image"].map((type, i) => ({
+						type,
+						owner: "individual",
+						required: true,
+						dueRule: "By the assignment deadline",
+						track: plan.offerings[i].trackId,
+						instructions: [
+							"Build app",
+							"Design user flow",
+							"Produce campaign artwork",
+						][i],
+					})),
+				},
+			};
+			project.body.deliverables.push({
+				...project.body.deliverables[0],
+				type: "pdf",
+				required: false,
+				instructions: "Optional QA log",
+			});
+			as("lead", other);
+			await post("projects").send(project).expect(403);
+			as("lead", fixture);
+			await post("projects")
+				.send({ ...project, body: { ...project.body, rubric: randomUUID() } })
+				.expect(422);
+			await post("projects")
+				.send({
+					...project,
+					body: {
+						...project.body,
+						tracks: [...project.body.tracks, randomUUID()],
+					},
+				})
+				.expect(422);
+			await post("projects").send(project).expect(200);
+			const transition = { program: fixture, action: "publish", revision: 1 };
+			const publishBrief = () =>
+				post(`projects/${project.id}/state`).send(transition);
+			expect(
+				(await Promise.all([publishBrief(), publishBrief()]))
+					.map((r) => r.status)
+					.sort(),
+			).toEqual([200, 409]);
+			await post("projects")
+				.send({ ...project, revision: 2 })
+				.expect(409);
+			const newBrief = await post("projects")
+				.send({
+					...project,
+					id: randomUUID(),
+					source: project.id,
+					body: { ...project.body, title: "Updated events" },
+				})
+				.expect(200);
+			expect(newBrief.body.version).toBe(2);
+			const discardBrief = (id: string, revision: number) =>
+				post(`projects/${id}/discard`).send({
+					program: fixture,
+					revision,
+					reason: "Discard fixture",
+				});
+			await discardBrief(project.id, 2).expect(409);
+			await discardBrief(newBrief.body.id, 2).expect(409);
+			await discardBrief(newBrief.body.id, 1).expect(200);
+			const otherRelease = randomUUID();
+			await post("projects")
+				.send({ ...project, id: otherRelease })
+				.expect(200);
+			await post(`projects/${otherRelease}/state`).send(transition).expect(200);
+			const testDay = (offset: number) =>
+				new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+			const capstone = (
+				await post("cohorts")
+					.send({
+						...plan,
+						name: "Synthetic teamwork",
+						start: testDay(-16),
+						end: testDay(13),
+						offerings: pins.map((p, i) =>
+							i === 0 ? { ...p, curriculumId: clone.id } : p,
+						),
+					})
+					.expect(200)
+			).body;
+			await post(`cohorts/${capstone.id}/schedule`)
+				.send({ revision: 1, reason: "Team fixture" })
+				.expect(200);
+			await post(`cohorts/${capstone.id}/activate`)
+				.send({ revision: 2, reason: "Team fixture" })
+				.expect(200);
+			const teamUsers = [11, 13, 16].map(
+				(n) => `00000000-0000-4000-8000-0000000000${n}`,
+			);
+			const members: import("@dexta/pkg-contracts").TeamRoster["members"] = [];
+			for (const [i, userId] of teamUsers.entries()) {
+				const claim = await post("enrollments")
+					.send({
+						scope: capstone.offerings[i].scope,
+						userId,
+						reason: "Team fixture",
+					})
+					.expect(200);
+				members.push({
+					enrollment: claim.body.id,
+					role: "Contributor",
+					responsibility: "Deliver assigned work",
+				});
+			}
+			const teamMember = (idx: number) =>
+				current.mockResolvedValue({
+					id: teamUsers[idx],
+					staffAuthorized: false,
+					grants: [{ scope: capstone.offerings[idx].scope, role: "learner" }],
+				} as Awaited<ReturnType<SessionService["current"]>>);
+			const pairing = {
+				id: randomUUID(),
+				name: "Team 04",
+				mentor: options.mentors[0].id,
+				cohort: capstone.id,
+				version: project.id,
+				members,
+				reason: "Kickoff",
+			};
+			as("lead", other);
+			await post("teams").send(pairing).expect(404);
+			as("lead", fixture);
+			await agent.get("/api/v1/teams/plan").expect(200);
+			const eligible = await agent
+				.get("/api/v1/teams/options")
+				.query({ cohort: capstone.id, version: project.id })
+				.expect(200);
+			expect(eligible.body.learners).toHaveLength(3);
+			const competing = await Promise.all([
+				post("teams").send(pairing),
+				post("teams").send({ ...pairing, id: randomUUID(), name: "Team 05" }),
+			]);
+			expect(competing.map((r) => r.status).sort()).toEqual([200, 409]);
+			const teamKey = competing.find((r) => r.status === 200)?.body.id;
+			const teamPath = `/api/v1/teams/${teamKey}`;
+			const operations = await agent.get("/api/v1/me/activity").expect(200);
+			expect(operations.body[0]).toEqual({
+				action: "team.created",
+				at: expect.any(String),
+			});
+			as("lead", other);
+			expect(
+				(await agent.get("/api/v1/me/activity").expect(200)).body,
+			).not.toContainEqual(operations.body[0]);
+			teamMember(0);
+			await agent.get("/api/v1/me/activity").expect(403);
+			as("lead", fixture);
+			const alternate = await agent
+				.get("/api/v1/teams/options")
+				.query({ cohort: capstone.id, version: otherRelease })
+				.expect(200);
+			expect(
+				alternate.body.learners.filter(
+					(x: { assigned: string | null }) => x.assigned,
+				),
+			).toHaveLength(3);
+			await post("teams")
+				.send({
+					...pairing,
+					id: randomUUID(),
+					version: otherRelease,
+					name: "Overlapping",
+				})
+				.expect(409);
+			teamMember(0);
+			const space = (await agent.get(teamPath).expect(200)).body;
+			expect(space.members).toHaveLength(3);
+			expect(space.status).toBe("open");
+			expect(space).not.toHaveProperty("submissions");
+			const channelId = `team:${teamKey}`;
+			const room = `channels/${channelId}`;
+			const chatHistory = `/api/v1/${room}/messages`;
+			const socketUrl = `${(await app.getUrl()).replace("http:", "ws:")}/api/v1/chat`;
+			const forged = new WebSocket(socketUrl, {
+				origin: "https://example.invalid",
+			});
+			await expect(once(forged, "open")).rejects.toThrow("403");
+			const socket = new WebSocket(socketUrl, { origin: origin() });
+			await once(socket, "open");
+			const event = async (event: string, data?: object) => {
+				const result = once(socket, "message", {
+					signal: AbortSignal.timeout(5000),
+				});
+				socket.send(JSON.stringify({ v: 1, event, channelId, data }));
+				return JSON.parse(String((await result)[0]));
+			};
+			expect(await event("subscribe")).toMatchObject({
+				event: "subscribed",
+				cursor: 0,
+			});
+			const payload = {
+				clientMessageId: randomUUID(),
+				body: "@everyone Synthetic chat",
+				reply: null,
+			};
+			const ack = await event("message.send", payload);
+			expect(ack).toMatchObject({ event: "ack", message: { cursor: 1 } });
+			expect(await event("message.send", payload)).toEqual(ack);
+			const audienceRows = await db.query(
+				"select recipient from notifications where source=$1 and kind='mention'",
+				[ack.message.id],
+			);
+			expect(audienceRows.rows.length).toBeGreaterThanOrEqual(2);
+			expect(
+				audienceRows.rows.some((x) => x.recipient === ack.message.author),
+			).toBe(false);
+			expect(new Set(audienceRows.rows.map((x) => x.recipient)).size).toBe(
+				audienceRows.rows.length,
+			);
+			expect(
+				await event("message.send", { ...payload, body: "Changed" }),
+			).toMatchObject({ event: "error", code: "invalid" });
+			current.mockRejectedValueOnce(new Error("Simulated persistence outage"));
+			expect(
+				await event("message.send", {
+					...payload,
+					clientMessageId: randomUUID(),
+				}),
+			).toMatchObject({ event: "error", code: "retry" });
+			const broadcast = once(socket, "message", {
+				signal: AbortSignal.timeout(5000),
+			});
+			await post(`${room}/messages`)
+				.send({
+					...payload,
+					clientMessageId: randomUUID(),
+					reply: ack.message.id,
+				})
+				.expect(200);
+			expect(JSON.parse(String((await broadcast)[0]))).toMatchObject({
+				event: "message.created",
+				message: { cursor: 2, quote: "@everyone Synthetic chat" },
+			});
+			socket.close();
+			await once(socket, "close");
+			expect(
+				(await agent.get(`${chatHistory}?direction=after&cursor=1`).expect(200))
+					.body.items,
+			).toHaveLength(1);
+			expect(
+				(await agent.get(`${chatHistory}?cursor=2`).expect(200)).body.items,
+			).toHaveLength(1);
+			await agent
+				.get(`/api/v1/channels/track:${capstone.offerings[1].scope}/messages`)
+				.expect(404);
+			await post(`channels/track:${capstone.offerings[0].scope}/messages`)
+				.send({ ...payload, reply: ack.message.id })
+				.expect(422);
+			await post(`${room}/read-markers`)
+				.send({ cursor: 2, muted: true })
+				.expect(200);
+			expect(
+				(await post(`${room}/read-markers`).send({ cursor: 1 }).expect(200))
+					.body,
+			).toMatchObject({ cursor: 2, muted: true });
+			teamMember(1);
+			expect(
+				(await agent.get("/api/v1/channels").expect(200)).body,
+			).toContainEqual(expect.objectContaining({ id: channelId, unread: 2 }));
+			teamMember(0);
+			const submit = (payload: object) =>
+				post(`teams/${teamKey}/submission`).send(payload);
+			const receipt = () => agent.get(`${teamPath}/submission`);
+			const proposal = randomUUID();
+			const shared = {
+				work: "Community registration",
+				link: "https://example.invalid/events",
+				disclosure: "No assistance",
+			};
+			const contribute = randomUUID();
+			await submit({
+				action: "propose",
+				revision: 1,
+				id: proposal,
+				evidence: shared,
+			}).expect(200);
+			await submit({ action: "deliver", proposal }).expect(409);
+			teamMember(1);
+			await submit({ action: "confirm", proposal }).expect(200);
+			await submit({ action: "confirm", proposal }).expect(409);
+			await submit({ action: "deliver", proposal }).expect(403);
+			teamMember(2);
+			const exception = {
+				action: "except",
+				proposal,
+				member: members[2].enrollment,
+				reason: "Authorized absence",
+			};
+			await submit(exception).expect(403);
+			current.mockResolvedValue({
+				id: pairing.mentor,
+				staffAuthorized: true,
+				grants: [{ scope: fixture, role: "mentor" }],
+			} as Awaited<ReturnType<SessionService["current"]>>);
+			await submit({ ...exception, reason: "" }).expect(422);
+			await submit(exception).expect(200);
+			expect(
+				(await receipt().expect(200)).body.proposals[0].exceptions,
+			).toEqual([members[2].enrollment]);
+			teamMember(0);
+			await submit({ action: "deliver", proposal }).expect(200);
+			await submit({ action: "deliver", proposal }).expect(409);
+			await submit({
+				action: "contribute",
+				proposal,
+				id: contribute,
+				evidence: { ...shared, defence: "Private explanation" },
+			}).expect(200);
+			expect((await receipt().expect(200)).body.private.defence).toBe(
+				"Private explanation",
+			);
+			teamMember(1);
+			expect((await receipt().expect(200)).body.private).toBeNull();
+			const second = randomUUID();
+			await submit({
+				action: "contribute",
+				proposal,
+				id: second,
+				evidence: shared,
+			}).expect(422);
+			await submit({
+				action: "contribute",
+				proposal,
+				id: second,
+				evidence: { ...shared, defence: "Second learner" },
+			}).expect(200);
+			await agent.get("/api/v1/defences").expect(403);
+			teamMember(0);
+			const taskId = randomUUID();
+			await post(`teams/${teamKey}/tasks`)
+				.send({
+					id: taskId,
+					title: "Review flow",
+					milestone: space.milestones[0].id,
+					owner: members[0].enrollment,
+					due: timing.due,
+					resource: "",
+				})
+				.expect(200);
+			const move = (revision: number, status: string, reason = "") =>
+				agent
+					.patch(`/api/v1/tasks/${taskId}`)
+					.set("Origin", origin())
+					.send({ status, reason, revision });
+			expect(
+				(await Promise.all([move(1, "doing"), move(1, "doing")]))
+					.map((r) => r.status)
+					.sort(),
+			).toEqual([200, 409]);
+			await move(2, "blocked").expect(422);
+			await move(2, "blocked", "Waiting on copy").expect(200);
+			await move(3, "done").expect(200);
+			await move(4, "doing", "Try again").expect(422);
+			const peerPath = `teams/${teamKey}/observations`;
+			const observation = {
+				subject: members[1].enrollment,
+				body: "Synthetic confidential observation",
+			};
+			const observed = (await post(peerPath).send(observation).expect(200)).body
+				.id;
+			await post(peerPath).send(observation).expect(409);
+			await post(peerPath)
+				.send({ ...observation, subject: members[0].enrollment })
+				.expect(409);
+			teamMember(1);
+			await agent.get(`/api/v1/${peerPath}`).expect(403);
+			expect(
+				JSON.stringify((await agent.get(teamPath).expect(200)).body),
+			).not.toContain(observation.body);
+			current.mockResolvedValue({
+				id: pairing.mentor,
+				staffAuthorized: true,
+				grants: [{ scope: fixture, role: "mentor" }],
+			} as Awaited<ReturnType<SessionService["current"]>>);
+			await move(4, "doing", "Review requested").expect(200);
+			const privateQueue = await agent.get(`/api/v1/${peerPath}`).expect(200);
+			expect(privateQueue.body[0]).toEqual({
+				...observation,
+				id: observed,
+				decision: null,
+			});
+			const verifyObservation = () =>
+				post(`${peerPath}/decision`).send({
+					id: observed,
+					decision: "verified",
+					reason: "Checked with evidence",
+				});
+			await verifyObservation().expect(200);
+			await verifyObservation().expect(409);
+			as("lead", fixture);
+			const changeTeam = (
+				handoff = members[2].enrollment,
+				reason = "Change team assignment",
+			) =>
+				agent
+					.patch(`${teamPath}/members`)
+					.set("Origin", origin())
+					.send({
+						revision: 1,
+						members: members.slice(1),
+						mentor: pairing.mentor,
+						reason,
+						handoff,
+					});
+			await changeTeam(members[0].enrollment).expect(422);
+			await changeTeam(members[2].enrollment, "").expect(422);
+			current.mockImplementation(async (req) =>
+				req.url === "/api/v1/chat"
+					? ({
+							id: teamUsers[0],
+							staffAuthorized: false,
+							grants: [{ scope: capstone.offerings[0].scope, role: "learner" }],
+						} as Awaited<ReturnType<SessionService["current"]>>)
+					: ({
+							id: user,
+							staffAuthorized: true,
+							grants: [{ scope: fixture, role: "lead" }],
+						} as Awaited<ReturnType<SessionService["current"]>>),
+			);
+			const live = new WebSocket(socketUrl, { origin: origin() });
+			await once(live, "open");
+			const subscribed = once(live, "message", {
+				signal: AbortSignal.timeout(5000),
+			});
+			live.send(JSON.stringify({ v: 1, event: "subscribe", channelId }));
+			expect(JSON.parse(String((await subscribed)[0])).event).toBe(
+				"subscribed",
+			);
+			const kicked = once(live, "close", { signal: AbortSignal.timeout(5000) });
+			await changeTeam().expect(200);
+			expect((await kicked)[0]).toBe(4003);
+			await changeTeam().expect(409);
+			teamMember(0);
+			await agent.get(teamPath).expect(404);
+			await move(5, "done").expect(404);
+			await receipt().expect(404);
+			await agent.get(chatHistory).expect(404);
+			await post(`${room}/messages`).send(payload).expect(404);
+			teamMember(1);
+			expect((await receipt().expect(200)).body.members).toHaveLength(3);
+			const reviewerScope = capstone.offerings[0].scope;
+			as("evaluator", reviewerScope);
+			expect(
+				(await agent.get("/api/v1/defences").expect(200)).body,
+			).toHaveLength(0);
+			await db.query(
+				"insert into staff_assignments(scope_id,user_id,role) values($1,$2,'evaluator')",
+				[reviewerScope, user],
+			);
+			const evaluate = () =>
+				post(`defences/${contribute}`).send({
+					team: [3],
+					individual: [4],
+					defence: [2],
+					rationale: "Supported by the walkthrough",
+				});
+			await evaluate().expect(200);
+			await evaluate().expect(409);
+			expect(
+				(await agent.get("/api/v1/defences").expect(200)).body[0],
+			).toMatchObject({
+				teamScore: 75,
+				individualScore: 100,
+				defenceScore: 50,
+				capstone: 90,
+			});
+			const secondScope = capstone.offerings[1].scope;
+			await db.query(
+				"insert into staff_assignments(scope_id,user_id,role) values($1,$2,'evaluator')",
+				[secondScope, user],
+			);
+			as("evaluator", secondScope);
+			const secondMarks = {
+				individual: [2],
+				defence: [4],
+				rationale: "Second walkthrough",
+			};
+			await post(`defences/${second}`)
+				.send({ ...secondMarks, team: [1] })
+				.expect(409);
+			await post(`defences/${second}`).send(secondMarks).expect(200);
+			expect(
+				(await agent.get("/api/v1/defences").expect(200)).body,
+			).toMatchObject([
+				{ teamScore: 75, individualScore: 50, capstone: 60, defenceScore: 100 },
+			]);
+			teamMember(1);
+			expect((await agent.get(teamPath).expect(200)).body.members).toHaveLength(
+				2,
+			);
+			expect((await agent.get(teamPath).expect(200)).body.tasks[0].owner).toBe(
+				members[2].enrollment,
+			);
+			as("lead", fixture);
+			const recipients = await agent
+				.get(`/api/v1/projects/${project.id}/targets?program=${fixture}`)
+				.expect(200);
+			const recipient = recipients.body.find(
+				(x: { id: string }) => x.id === enrollmentId,
+			);
+			const assignment = {
+				...timing,
+				late: "allow",
+				attempts: 2,
+				id: randomUUID(),
+				program: fixture,
+				version: project.id,
+				enrollment: enrollmentId,
+				mentor: recipient.mentors[0].id,
+			};
+			await post("assignments").send(assignment).expect(200);
+			const repeatCohort = (
+				await post("cohorts")
+					.send({
+						...plan,
+						name: "Synthetic repeat",
+						offerings: pins.map((p, i) =>
+							i === 0 ? { ...p, curriculumId: clone.id } : p,
+						),
+					})
+					.expect(200)
+			).body;
+			await post(`cohorts/${repeatCohort.id}/schedule`)
+				.send({ revision: 1, reason: "Test second cohort" })
+				.expect(200);
+			const repeatEnrollment = (
+				await post("enrollments")
+					.send({ ...reservation, scope: repeatCohort.offerings[0].scope })
+					.expect(200)
+			).body.id;
+			await post("assignments")
+				.send({
+					...assignment,
+					id: randomUUID(),
+					enrollment: repeatEnrollment,
+					due: timing.closes,
+				})
+				.expect(200);
+			await post("assignments")
+				.send({ ...assignment, id: randomUUID() })
+				.expect(409);
+			learner();
+			const workspace = await agent
+				.get(`/api/v1/learning/${enrollmentId}/projects`)
+				.expect(200);
+			expect(workspace.body[0].brief.title).toBe(project.body.title);
+			expect(workspace.body).toHaveLength(1);
+			expect((await path()).activities).toContainEqual(
+				expect.objectContaining({
+					id: assignment.id,
+					due: timing.due,
+					category: "task",
+				}),
+			);
+			const draftPath = `assignments/${assignment.id}/submissions`;
+			const projectDraft = {
+				id: randomUUID(),
+				revision: 0,
+				items: [
+					{
+						position: 1,
+						value: "https://github.com/example/synthetic",
+						sha: "a".repeat(40),
+					},
+				],
+				reflection: "I tested registration",
+				disclosure: "No AI used",
+			};
+			await post(draftPath)
+				.send({ ...projectDraft, items: [] })
+				.expect(200);
+			const submitPath = `submissions/${projectDraft.id}/submit`;
+			await post(submitPath).send({ revision: 1 }).expect(422);
+			const evidenceFile = randomUUID();
+			await db.query(
+				"insert into stored_objects(id,owner_id,scope_id,object_key,mime,bytes,checksum,state,curriculum,reviewed_at) values($1,$2,$3,$4,'application/pdf',100,$5,'ready',false,now())",
+				[
+					evidenceFile,
+					reservation.userId,
+					scope,
+					`private/${evidenceFile}`,
+					"a".repeat(64),
+				],
+			);
+			await post(draftPath)
+				.send({
+					...projectDraft,
+					revision: 1,
+					items: [
+						...projectDraft.items,
+						{ position: 4, value: attachment, sha: "" },
+					],
+				})
+				.expect(200);
+			await post(submitPath).send({ revision: 2 }).expect(403);
+			projectDraft.items.push({ position: 4, value: evidenceFile, sha: "" });
+			await post(draftPath)
+				.send({ ...projectDraft, revision: 2 })
+				.expect(200);
+			const sendProject = () =>
+				post(submitPath).send({ revision: 3 }).expect(200);
+			const [projectReceipt, retry] = await Promise.all([
+				sendProject(),
+				sendProject(),
+			]);
+			expect(projectReceipt.body).toEqual(retry.body);
+			expect(
+				(
+					await db.query(
+						"select submission_id from project_outbox where submission_id=$1",
+						[projectDraft.id],
+					)
+				).rowCount,
+			).toBe(1);
+			await expect(
+				db.query(
+					"update project_submissions set revision=revision+1,evidence='{}' where id=$1",
+					[projectDraft.id],
+				),
+			).rejects.toThrow("Immutable project submission");
+			await post(draftPath)
+				.send({ ...projectDraft, revision: 3 })
+				.expect(409);
+			await agent.get(`/api/v1/project-reviews/${scope}`).expect(403);
+			current.mockResolvedValue({
+				id: assignment.mentor,
+				staffAuthorized: true,
+				grants: [{ scope: fixture, role: "mentor" }],
+			} as Awaited<ReturnType<SessionService["current"]>>);
+			const inbox = await agent
+				.get(`/api/v1/project-reviews/${scope}`)
+				.expect(200);
+			expect(inbox.body[0].rubric).toEqual(rubricInput.body);
+			const projectSign = vi
+				.spyOn(app.get(R2), "get")
+				.mockResolvedValue("https://objects.invalid/fixture");
+			await post(`submissions/${projectDraft.id}/file`)
+				.send({ file: attachment })
+				.expect(404);
+			await post(`submissions/${projectDraft.id}/file`)
+				.send({ file: evidenceFile })
+				.expect(200);
+			expect(projectSign).toHaveBeenCalledExactlyOnceWith(
+				`private/${evidenceFile}`,
+			);
+			projectSign.mockRestore();
+			await post(`submissions/${projectDraft.id}/changes`)
+				.send({ feedback: "Include QA results" })
+				.expect(200);
+			learner();
+			const secondDraft = { ...projectDraft, id: randomUUID() };
+			await post(draftPath).send(secondDraft).expect(200);
+			as("lead", fixture);
+			await post(`releases/${assignment.id}/close`)
+				.send({ revision: 1, reason: "Deadline reached" })
+				.expect(200);
+			learner();
+			await post(`submissions/${secondDraft.id}/submit`)
+				.send({ revision: 1 })
+				.expect(409);
+			expect((await sendProject()).body.submitted).toEqual(
+				projectReceipt.body.submitted,
+			);
+			as("lead", fixture);
+			await post(`releases/${assignment.id}/open`)
+				.send({ revision: 2, reason: "Approve revision" })
+				.expect(200);
+			learner();
+			await post(`submissions/${secondDraft.id}/submit`)
+				.send({ revision: 1 })
+				.expect(200);
+			const history = (
+				await agent.get(`/api/v1/learning/${enrollmentId}/projects`).expect(200)
+			).body[0].history;
+			expect(history).toHaveLength(2);
+			expect(history[0]).toMatchObject({
+				id: projectDraft.id,
+				feedback: "Include QA results",
+			});
+			expect(history[1]).toMatchObject({ attempt: 2, id: secondDraft.id });
+			const reviewProject = (revision: number) =>
+				post(`submissions/${secondDraft.id}/recommend`).send({
+					revision,
+					levels: rubricInput.body.criteria.map(() => 3),
+					decision: "approved",
+					feedback: "Verified project evidence",
+				});
+			const publishReview = (revision: number) =>
+				post(`submissions/${secondDraft.id}/publish`).send({
+					revision,
+					reason: "Checked all criteria",
+				});
+			await reviewProject(0).expect(403);
+			current.mockResolvedValue({
+				id: assignment.mentor,
+				staffAuthorized: true,
+				grants: [{ scope: fixture, role: "mentor" }],
+			} as Awaited<ReturnType<SessionService["current"]>>);
+			await reviewProject(0).expect(200);
+			await reviewProject(0).expect(409);
+			await publishReview(1).expect(403);
+			await post(`submissions/${secondDraft.id}/changes`)
+				.send({ feedback: "Late request" })
+				.expect(409);
+			learner();
+			const projectHistory = async () =>
+				(
+					await agent
+						.get(`/api/v1/learning/${enrollmentId}/projects`)
+						.expect(200)
+				).body[0].history;
+			expect(JSON.stringify(await projectHistory())).not.toContain(
+				"Verified project evidence",
+			);
+			as("lead", other);
+			await publishReview(1).expect(404);
+			as("lead", fixture);
+			const pendingPublication = (
+				await agent.get(`/api/v1/project-publications/${scope}`).expect(200)
+			).body[0];
+			expect(pendingPublication.recommendation.score).toBe(75);
+			expect(pendingPublication.previous[0].id).toEqual(projectDraft.id);
+			await publishReview(2).expect(409);
+			await publishReview(1).expect(200);
+			await publishReview(1).expect(409);
+			learner();
+			expect((await projectHistory())[1].result).toMatchObject({
+				score: 75,
+				decision: "approved",
+				feedback: "Verified project evidence",
+			});
+			as("lead", fixture);
+			const catalogue = await agent
+				.get(`/api/v1/projects?program=${fixture}`)
+				.expect(200);
+			expect(catalogue.body.items).toContainEqual(
+				expect.objectContaining({
+					id: project.id,
+					state: "published",
+					body: project.body,
+				}),
+			);
 			await post("rubrics")
 				.send({ ...rubricInput, revision: 1 })
 				.expect(409);
@@ -807,12 +1903,19 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			await groupGrant().expect(200);
 			await groupGrant().expect(409);
 			learner();
-			expect((await path()).activities[0].status).toBe("open");
+			expect((await path()).activities).toContainEqual(
+				expect.objectContaining({ id: activityId, status: "open" }),
+			);
 			await db.query(
 				"update release_team_members set removed_at=now() where team_id=$1",
 				[team],
 			);
-			expect((await path()).activities[0].status).toBe("closed");
+			expect((await path()).activities).toEqual(
+				expect.arrayContaining([
+					expect.objectContaining({ id: activityId, status: "closed" }),
+					expect.objectContaining({ id: assignment.id, status: "open" }),
+				]),
+			);
 			as("lead", fixture);
 			await post(`releases/${activityId}/overrides`)
 				.send({
@@ -1054,7 +2157,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 	});
 	it("claims an invitation atomically, verifies, signs in and revokes scoped access", async () => {
 		const app = await createApp();
-		await app.init();
+		await app.listen(0, "127.0.0.1");
 		const { pool } = app.get(DatabaseService).db;
 		const email = `${randomUUID()}@example.invalid`;
 		const raw = token();
@@ -1117,9 +2220,25 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					token: new URLSearchParams(verify.hash.slice(1)).get("verify"),
 				})
 				.expect(401);
-			await post("/api/auth/sign-in/email")
+			const login = await post("/api/auth/sign-in/email")
 				.send({ email, password: claim.password, challenge: "test" })
 				.expect(200);
+			const url = `${(await app.getUrl()).replace("http:", "ws:")}/api/v1/chat`;
+			const guest = new WebSocket(url, { origin: origin() });
+			await expect(once(guest, "open")).rejects.toThrow("401");
+			const cookies: unknown = login.get("set-cookie");
+			const cookie = (Array.isArray(cookies) ? cookies : [cookies])
+				.filter((value): value is string => typeof value === "string")
+				.map((x) => x.split(";")[0])
+				.join("; ");
+			if (!cookie) throw Error("Missing synthetic session");
+			const verified = new WebSocket(url, {
+				origin: origin(),
+				headers: { cookie },
+			});
+			await once(verified, "open");
+			verified.close();
+			await once(verified, "close");
 			const me = await agent.get("/api/v1/me").expect(200);
 			expect(me.body.grants).toMatchObject([{ scope, role: "learner" }]);
 			await agent.get("/api/v1/access?kind=invitations").expect(403);

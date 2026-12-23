@@ -13,6 +13,11 @@ test("role overviews show only relevant progress and fit narrow screens", async 
 		const id = crypto.randomUUID();
 		const releases = Array.from({ length: 3 }, () => crypto.randomUUID());
 		let role = "admin";
+		await page.route("**/api/v1/me/activity", (r) =>
+			r.fulfill({
+				json: [{ action: "team.roster", at: new Date().toISOString() }],
+			}),
+		);
 		let loads = 0;
 		await page.route(/^https:\/\//, (r) => r.abort());
 		await page.route("**/api/v1/me", (r) =>
@@ -245,6 +250,25 @@ test("role overviews show only relevant progress and fit narrow screens", async 
 				).toBeVisible();
 				expect(loads).toBe(before + 2);
 			}
+			await page.goto(`http://127.0.0.1:5206/admin/${role}/settings`);
+			await expect(page.locator(".account-summary")).toContainText(
+				"Example Person",
+			);
+			await expect(page.locator(".profile-settings")).toBeVisible();
+			if (role === "admin" || role === "lead") {
+				await expect(
+					page.getByRole("heading", { name: "Audit activity" }),
+				).toBeVisible();
+				await expect(page.getByText("Team assignment changed")).toBeVisible();
+			} else {
+				await expect(
+					page.getByRole("heading", { name: "My preferences" }),
+				).toBeVisible();
+				await expect(
+					page.getByRole("button", { name: "Switch", exact: true }),
+				).toBeVisible();
+			}
+			await checkLayout(page, `${role}-preferences`);
 		}
 		role = "lead";
 		await page.goto("http://127.0.0.1:5206/admin/lead/overview");

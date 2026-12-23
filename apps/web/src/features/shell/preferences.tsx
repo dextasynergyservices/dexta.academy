@@ -1,20 +1,21 @@
-import type { Member } from "../identity/client";
-import { api } from "@/lib/api";
 import { theme as schema } from "@dexta/pkg-contracts";
-import { useState, useSyncExternalStore } from "react";
 import { Moon, Sun } from "lucide-react";
-import { useTheme } from "@/lib/appearance";
+import { useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { languages, persist } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
+	DialogClose,
 	DialogContent,
+	DialogDescription,
 	DialogTitle,
 	DialogTrigger,
-	DialogClose,
-	DialogDescription,
 } from "@/components/ui/dialog";
+import { languages, persist } from "@/i18n";
+import { api } from "@/lib/api";
+import { useTheme } from "@/lib/appearance";
+import type { Member } from "../identity/client";
+
 function usePreferences(member?: Member) {
 	const { theme, setTheme } = useTheme();
 	const { i18n } = useTranslation();
@@ -83,12 +84,59 @@ export function ThemeSwitch({ member }: { member: Member }) {
 export function Preferences({
 	member,
 	hideHeading,
+	presentation,
 }: {
 	member?: Member;
 	hideHeading?: boolean;
+	presentation?: "personal" | "workspace" | "learner" | "advanced";
 }) {
 	const { theme, apply, busy, result } = usePreferences(member);
 	const { t, i18n } = useTranslation();
+	const { t: s } = useTranslation("shell");
+	const darkSystem = useSyncExternalStore(
+		subscribeAppearance,
+		() => matchMedia("(prefers-color-scheme: dark)").matches,
+	);
+	const dark = theme === "dark" || (theme === "system" && darkSystem);
+	if (presentation && presentation !== "advanced")
+		return (
+			<div className="pf-controls">
+				{presentation === "personal" && (
+					<div className="pf-row">
+						<span className="pf-icon">
+							{dark ? <Moon size={18} /> : <Sun size={18} />}
+						</span>
+						<div>
+							<strong>{s(dark ? "themeDark" : "themeLight")}</strong>
+							<small>{s("themeHelp")}</small>
+						</div>
+						<button
+							className="pf-switch"
+							type="button"
+							disabled={busy}
+							onClick={() => apply(dark ? "light" : "dark", i18n.language)}
+						>
+							{s("switchTheme")}
+						</button>
+					</div>
+				)}
+				<label>
+					{presentation === "workspace" ? s("defaultLanguage") : t("language")}
+					<select
+						disabled={busy}
+						value={i18n.language}
+						onChange={(e) => apply(theme || "system", e.target.value)}
+					>
+						{languages.map((l) => (
+							<option key={l} value={l}>
+								{t(l === "en" ? "english" : "french")}
+							</option>
+						))}
+					</select>
+				</label>
+				{result && <output>{t(result)}</output>}
+			</div>
+		);
 	return (
 		<section className="flow">
 			{!hideHeading && <h2>{t("preferences")}</h2>}
@@ -106,20 +154,22 @@ export function Preferences({
 					))}
 				</select>
 			</label>
-			<label>
-				{t("language")}
-				<select
-					disabled={busy}
-					value={i18n.language}
-					onChange={(e) => apply(theme || "system", e.target.value)}
-				>
-					{languages.map((l) => (
-						<option key={l} value={l}>
-							{t(l === "en" ? "english" : "french")}
-						</option>
-					))}
-				</select>
-			</label>
+			{presentation !== "advanced" && (
+				<label>
+					{t("language")}
+					<select
+						disabled={busy}
+						value={i18n.language}
+						onChange={(e) => apply(theme || "system", e.target.value)}
+					>
+						{languages.map((l) => (
+							<option key={l} value={l}>
+								{t(l === "en" ? "english" : "french")}
+							</option>
+						))}
+					</select>
+				</label>
+			)}
 			<Dialog>
 				<DialogTrigger disabled={busy} className="under">
 					{t("restore")}

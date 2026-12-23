@@ -1,0 +1,369 @@
+import { type TeamSummary, teamList, teamSpace } from "@dexta/pkg-contracts";
+import {
+	CalendarDays,
+	MessagesSquare,
+	Plus,
+	RefreshCw,
+	UsersRound,
+} from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { api } from "@/lib/api";
+import { People, useRead } from "./data";
+import { Observations } from "./observations";
+import { Pairing } from "./pairing";
+import { Tasks } from "./tasks";
+import "./teams.css";
+import { Link } from "@tanstack/react-router";
+import { Submission } from "./submission";
+
+export default function Teams({
+	initial,
+	mentor = false,
+	enrollment,
+}: {
+	initial?: string;
+	mentor?: boolean;
+	enrollment?: string;
+}) {
+	const { t } = useTranslation("teams");
+	const list = useRead(
+		enrollment || (mentor ? "mentor" : "manage"),
+		(signal) =>
+			enrollment
+				? api.GET("/api/v1/learning/{id}/teams", {
+						params: { path: { id: enrollment } },
+						signal,
+					})
+				: mentor
+					? api.GET("/api/v1/teams/assigned", { signal })
+					: api.GET("/api/v1/teams", { signal }),
+		teamList,
+	);
+	const [editing, set] = useState<TeamSummary | "new" | undefined>(() =>
+		location.hash.startsWith("#learner=") ? "new" : undefined,
+	);
+	const [selected, pick] = useState(initial ?? "");
+	const { t: learning } = useTranslation("learning");
+	const [saved, notify] = useState(false);
+	const current = selected
+		? list.data?.find((x) => x.id === selected)
+		: list.data?.[0];
+	const manage = !mentor && !enrollment;
+	const [term, search] = useState("");
+	const matches = list.data?.filter((team) =>
+		[
+			team.name,
+			team.title,
+			team.mentor.name,
+			team.cohortName,
+			...team.members.map((m) => m.name),
+		]
+			.join(" ")
+			.toLocaleLowerCase()
+			.includes(term.trim().toLocaleLowerCase()),
+	);
+	return (
+		<section className="tm flow">
+			{!enrollment && (
+				<div className="tm-bar">
+					<div>
+						<h1>{t(mentor ? "mine" : "heading")}</h1>
+						<p>{t(mentor ? "support" : "intro")}</p>
+					</div>
+					{manage && (
+						<button
+							className="action"
+							type="button"
+							onClick={() => {
+								notify(false);
+								set("new");
+							}}
+						>
+							<Plus size={16} />
+							{t("assign")}
+						</button>
+					)}
+				</div>
+			)}
+			{saved && <p role="status">{t("saved")}</p>}
+			{enrollment && !current && <h1>{learning("teamSpace")}</h1>}
+			{list.state}
+			{list.data && !current && <p className="panel">{t("empty")}</p>}
+			{manage ? (
+				<>
+					<div className="team-find">
+						{!!list.data?.length && (
+							<input
+								type="search"
+								value={term}
+								onChange={(e) => search(e.target.value)}
+								aria-label={t("findTeam")}
+								placeholder={t("findTeam")}
+							/>
+						)}
+						{term && matches?.length === 0 && (
+							<p role="status">{t("noTeam")}</p>
+						)}
+					</div>
+					<div className="tm-cards">
+						{matches?.map((x) => (
+							<article key={x.id} className="panel flow">
+								<div>
+									<div className="tm-bar">
+										<h2>{x.name}</h2>
+										<span className="list-pill">{t(x.status)}</span>
+									</div>
+									<p>
+										{x.title} · {x.cohortName}
+									</p>
+								</div>
+								<People team={x} />
+								<small>
+									{t("mentor")} · {x.mentor.name}
+								</small>
+								<button
+									type="button"
+									className="action"
+									disabled={x.status === "closed"}
+									onClick={() => {
+										notify(false);
+										set(x);
+									}}
+								>
+									{t("manage")}
+								</button>
+							</article>
+						))}
+					</div>
+				</>
+			) : (
+				current && (
+					<>
+						{list.data && list.data.length > 1 && (
+							<label>
+								{t("team")}
+								<select
+									value={current.id}
+									onChange={(e) => pick(e.target.value)}
+								>
+									{list.data.map((x) => (
+										<option key={x.id} value={x.id}>
+											{x.name} · {x.title}
+										</option>
+									))}
+								</select>
+							</label>
+						)}
+						<Space id={current.id} key={current.id} />
+					</>
+				)
+			)}
+			{manage && editing && (
+				<Pairing
+					team={editing === "new" ? undefined : editing}
+					close={() => {
+						set(undefined);
+						list.reload();
+					}}
+					save={() => {
+						set(undefined);
+						notify(true);
+						list.reload();
+					}}
+				/>
+			)}
+		</section>
+	);
+}
+function Space({ id }: { id: string }) {
+	const { t: chat } = useTranslation("community");
+	const { t, i18n } = useTranslation("teams");
+	const {
+		data: x,
+		state,
+		reload,
+	} = useRead(
+		id,
+		(signal) =>
+			api.GET("/api/v1/teams/{id}", { params: { path: { id } }, signal }),
+		teamSpace,
+	);
+	const [saved, notify] = useState(false);
+	if (!x) return state;
+	const formatter = new Intl.DateTimeFormat(i18n.language, {
+		timeZone: "Africa/Lagos",
+		dateStyle: "medium",
+		timeStyle: "short",
+	});
+	const date = (value: string) => formatter.format(new Date(value));
+	const mentor = x.viewer === "mentor";
+	const Heading = mentor || location.pathname === "/app/teams" ? "h2" : "h1";
+	const done = x.tasks.filter((task) => task.status === "done").length;
+	const blocked = x.tasks.filter((task) => task.status === "blocked").length;
+	return (
+		<>
+			<div className="team-intro">
+				<div className="tm-bar">
+					<div>
+						<Heading>{x.title}</Heading>
+						<p>
+							{x.name} · {x.cohortName}
+						</p>
+					</div>
+					<span className="list-pill">{t(x.status)}</span>
+					<button
+						className="tm-link"
+						type="button"
+						onClick={() => {
+							notify(false);
+							reload();
+						}}
+					>
+						<RefreshCw size={15} />
+						{t("refresh")}
+					</button>
+				</div>
+				<div className="team-summary">
+					<div>
+						<strong>
+							{t("progress", { count: done, total: x.tasks.length })}
+						</strong>
+						<progress
+							aria-label={t("tasks")}
+							max={x.tasks.length || 1}
+							value={done}
+						/>
+					</div>
+					<span>
+						<UsersRound size={17} />
+						{t("memberCount", { count: x.members.length })}
+					</span>
+					<span>
+						<CalendarDays size={17} />
+						{t("due")} · {date(x.due)} WAT
+					</span>
+					{blocked > 0 && (
+						<span>
+							{blocked} · {t("blocked")}
+						</span>
+					)}
+				</div>
+			</div>
+			{saved && <p role="status">{t("saved")}</p>}
+			<nav aria-label={t("sections")} className="team-jumps">
+				{(["overviewTeam", "tasks", "submission", "history"] as const).map(
+					(section) => (
+						<button
+							key={section}
+							type="button"
+							onClick={() => {
+								const target = document.getElementById(id + section);
+								target?.focus({ preventScroll: true });
+								target?.scrollIntoView({
+									block: "start",
+									behavior: matchMedia("(prefers-reduced-motion: reduce)")
+										.matches
+										? "instant"
+										: "smooth",
+								});
+							}}
+						>
+							{t(section)}
+						</button>
+					),
+				)}
+			</nav>
+			<div tabIndex={-1} id={`${id}overviewTeam`} className="tm-grid">
+				<section className="panel flow">
+					<h2>{t("project")}</h2>
+					<p>{x.scenario}</p>
+					<details>
+						<summary>{t("objectives")}</summary>
+						<p>{x.objectives}</p>
+						<strong>{t("criteria")}</strong>
+						<p>{x.criteria}</p>
+					</details>
+					<dl>
+						{(
+							[
+								["start", x.opens],
+								["due", x.due],
+								// The release closes exclusively at midnight. Show the last available minute.
+								["end", new Date(Date.parse(x.closes) - 1).toISOString()],
+							] as const
+						).map(([k, v]) => (
+							<div key={k}>
+								<dt>{t(k)}</dt>
+								<dd>{date(v)} WAT</dd>
+							</div>
+						))}
+					</dl>
+				</section>
+				<section className="panel flow">
+					<h2>{t(mentor ? "mine" : "members")}</h2>
+					<People team={x} />
+					<p>
+						{t("mentor")} · {x.mentor.name}
+					</p>
+					<small>{t(mentor ? "hint" : "lead")}</small>
+				</section>
+			</div>
+			{x.status !== "scheduled" && (
+				<Link
+					className="tm-link team-chat-link"
+					to={mentor ? "/admin/$role/$page" : "/app/$page"}
+					params={{ role: "mentor", page: "community" }}
+					hash={`channel=team:${x.id}`}
+				>
+					<MessagesSquare size={18} />
+					{chat("open")}
+				</Link>
+			)}
+			<div className="team-section flow" tabIndex={-1} id={`${id}submission`}>
+				<Submission space={x} />
+				<Observations space={x} />
+			</div>
+			<div className="team-section flow" tabIndex={-1} id={`${id}tasks`}>
+				<Tasks
+					space={x}
+					reload={() => {
+						notify(true);
+						reload();
+					}}
+					date={date}
+				/>
+			</div>
+			<section tabIndex={-1} id={`${id}history`} className="panel flow">
+				<h2>{t("history")}</h2>
+				{!x.events.length && <p>{t("noActivity")}</p>}
+				{x.events.map((e) => (
+					<div className="tm-bar" key={e.id}>
+						<span>
+							<strong>{e.actor}</strong> · {eventText(e.action, t)} · {e.title}
+						</span>
+						<small>{date(e.at)} WAT</small>
+					</div>
+				))}
+			</section>
+		</>
+	);
+}
+function eventText(
+	action: string,
+	t: (
+		s: "created" | "roster" | "task" | "doing" | "blocked" | "done",
+	) => string,
+) {
+	switch (action) {
+		case "created":
+		case "roster":
+		case "task":
+		case "doing":
+		case "blocked":
+		case "done":
+			return t(action);
+		default:
+			return "";
+	}
+}

@@ -1,29 +1,28 @@
 import {
-	Module,
-	Injectable,
+	createCipheriv,
+	createDecipheriv,
+	hkdfSync,
+	randomBytes,
+} from "node:crypto";
+import type { Transaction } from "@dexta/pkg-db";
+import { type MailKind, renderMail } from "@dexta/pkg-email";
+import {
+	Controller,
+	HttpCode,
 	Inject,
+	Injectable,
+	Module,
+	Post,
+	type RawBodyRequest,
+	Req,
 	ServiceUnavailableException,
 	UnauthorizedException,
 } from "@nestjs/common";
-import {
-	createCipheriv,
-	createDecipheriv,
-	randomBytes,
-	hkdfSync,
-} from "node:crypto";
-import type { Transaction } from "@dexta/pkg-db";
-import { renderMail, type MailKind } from "@dexta/pkg-email";
-import { Resend } from "resend";
-import {
-	Controller,
-	Post,
-	Req,
-	HttpCode,
-	type RawBodyRequest,
-} from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import type { Request } from "express";
+import { Resend } from "resend";
 import { DatabaseService } from "../../database.js";
+
 function cipherKey() {
 	const secret = process.env.BETTER_AUTH_SECRET;
 	if (!secret || secret.length < 32) throw new ServiceUnavailableException();
@@ -55,19 +54,28 @@ export async function enqueue(
 	link: string,
 	event: string,
 	locale = "en",
+	nextAt?: Date,
 ) {
 	if (
 		new URL(link).origin !== (process.env.WEB_ORIGIN || "http://localhost:5173")
 	)
 		throw new Error("Invalid email destination");
 	await tx.query(
-		"insert into email_outbox(kind,recipient,sealed,event_key,locale) values($1,$2,$3,$4,$5) on conflict(event_key) do nothing",
-		[kind, email.toLowerCase(), seal(link), `v1:${event}`, locale],
+		"insert into email_outbox(kind,recipient,sealed,event_key,locale,next_at) values($1,$2,$3,$4,$5,coalesce($6,now())) on conflict(event_key) do nothing",
+		[
+			kind,
+			email.toLowerCase(),
+			seal(link),
+			`v1:${event}`,
+			locale,
+			nextAt ?? null,
+		],
 	);
 }
 @Injectable()
 export class MailService {
 	private draining = false;
+	notificationAllowed?: (event: string, email: string) => Promise<number>;
 	private stopped = false;
 	private again = false;
 	private timer?: NodeJS.Timeout;
@@ -134,9 +142,10 @@ export class MailService {
 		locale: string,
 		link: string,
 		id: string,
+		digestCount?: number,
 	) {
 		if (recipient.endsWith("@example.invalid")) return `sink-${id}`;
-		const message = await renderMail(kind, locale, link);
+		const message = await renderMail(kind, locale, link, false, digestCount);
 		if (!process.env.RESEND_FROM) throw new ServiceUnavailableException();
 		const { data, error } = await this.client.emails.send(
 			{ from: process.env.RESEND_FROM, to: recipient, ...message },
@@ -153,26 +162,40 @@ export class MailService {
 			`update email_outbox set attempts=attempts+1,next_at=now()+interval '5 minutes' where id=(select id from email_outbox where status='pending' and next_at<=now() and attempts<8 order by next_at for update skip locked limit 1) returning *`,
 		);
 		if (!row) return false;
-		if (
-			(
-				await pool.query("select 1 from email_suppressions where email=$1", [
-					row.recipient,
-				])
-			).rowCount
-		) {
-			await pool.query(
-				"update email_outbox set status='suppressed',sealed=null where id=$1",
-				[row.id],
-			);
-			return true;
-		}
 		try {
+			const visible = row.event_key.startsWith("v1:notification:")
+				? await this.notificationAllowed?.(row.event_key, row.recipient)
+				: 1;
+			if (
+				!visible ||
+				(
+					await pool.query("select 1 from email_suppressions where email=$1", [
+						row.recipient,
+					])
+				).rowCount
+			) {
+				await pool.query(
+					"update email_outbox set status='suppressed',sealed=null where id=$1",
+					[row.id],
+				);
+				return true;
+			}
+			// Freeze the digest for provider retries with the same delivery key.
+			if (row.kind === "digest" && row.digest_count == null) {
+				row.digest_count = (
+					await pool.query(
+						"update email_outbox set digest_count=coalesce(digest_count,$2) where id=$1 returning digest_count",
+						[row.id, visible],
+					)
+				).rows[0].digest_count;
+			}
 			const provider = await this.deliver(
 				row.recipient,
 				row.kind,
 				row.locale,
 				openLink(row.sealed),
 				row.id,
+				row.digest_count ?? undefined,
 			);
 			await pool.query(
 				"update email_outbox set status='sent',provider_id=$2,sealed=null where id=$1",

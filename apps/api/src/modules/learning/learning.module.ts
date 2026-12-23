@@ -10,3 +10,4 @@ import { LearningService } from "./learning.service.js";
 	controllers: [LearningController],
 })
 export class LearningModule {}
+export { LearningService };

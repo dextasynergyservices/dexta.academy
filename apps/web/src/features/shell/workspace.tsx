@@ -6,7 +6,6 @@ import "./workspace-lists.css";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	ArrowLeftRight,
-	Bell,
 	ChevronLeft,
 	Ellipsis,
 	Search,
@@ -24,6 +23,7 @@ import {
 import { persist, preference } from "@/i18n";
 import { type Member, me, previewMode } from "../identity/client";
 import { SignOut } from "../identity/sign-out";
+import { NotificationBell } from "../notifications/inbox";
 import { Brand } from "./brand";
 import {
 	address,
@@ -40,6 +40,7 @@ import { Preferences, ThemeSwitch } from "./preferences";
 import { Loading, Problem } from "./states";
 
 const Dashboard = lazy(() => import("../identity/dashboard"));
+const Community = lazy(() => import("../community/community"));
 const Programs = lazy(() => import("../programs/catalogue"));
 const Cohorts = lazy(() => import("../cohorts/cohorts"));
 const Roster = lazy(() => import("../cohorts/roster"));
@@ -148,13 +149,7 @@ function Shell({
 	const navigate = useNavigate();
 	const [open, setOpen] = useState(false);
 	const [dialog, selectDialog] = useState<
-		| "notifications"
-		| "switchWorkspace"
-		| "search"
-		| "preferences"
-		| "more"
-		| "preview"
-		| null
+		"switchWorkspace" | "search" | "preferences" | "more" | "preview" | null
 	>(null);
 	const [query, search] = useState("");
 	const [track, selectTrack] = useState<(typeof tracks)[number]>("engineering");
@@ -230,15 +225,17 @@ function Shell({
 					<Icon size={20} strokeWidth={1.7} />
 					<span className={compact ? "sr-only" : ""}>
 						{t(
-							mobile && combined && item === "cohorts"
-								? "learners"
-								: mobile && item === "competencies"
-									? "skillsShort"
-									: mobile && item === "defence"
-										? "defenceShort"
-										: mobile
-											? item
-											: label(item),
+							mobile && learner && item === "community"
+								? "chatTab"
+								: mobile && combined && item === "cohorts"
+									? "learners"
+									: mobile && item === "competencies"
+										? "skillsShort"
+										: mobile && item === "defence"
+											? "defenceShort"
+											: mobile
+												? item
+												: label(item),
 						)}
 					</span>
 				</Link>
@@ -353,15 +350,7 @@ function Shell({
 								</button>
 							)}
 							<ThemeSwitch member={member} />
-							<button
-								type="button"
-								className="top-icon"
-								aria-label={t("notifications")}
-								title={t("notifications")}
-								onClick={() => show("notifications")}
-							>
-								<Bell size={19} />
-							</button>
+							<NotificationBell key={member.id} />
 							<Link
 								className="desk-account"
 								title={member.name}
@@ -413,7 +402,7 @@ function Shell({
 							<span className="track-label">{t(learner ? track : role)}</span>
 						</div>
 					)}
-					{offline && !reading ? (
+					{offline && !reading && page !== "community" ? (
 						<>
 							<Problem
 								state="offline"
@@ -438,8 +427,19 @@ function Shell({
 					) : state !== "normal" ? (
 						<Problem state={state} retry={reset} />
 					) : null}
-					<div hidden={(offline && !reading) || state !== "normal"}>
-						{member && reading ? (
+					<div
+						hidden={
+							(offline && !reading && page !== "community") ||
+							state !== "normal"
+						}
+					>
+						{member && page === "community" ? (
+							<Community
+								role={role}
+								account={member.id}
+								key={member.id + role + JSON.stringify(member.grants)}
+							/>
+						) : member && reading ? (
 							<Learning
 								name={member.name}
 								account={member.id}
@@ -519,7 +519,7 @@ function Shell({
 			</div>
 			<nav className="bottom">
 				{links(
-					menu.slice(0, learner ? 5 : Math.min(4, menu.length - 1)),
+					menu.slice(0, learner ? menu.length : Math.min(4, menu.length - 1)),
 					false,
 					true,
 				)}
@@ -549,13 +549,6 @@ function Shell({
 							<X size={18} />
 						</DialogClose>
 					</div>
-					{dialog === "notifications" && (
-						<div className="flow notification-space">
-							<Bell size={26} />
-							<p>{t("feedPending")}</p>
-							<nav>{links([menu[0]])}</nav>
-						</div>
-					)}
 					{member && dialog === "switchWorkspace" && (
 						<nav>
 							{availableRoles.map((r) => (

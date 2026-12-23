@@ -75,6 +75,10 @@ export const rosterRow = z.strictObject({
 		})
 		.optional(),
 });
+export const projectTotals = z.strictObject({
+	total: z.number().int().nonnegative(),
+	reviewed: z.number().int().nonnegative(),
+});
 export const roster = z.strictObject({
 	activity: z
 		.array(

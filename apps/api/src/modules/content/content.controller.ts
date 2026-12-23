@@ -1,20 +1,21 @@
+import * as c from "@dexta/pkg-contracts";
 import {
+	Body,
 	Controller,
 	Get,
-	Post,
-	Patch,
 	Inject,
-	Req,
-	Body,
 	Param,
 	ParseUUIDPipe,
+	Patch,
+	Post,
 	Query,
+	Req,
 } from "@nestjs/common";
-import { ApiTags, ApiQuery } from "@nestjs/swagger";
+import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
-import * as c from "@dexta/pkg-contracts";
 import { input, operation } from "../../operation.js";
 import { ContentService } from "./content.service.js";
+
 const scope = "admin or assigned program lead";
 @ApiTags("Content")
 @Controller()
@@ -93,6 +94,22 @@ export class ContentController {
 		@Body() data: unknown,
 	) {
 		return this.service.publish(req, id, input(c.publishInput, data));
+	}
+	@Post("versions/:id/discard")
+	@operation(
+		"discardContentDraft",
+		"Delete only the confirmed unpublished draft at the expected revision and audit the reason",
+		scope,
+		c.discardedDraft,
+		c.discardDraft,
+		true,
+	)
+	discard(
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+		@Body() data: unknown,
+	) {
+		return this.service.discard(req, id, input(c.discardDraft, data));
 	}
 	@Post("versions/:id/retire")
 	@operation(

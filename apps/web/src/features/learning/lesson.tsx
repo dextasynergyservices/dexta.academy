@@ -331,17 +331,18 @@ export function LessonSession({
 						<h2>{copy("discussion")}</h2>
 						<div className="panel flow">
 							<p>{(!lesson.locked && lesson.discussion) || t("ask")}</p>
-							<Link
-								className="lesson-qa"
-								to="/app/$page"
-								params={{ page: "community" }}
-								hash="lesson"
-							>
-								<MessagesSquare size={17} />
-								{t("qaLabel")}
-								<ChevronRight size={16} />
-							</Link>
-							<small>{t("qaLater")}</small>
+							{!lesson.locked && (
+								<Link
+									className="lesson-qa"
+									to="/app/$page"
+									params={{ page: "community" }}
+									hash={`channel=lesson:${data.scope}:${data.version}:${lesson.id}`}
+								>
+									<MessagesSquare size={17} />
+									{t("qaLabel")}
+									<ChevronRight size={16} />
+								</Link>
+							)}
 						</div>
 					</section>
 					{!lesson.locked && (

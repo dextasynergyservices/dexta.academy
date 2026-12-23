@@ -2,6 +2,7 @@ import {
 	type enrollmentAction,
 	enrollmentState,
 	matrix,
+	projectTotals,
 	type RosterRow,
 	roster,
 	staffList,
@@ -68,6 +69,31 @@ export default function Roster({
 
 	const follow = new URLSearchParams(hash).get("learner");
 	const [profile, inspect] = useState<RosterRow>();
+	const [counts, setCounts] = useState<{
+		id: string;
+		total: number;
+		reviewed: number;
+	}>();
+	useEffect(() => {
+		setCounts(undefined);
+		if (!profile) return;
+		const controller = new AbortController();
+		const id = profile.id;
+		api
+			.GET("/api/v1/enrollments/{id}/project-totals", {
+				params: { path: { id } },
+				signal: controller.signal,
+				cache: "no-store",
+			})
+			.then((r) => {
+				if (!controller.signal.aborted)
+					setCounts({ id, ...projectTotals.parse(r.data) });
+			})
+			.catch(() => {
+				if (!controller.signal.aborted) setCounts(undefined);
+			});
+		return () => controller.abort();
+	}, [profile]);
 	const [average, setAverage] = useState<{ id: string; score: number }>();
 	useEffect(() => {
 		if (!profile || role !== "lead") return;
@@ -363,7 +389,7 @@ export default function Roster({
 					>
 						&larr; {s(mentor ? "myLearners" : "cohortRoster")}
 					</Link>
-					<div className="profile-heading">
+					<div className="profile-heading record-head">
 						<div className="cat-title">
 							<span className="staff-caption">
 								{profile.cohort} · {s(role)}
@@ -387,7 +413,7 @@ export default function Roster({
 								: t(profile.state)}
 						</span>
 					</div>
-					<div className="overview-metrics profile-metrics">
+					<div className="overview-metrics profile-metrics record-metrics">
 						{(
 							[
 								[
@@ -416,7 +442,9 @@ export default function Roster({
 								[
 									BriefcaseBusiness,
 									"projectMetric",
-									"—",
+									counts?.id === profile.id
+										? `${counts.reviewed}/${counts.total}`
+										: "—",
 									t("reviewedProjects"),
 								],
 							] as const
@@ -440,7 +468,7 @@ export default function Roster({
 							</section>
 						))}
 					</div>
-					<div className="dashboard-panes profile-columns">
+					<div className="dashboard-panes profile-columns record-grid">
 						<section className="dashboard-block">
 							<h2>{t("learningRecord")}</h2>
 							<div className="dashboard-list">
@@ -480,6 +508,13 @@ export default function Roster({
 											<small>{subtitle}</small>
 										</div>
 										<span className="list-pill">{status}</span>
+										{key === "curriculumRecord" && !!progress?.total && (
+											<progress
+												aria-label={t("curriculumRecord")}
+												value={progress.completed}
+												max={progress.total}
+											/>
+										)}
 									</div>
 								))}
 							</div>

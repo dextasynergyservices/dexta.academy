@@ -6,7 +6,9 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { TestPage, useTests } from "../assessments/learner";
 import { PracticeForm } from "./lesson";
+import { ProjectEvidence, useAssignments } from "./project-work";
 import "./projects.css";
+import { useTeams } from "../teams/data";
 
 export default function Challenges({
 	practice,
@@ -33,6 +35,12 @@ export default function Challenges({
 	const [exercise, choose] = useState("");
 	const current = data.lessons.find((l) => l.id === exercise && !l.locked);
 	const tests = useTests(data.enrollment);
+	const projects = useAssignments(data.enrollment);
+	const teams = useTeams(data.enrollment);
+	const { t: verdict } = useTranslation("decisions");
+	const { t: teamText } = useTranslation("teams");
+	const [work, inspect] = useState("");
+	const activeWork = projects.items?.find((v) => v.id === work);
 	const pinned = new URLSearchParams(focus).get("assignment");
 	const practical = (
 		tests.items?.filter((v) => v.kind === "practical") ?? []
@@ -53,6 +61,35 @@ export default function Challenges({
 	const individual: ReactNode[] = [];
 	const when = (due: string) =>
 		t("by", { date: `${format.format(new Date(due))} WAT` });
+	for (const item of projects.items ?? []) {
+		const last = item.history.at(-1);
+		const submitted = last?.submitted && !last.feedback;
+		const entry = (
+			<ProjectCard
+				key={item.id}
+				icon={<Icon />}
+				title={item.brief.title}
+				description={item.brief.scenario}
+				status={
+					last?.result
+						? verdict(last.result.decision)
+						: last?.underReview
+							? verdict("reviewing")
+							: submitted
+								? a("submitted")
+								: t(item.status)
+				}
+				active={!submitted && item.status === "open"}
+				detail={when(item.due)}
+			>
+				<button type="button" onClick={() => inspect(item.id)}>
+					{submitted ? t("viewSubmission") : t("openChallenge")}
+				</button>
+			</ProjectCard>
+		);
+		if (item.id === pinned) individual.unshift(entry);
+		else individual.push(entry);
+	}
 	for (const test of practical) {
 		const last = test.history.at(-1);
 		individual.push(
@@ -99,19 +136,28 @@ export default function Challenges({
 		if (lesson.id === focus) individual.unshift(entry);
 		else individual.push(entry);
 	}
-	const team = (
-		<ProjectCard
-			team
-			icon={<BriefcaseBusiness />}
-			title={t("teamProject")}
-			description={t("teamEmpty")}
-			status={t("notAssigned")}
-		>
-			<Link to="/app/$page" params={{ page: "home" }} hash="team">
-				{t("openSpace")}
-			</Link>
-		</ProjectCard>
-	);
+	const team =
+		teams.state ??
+		(teams.data?.length ? teams.data : [undefined]).map((currentTeam) => (
+			<ProjectCard
+				key={currentTeam?.id ?? "empty"}
+				team
+				icon={<BriefcaseBusiness />}
+				title={currentTeam?.title ?? t("teamProject")}
+				description={currentTeam?.name ?? t("teamEmpty")}
+				status={currentTeam ? teamText(currentTeam.status) : t("notAssigned")}
+			>
+				{currentTeam && (
+					<Link
+						to="/app/$page"
+						params={{ page: "home" }}
+						hash={`team=${currentTeam.id}`}
+					>
+						{t("openSpace")}
+					</Link>
+				)}
+			</ProjectCard>
+		));
 	return (
 		<section className="projects flow">
 			<div className="project-intro">
@@ -133,10 +179,28 @@ export default function Challenges({
 					</button>
 				))}
 			</div>
-			{view !== "team" && tests.error && (
+			{activeWork && (
+				<ProjectEvidence
+					key={activeWork.id}
+					work={activeWork}
+					scope={data.scope}
+					close={() => {
+						inspect("");
+						projects.refresh();
+					}}
+				/>
+			)}
+			{view !== "team" && (tests.error || projects.error) && (
 				<div className="between">
 					<p role="alert">{t("assignmentError")}</p>
-					<button className="quiet" type="button" onClick={tests.reload}>
+					<button
+						className="quiet"
+						type="button"
+						onClick={() => {
+							tests.reload();
+							projects.refresh();
+						}}
+					>
 						{a("retry")}
 					</button>
 				</div>
@@ -145,11 +209,14 @@ export default function Challenges({
 				{view !== "team" && individual[0]}
 				{view !== "individual" && team}
 				{view !== "team" && individual.slice(1)}
-				{view === "individual" && !individual.length && !tests.error && (
-					<p role="status" className="panel">
-						{tests.items ? t("noChallenges") : a("loading")}
-					</p>
-				)}
+				{view === "individual" &&
+					!individual.length &&
+					!tests.error &&
+					!projects.error && (
+						<p role="status" className="panel">
+							{tests.items && projects.items ? t("noChallenges") : a("loading")}
+						</p>
+					)}
 			</div>
 			{current && (
 				<Dialog

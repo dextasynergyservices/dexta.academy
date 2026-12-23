@@ -91,9 +91,11 @@ describe("API boundary", () => {
 		}
 		expect(closed.sort()).toEqual([
 			"post /api/v1/assessments/{id}/attempts 409",
+			"post /api/v1/assignments/{id}/submissions 409",
 			"post /api/v1/attempts/{id}/answers 409",
 			"post /api/v1/attempts/{id}/submit 409",
 			"post /api/v1/learning/sync 409",
+			"post /api/v1/submissions/{id}/submit 409",
 		]);
 		const files = paths["/api/v1/files"]?.get;
 		expect(files?.parameters).toContainEqual(

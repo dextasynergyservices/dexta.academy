@@ -8,13 +8,15 @@ import {
 	versionDetail,
 	versionPage,
 } from "@dexta/pkg-contracts";
-import { useBlocker, useLocation } from "@tanstack/react-router";
+import { Link, useBlocker, useLocation } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ChevronRight, CodeXml, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { askDiscard } from "@/components/ui/discard";
 import { api } from "@/lib/api";
 import { PrivateFiles } from "../identity/files";
+import { Briefs } from "./briefs";
 import { Editor, empty, Preview } from "./editor";
 import "../programs/catalogue.css";
 import "./library.css";
@@ -134,7 +136,7 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 	const [source, clone] = useState<string>();
 	const [draft, update] = useState<ContentBody>();
 	const [preview, view] = useState(false);
-	const [action, confirm] = useState<"publish" | "retire">();
+	const [action, confirm] = useState<"publish" | "retire" | "discard">();
 	const [saving, busy] = useState(false);
 	const [dirty, mark] = useState(false);
 	const [query, search] = useState("");
@@ -143,7 +145,7 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 	useBlocker({
 		disabled: !dirty,
 		enableBeforeUnload: dirty,
-		shouldBlockFn: () => !window.confirm(t("unsaved")),
+		shouldBlockFn: async () => !(await askDiscard()),
 	});
 	useEffect(() => {
 		if (!track || mode) return;
@@ -172,8 +174,8 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 		fail(undefined);
 		search("");
 	}
-	function close() {
-		if (saving || (dirty && !window.confirm(t("unsaved")))) return;
+	async function close() {
+		if (saving || (dirty && !(await askDiscard()))) return;
 		select(undefined);
 		clone(undefined);
 		update(undefined);
@@ -206,6 +208,29 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 		}
 	}
 	async function save(reason?: string) {
+		if (action === "discard" && current) {
+			busy(true);
+			fail(undefined);
+			try {
+				const r = await api.POST("/api/v1/versions/{id}/discard", {
+					params: { path: { id: current.id } },
+					body: { revision: current.revision, reason: reason ?? "" },
+					signal: AbortSignal.timeout(15000),
+				});
+				if (!r.data) return fail("fail");
+				confirm(undefined);
+				select(undefined);
+				update(undefined);
+				mark(false);
+				open(false);
+				reset();
+			} catch {
+				fail("fail");
+			} finally {
+				busy(false);
+			}
+			return;
+		}
 		const valid = contentBody.safeParse(draft);
 		if (!valid.success) return fail("invalid");
 		const body = valid.data;
@@ -300,6 +325,8 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 	const filtered = page?.items.filter((entry) =>
 		entry.title.toLowerCase().includes(query.toLowerCase()),
 	);
+	const briefProgram = params.get("briefs");
+	if (briefProgram) return <Briefs key={briefProgram} program={briefProgram} />;
 	return (
 		<section className="flow catalogue author">
 			<div hidden={mode}>
@@ -309,6 +336,12 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 						<h1>{t("title")}</h1>
 						<p>{t("intro")}</p>
 					</div>
+					{program && (
+						<Link to="." className="cat-back" hash={`briefs=${program}`}>
+							<BookOpen size={17} />
+							{t("briefs")}
+						</Link>
+					)}
 					{track &&
 						page &&
 						kind === "curriculum" &&
@@ -377,7 +410,7 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 										open(true);
 									}}
 								>
-									{t("clone")}
+									{t("editVersion")}
 								</button>
 							)}
 						</DialogContent>
@@ -641,6 +674,16 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 									>
 										{t("save")}
 									</button>
+									{current && (
+										<button
+											type="button"
+											className="draft-delete"
+											disabled={saving}
+											onClick={() => confirm("discard")}
+										>
+											{t("discard")}
+										</button>
+									)}
 									{current && !dirty && (
 										<button type="button" onClick={() => confirm("publish")}>
 											{t("publish")}
@@ -660,11 +703,11 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 											mark(true);
 										}}
 									>
-										{t("clone")}
+										{t("editVersion")}
 									</button>
 									{current.state === "published" && (
 										<button type="button" onClick={() => confirm("retire")}>
-											{t("retire")}
+											{t("archiveVersion")}
 										</button>
 									)}
 								</>
@@ -715,7 +758,9 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 							}}
 						>
 							<DialogContent>
-								<DialogTitle>{t(action)}</DialogTitle>
+								<DialogTitle>
+									{t(action === "retire" ? "archiveVersion" : action)}
+								</DialogTitle>
 								<form
 									className="flow"
 									onSubmit={(e) => {
@@ -725,7 +770,15 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 										);
 									}}
 								>
-									<p>{t(action === "publish" ? "immutable" : "warn")}</p>
+									<p>
+										{t(
+											action === "discard"
+												? "discardHint"
+												: action === "publish"
+													? "immutable"
+													: "archiveHint",
+										)}
+									</p>
 									<label>
 										{t(action === "publish" ? "change" : "reason")}
 										<textarea

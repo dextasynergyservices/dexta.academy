@@ -5,5 +5,8 @@
 	"reset": "Reset your password",
 	"deadline": "A deadline is approaching",
 	"feedback": "Feedback is available",
+	"critical": "Your learning schedule has changed",
+	"unread": "Unread updates in your daily summary",
+	"digest": "Your daily Academy update",
 	"note": "Open your secure workspace for details. If you did not expect this message, ignore it."
 }

@@ -1,10 +1,11 @@
+import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { createRouter, RouterProvider } from "@tanstack/react-router";
-import { watchAppearance } from "./lib/appearance";
-import i18n, { initialized } from "./i18n";
-import { routeTree } from "./routeTree.gen";
+import { DiscardDialog } from "./components/ui/discard";
 import { Loading, Problem } from "./features/shell/states";
+import i18n, { initialized } from "./i18n";
+import { watchAppearance } from "./lib/appearance";
+import { routeTree } from "./routeTree.gen";
 import "./index.css";
 
 const router = createRouter({
@@ -45,6 +46,7 @@ async function start() {
 	}).render(
 		<StrictMode>
 			<RouterProvider router={router} />
+			<DiscardDialog />
 		</StrictMode>,
 	);
 }

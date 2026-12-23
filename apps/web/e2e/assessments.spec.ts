@@ -11,6 +11,7 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 	try {
 		const id = crypto.randomUUID(),
 			q = crypto.randomUUID();
+		let populated = false;
 		let project = false,
 			starts = 0;
 		const reflection = crypto.randomUUID();
@@ -73,8 +74,49 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 					cohort,
 					start: "2026-12-21",
 					end: "2027-01-19",
-					lessons: [],
-					activities: [],
+					lessons: populated
+						? [id, q].map((key, index) => ({
+								id: key,
+								title: index ? "Design review" : "Debugging",
+								course: "Engineering",
+								module: "Foundations",
+								courseId: id,
+								moduleId: q,
+								duration: 30,
+								locked: false,
+								complete: !index,
+								objectives: "Trace a function",
+								instructions: "Read the example",
+								practice: "Trace the input",
+								evidence: "Share notes",
+								discussion: "",
+								prerequisites: [],
+								resources: [],
+							}))
+						: [],
+					activities: populated
+						? [id, q].map((key) => ({
+								id: key,
+								lesson: key,
+								title: "Foundations",
+								scope: id,
+								version: id,
+								revision: 1,
+								status: "open",
+								overridden: false,
+								reason: null,
+								opens: now,
+								due: end,
+								closes: end,
+								required: true,
+								attempts: 1,
+								minutes: null,
+								upcoming: true,
+								late: "allow",
+								ai: "guided",
+								visibility: "on-review",
+							}))
+						: [],
 					progress: [],
 					reflections: [],
 					events: [],
@@ -91,7 +133,28 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 				snapshots: [],
 			};
 			if (path.endsWith("/competencies")) return json([profile]);
-			if (path.endsWith("/academic-profile")) return json(profile);
+			if (path.endsWith("/academic-profile"))
+				return json(
+					populated
+						? {
+								...profile,
+								skills: ["Debugging", "Problem solving"],
+								history: [
+									{
+										result: id,
+										skill: "Debugging",
+										level: 3,
+										notes: "Verified",
+										next: "Practise tracing",
+										revision: 1,
+										date: now,
+										reviewer: "Example Mentor",
+									},
+								],
+								snapshots: [{ id, date: now, assessments: 84 }],
+							}
+						: profile,
+				);
 			if (path === "staff")
 				return json({
 					scopes: [{ id, cohortId: id, name: track, canManage: true }],
@@ -206,6 +269,20 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 						lessons: [],
 					},
 				]);
+			if (path === "staff/review-oversight")
+				return json({
+					rows: [
+						{
+							id,
+							name: row.name,
+							title,
+							submitted: now,
+							reviewed: false,
+							enrollment: id,
+						},
+					],
+					total: 1,
+				});
 			if (path === "reviews/queue")
 				return json({ rows: [row], total: 1, staff: [] });
 			if (path.endsWith("/evidence"))
@@ -266,6 +343,19 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 		await expect(page.getByText("Awaiting publication")).toBeVisible();
 		await page.getByRole("link", { name: "View competency profile" }).click();
 		await expect(page.getByText("Not assessed", { exact: true })).toBeVisible();
+		await page.evaluate(() => window.scrollTo(0, 0));
+		await check("learner-profile-empty");
+		populated = true;
+		await page.reload();
+		await expect(page.getByText("50%", { exact: true })).toBeVisible();
+		await expect(page.getByText("84%", { exact: true })).toBeVisible();
+		await page
+			.getByRole("button", { name: "View details", exact: true })
+			.click();
+		await expect(page.getByText(/Practise tracing/)).toBeVisible();
+		await page.getByRole("button", { name: "Hide details" }).click();
+		await check("learner-profile");
+		populated = false;
 		await page.goto(`${base}/app/home#ranking`);
 		await expect(page.getByText("#1", { exact: true })).toBeVisible();
 		await check("ranking");
@@ -310,12 +400,40 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 		expect(starts).toBe(1);
 		project = false;
 
+		role = "admin";
+		await page.goto(`${base}/admin/admin/reviews`);
+		await page.getByRole("button", { name: "Filter", exact: true }).click();
+		const adminSearch = page.getByRole("searchbox", {
+			name: /Search this page/,
+		});
+		await adminSearch.fill("missing");
+		await expect(page.getByText("No matches on this page.")).toBeVisible();
+		await adminSearch.clear();
+		await page.locator(".queue-controls select").selectOption("oldest");
+		await check("admin-queue");
+		await page.getByRole("button", { name: /Sample Learner/ }).click();
+		await expect(
+			page.getByRole("heading", { name: "Sample Learner" }),
+		).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: "View evidence" }),
+		).toHaveCount(0);
 		for (role of ["mentor", "evaluator", "lead"]) {
 			await page.goto(`${base}/admin/${role}/reviews`);
 			await page.getByRole("button", { name: "Pending", exact: true }).click();
 			await expect(
 				page.getByRole("button", { name: /Sample Learner/ }),
 			).toBeVisible();
+			if (role === "evaluator") {
+				const search = page.getByRole("searchbox", {
+					name: /Search this page/,
+				});
+				await search.fill("absentlearner");
+				await expect(
+					page.getByRole("button", { name: /Sample Learner/ }),
+				).toHaveCount(0);
+				await search.clear();
+			}
 			await check(`${role}-queue`);
 			if (role === "lead") {
 				await page.emulateMedia({

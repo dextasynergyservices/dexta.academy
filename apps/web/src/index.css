@@ -944,3 +944,171 @@ summary {
 		font-size: 1.3rem;
 	}
 }
+
+.member-profile .account-avatar {
+	display: grid;
+	place-items: center;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	width: 64px;
+	height: 64px;
+	flex: none;
+	border-radius: 50%;
+	font-size: 1.15rem;
+	font-weight: 750;
+}
+.member-profile .row:has(.account-avatar) {
+	gap: 16px;
+	align-items: center;
+	overflow-wrap: anywhere;
+}
+.member-profile .account-avatar + div strong {
+	font-size: 1.25rem;
+	letter-spacing: -0.03em;
+}
+.member-access summary {
+	font-weight: 650;
+	cursor: pointer;
+	min-height: 44px;
+	align-content: center;
+}
+.member-access .desk-links {
+	display: grid;
+	gap: 6px;
+}
+.member-access .desk-links a {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	border: 1px solid var(--border);
+	padding: 12px;
+	border-radius: 12px;
+	text-decoration: none;
+}
+.member-profile > .panel {
+	align-content: start;
+	min-width: 0;
+}
+@media (min-width: 1120px) {
+	.member-profile:has(#skills) {
+		display: grid;
+		grid-template-columns: minmax(260px, 1fr) minmax(0, 1.8fr);
+		align-items: start;
+		grid-template-rows: auto auto 1fr;
+		gap: 22px;
+	}
+	.member-profile:has(#skills) > .desk-heading {
+		grid-column: 1 / -1;
+	}
+	.member-profile > .study {
+		grid-column: 2;
+		grid-row: 2 / 4;
+	}
+}
+.cat-actions .draft-delete {
+	color: var(--destructive);
+	border: 1px solid var(--border);
+}
+.bottom a span {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+
+.dialog-surface.discard-sheet {
+	max-width: 30rem;
+}
+.discard-buttons {
+	display: flex;
+	gap: 12px;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	margin-top: 18px;
+}
+.discard-buttons button {
+	min-height: 44px;
+	padding: 10px 15px;
+	border-radius: 12px;
+	border: 1px solid var(--border);
+	font-weight: 650;
+}
+.discard-buttons .action {
+	color: white;
+	background: #ad2432;
+}
+
+.member-profile .account-summary {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+.account-summary .jump-link {
+	order: 3;
+}
+.member-profile .account-summary .row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+}
+.account-summary .account-avatar + div {
+	min-width: 0;
+	flex: 1 1 160px;
+}
+.member-profile .account-summary p {
+	font-size: 0.86rem;
+	color: var(--muted-foreground);
+	margin: 4px 0;
+}
+.member-profile .profile-role {
+	display: block;
+	font-size: 0.8rem;
+	font-weight: 650;
+	line-height: 1.6;
+}
+.member-profile .member-access {
+	border-top: 1px solid var(--border);
+	padding-top: 8px;
+}
+.member-profile .member-access a[aria-current="true"] {
+	background: var(--muted);
+	font-weight: 650;
+}
+.member-profile .profile-settings form {
+	border-top: 1px solid var(--border);
+	padding-top: 16px;
+}
+.member-profile .profile-settings select {
+	width: 100%;
+	min-height: 44px;
+}
+.member-profile :is(.account-summary, .study, .profile-settings) {
+	border-radius: 22px;
+	padding: clamp(18px, 2vw, 30px);
+}
+.member-profile #skills {
+	margin-top: 22px;
+}
+.member-profile #skills details {
+	padding: 14px 0;
+	border-top: 1px solid var(--border);
+}
+.member-profile #skills summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.member-profile #skills .profile-summary > div:first-child {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.member-profile #skills .profile-summary > div:first-child span {
+	color: inherit;
+}
+@media (min-width: 1000px) {
+	.desk.staff-profile {
+		display: grid;
+		grid-template-columns: minmax(260px, 1fr) minmax(0, 1.45fr);
+		align-items: start;
+		gap: 24px;
+	}
+	.staff-profile .desk-heading {
+		grid-column: 1 / -1;
+	}
+}

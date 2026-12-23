@@ -123,6 +123,20 @@ order by r.due_at,p.id limit 30`,
 			return c.staffList.parse({ scopes: rows, workshops, deadlines });
 		});
 	}
+	projects(req: Request, id: string) {
+		return this.run(req, async (tx, a) => {
+			const { rows } = await tx.query(
+				`select count(distinct pa.id)::int total,count(distinct pa.id) filter(where r.published_at is not null)::int reviewed
+from ${joins} join enrollments e on e.scope_id=o.id
+left join project_assignments pa on pa.enrollment_id=e.id and exists(select 1 from release_plans p where p.id=pa.id and p.version_id=o.curriculum_id)
+left join project_submissions s on s.assignment_id=pa.id left join project_recommendations r on r.submission_id=s.id
+where ${view} and e.id=$5 group by e.id`,
+				[...args(a), id],
+			);
+			if (!rows.length) throw new NotFoundException();
+			return c.projectTotals.parse(rows[0]);
+		});
+	}
 	list(req: Request, query: z.infer<typeof c.rosterQuery>, id?: string) {
 		return this.run(req, async (tx, a) => {
 			const { rows } = await tx.query(

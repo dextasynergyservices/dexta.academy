@@ -1,0 +1,294 @@
+.profile-page {
+	--pf-gap: clamp(18px, 2.1vw, 32px);
+	display: grid;
+	gap: var(--pf-gap);
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.profile-page .desk-heading {
+	display: grid;
+	gap: 7px;
+}
+.profile-page .desk-heading h1 {
+	font: 500 clamp(2rem, 3vw, 2.85rem) / 1.12 var(--font-display);
+	letter-spacing: -0.04em;
+}
+.pf-events > p,
+.profile-page small,
+.pf-note {
+	color: var(--muted-foreground);
+}
+.pf-grid,
+.pf-side,
+.pf-block,
+.pf-card,
+.pf-zone,
+.pf-controls {
+	display: grid;
+	min-width: 0;
+	align-content: start;
+	gap: 18px;
+}
+.pf-grid {
+	grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+	gap: var(--pf-gap);
+	align-items: start;
+}
+.pf-side {
+	gap: var(--pf-gap);
+}
+.pf-block {
+	gap: 12px;
+}
+.profile-page .pf-block h2 {
+	margin: 0;
+	font:
+		700 1.13rem / 1.4 "Plus Jakarta Sans",
+		sans-serif;
+	letter-spacing: -0.035em;
+}
+.profile-page .pf-card {
+	padding: clamp(17px, 1.65vw, 26px);
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 20px;
+	box-shadow: 0 2px 5px #00000003;
+}
+.profile-page .pf-row {
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	gap: 13px;
+	text-decoration: none;
+	color: inherit;
+}
+.pf-row > :nth-child(2) {
+	flex: 1;
+	min-width: 0;
+}
+.pf-skills summary strong {
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+	font-size: 0.94rem;
+}
+.profile-page .pf-row strong {
+	font-weight: 700;
+	font-size: 0.94rem;
+	display: block;
+	letter-spacing: -0.02em;
+}
+.pf-extra a,
+.pf-extra small {
+	display: block;
+	padding: 8px 0;
+	font-size: 0.86rem;
+}
+.pf-metrics small {
+	font-size: 0.82rem;
+}
+.profile-page .pf-row small {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	margin-top: 3px;
+	font-size: 0.81rem;
+	line-height: 1.5;
+}
+.pf-icon {
+	background: var(--muted);
+	border-radius: 12px;
+	width: 38px;
+	height: 38px;
+}
+.profile-page .pf-avatar,
+.profile-page .pf-icon {
+	display: grid;
+	place-items: center;
+	flex: none;
+}
+.profile-page .pf-avatar {
+	border-radius: 50%;
+	background: var(--primary);
+	color: var(--primary-foreground);
+	width: 42px;
+	height: 42px;
+	font-size: 0.84rem;
+	font-weight: 700;
+}
+.profile-page .pf-bio .pf-avatar {
+	width: 64px;
+	height: 64px;
+	font-size: 1.18rem;
+}
+.profile-page .pf-metrics strong {
+	display: block;
+	font:
+		600 clamp(1.55rem, 2vw, 2rem) / 1.2 "Exo 2",
+		sans-serif;
+}
+.profile-page .pf-bio .pf-row strong {
+	font-size: 1.1rem;
+}
+.pf-note {
+	padding: 14px;
+	border-radius: 12px;
+	background: var(--muted);
+	font-size: 0.86rem;
+	line-height: 1.6;
+}
+.profile-page .pf-extra {
+	border-top: 1px solid var(--border);
+	padding-top: 6px;
+}
+.pf-extra summary,
+.profile-page .under,
+.profile-page .pf-switch {
+	font-weight: 600;
+	font-size: 0.84rem;
+	cursor: pointer;
+	min-height: 44px;
+	align-content: center;
+}
+.profile-page .pf-switch {
+	padding: 0 14px;
+	background: var(--muted);
+	border-radius: 13px;
+}
+.profile-page .pf-card label {
+	display: grid;
+	gap: 8px;
+	font-size: 0.83rem;
+	font-weight: 650;
+}
+.profile-page .pf-card :is(select, input) {
+	width: 100%;
+	min-width: 0;
+	min-height: 48px;
+	font-size: 0.92rem;
+	font-weight: 500;
+	padding: 10px 12px;
+	border-radius: 12px;
+	border: 1px solid var(--border);
+	background: var(--card);
+	color: inherit;
+}
+.profile-page .pf-zone button {
+	width: 100%;
+	justify-content: center;
+}
+.pf-metrics {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+}
+.profile-page :is(.pf-events, .pf-records, .pf-skills) {
+	gap: 0;
+	padding-block: 6px;
+}
+.pf-records .pf-row,
+.pf-events .pf-row,
+.pf-skills summary {
+	min-height: 78px;
+	padding-block: 14px;
+	cursor: pointer;
+}
+.pf-events .pf-row {
+	cursor: default;
+}
+.pf-records > * + *,
+.pf-events > * + *,
+.pf-skills details + details {
+	border-top: 1px solid var(--border);
+}
+.pf-events > p {
+	padding-block: 16px;
+}
+.pf-records div.pf-row {
+	cursor: default;
+}
+.profile-page .pf-skills summary {
+	display: grid;
+	grid-template-columns: 1fr auto auto;
+	gap: 12px;
+	align-items: center;
+	border: 0;
+}
+.pf-skills summary span {
+	font-size: 0.84rem;
+	color: var(--muted-foreground);
+}
+.pf-skills details[open] summary svg,
+.pf-records details[open] summary > svg {
+	transform: rotate(90deg);
+}
+.pf-skills progress {
+	width: 100%;
+	height: 7px;
+	accent-color: var(--primary);
+	border-radius: 8px;
+	overflow: hidden;
+}
+.pf-skills progress::-webkit-progress-bar {
+	background: var(--muted);
+}
+.pf-skills progress::-webkit-progress-value {
+	background: var(--primary);
+}
+.pf-skills details p,
+.pf-skills article {
+	font-size: 0.88rem;
+	margin-bottom: 12px;
+}
+.profile-page .desk-heading p {
+	color: var(--muted-foreground);
+}
+@media (max-width: 980px) {
+	.pf-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+@media (max-width: 480px) {
+	.profile-page .pf-row {
+		gap: 10px;
+	}
+	.profile-page .pf-card {
+		border-radius: 17px;
+	}
+	.profile-page .pf-row strong {
+		font-size: 0.88rem;
+	}
+	.profile-page .pf-bio .pf-avatar {
+		width: 54px;
+		height: 54px;
+	}
+	.pf-icon {
+		width: 33px;
+		height: 33px;
+	}
+	.pf-records .list-pill {
+		font-size: 0.7rem;
+		padding: 5px 7px;
+	}
+	.profile-page .pf-skills summary {
+		gap: 7px;
+	}
+}
+@media (hover: hover) {
+	.pf-records a:hover,
+	.pf-records summary:hover,
+	.pf-skills summary:hover {
+		background: var(--muted);
+	}
+	.pf-switch:hover {
+		box-shadow: inset 0 0 0 1px var(--foreground);
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.profile-page :is(summary, .pf-row, .pf-switch, summary > svg) {
+		transition:
+			background 0.16s,
+			box-shadow 0.16s,
+			transform 0.16s;
+	}
+}

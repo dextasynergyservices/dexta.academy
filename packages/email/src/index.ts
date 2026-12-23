@@ -1,6 +1,7 @@
 import english from "./locales/en.json" with { type: "json" };
 import french from "./locales/fr.json" with { type: "json" };
-export { renderMail, type MailKind } from "./message.js";
+
+export { type MailKind, renderMail } from "./message.js";
 
 export function emailDictionary(
 	locale: string,
