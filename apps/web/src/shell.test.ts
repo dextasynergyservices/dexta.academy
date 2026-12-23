@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { pages, roles, address } from "./features/shell/navigation";
+import { address, pages, roles } from "./features/shell/navigation";
 import { resolveLocale } from "./i18n";
+
 describe("workspace navigation", () => {
 	it("keeps recruitment separate", () => {
 		expect(roles.filter((r) => pages(r).includes("candidates"))).toEqual([
@@ -9,11 +10,12 @@ describe("workspace navigation", () => {
 		expect(pages("talent")).not.toContain("reviews");
 		expect(address("learner", "home")).toBe("/app/home");
 	});
-	it("supports the five learner tabs", () =>
+	it("keeps Teams between Projects and Community in learner navigation", () =>
 		expect(pages("learner")).toEqual([
 			"home",
 			"learn",
 			"projects",
+			"teams",
 			"community",
 			"profile",
 		]));

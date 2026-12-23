@@ -1,4 +1,6 @@
 {
+	"requirements": "Livrables requis",
+	"attemptLimit": "Tentatives autorisées",
 	"openActivity": "Ouvrir l’activité",
 	"confirmOpen": "Confirmer l’ouverture",
 	"confirmClose": "Confirmer la fermeture",

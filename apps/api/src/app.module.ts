@@ -7,6 +7,7 @@ import { config } from "./config.js";
 import { DatabaseModule } from "./database.module.js";
 import { AssessmentsModule } from "./modules/assessments/assessments.module.js";
 import { CohortsModule } from "./modules/cohorts/cohorts.module.js";
+import { CommunityModule } from "./modules/community/community.module.js";
 import { ContentModule } from "./modules/content/content.module.js";
 import { EnrollmentsModule } from "./modules/enrollments/enrollments.module.js";
 import { FilesModule } from "./modules/files/files.module.js";
@@ -14,8 +15,11 @@ import { HealthModule } from "./modules/health/health.module.js";
 import { IdentityModule } from "./modules/identity/identity.module.js";
 import { LearningModule } from "./modules/learning/learning.module.js";
 import { MailModule } from "./modules/mail/mail.module.js";
+import { NotificationsModule } from "./modules/notifications/notifications.module.js";
 import { ProgramsModule } from "./modules/programs/programs.module.js";
+import { ProjectsModule } from "./modules/projects/projects.module.js";
 import { ReleasesModule } from "./modules/releases/releases.module.js";
+import { TeamsModule } from "./modules/teams/teams.module.js";
 
 const env = config(process.env);
 @Module({
@@ -76,6 +80,10 @@ const env = config(process.env);
 		IdentityModule,
 		FilesModule,
 		ProgramsModule,
+		ProjectsModule,
+		TeamsModule,
+		CommunityModule,
+		NotificationsModule,
 		CohortsModule,
 		EnrollmentsModule,
 		ContentModule,

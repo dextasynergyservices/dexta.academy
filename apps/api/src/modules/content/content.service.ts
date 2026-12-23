@@ -1,15 +1,15 @@
+import * as c from "@dexta/pkg-contracts";
+import type { Transaction } from "@dexta/pkg-db";
 import {
-	Injectable,
-	Inject,
 	ConflictException,
-	NotFoundException,
 	ForbiddenException,
+	Inject,
+	Injectable,
+	NotFoundException,
 } from "@nestjs/common";
 import type { Request } from "express";
-import type { Transaction } from "@dexta/pkg-db";
 import type { z } from "zod";
-import * as c from "@dexta/pkg-contracts";
-import { DatabaseService, record, hash } from "../../database.js";
+import { DatabaseService, hash, record } from "../../database.js";
 import { requestId } from "../../operation.js";
 import { SessionService } from "../identity/identity.module.js";
 
@@ -159,6 +159,26 @@ export class ContentService {
 				{ checksum: digest, version: result.rows[0].version },
 			);
 			return this.one(tx, ctx, id);
+		});
+	}
+	discard(req: Request, id: string, d: z.infer<typeof c.discardDraft>) {
+		return this.run(req, { id }, true, async (tx, ctx) => {
+			const removed = await tx.query(
+				"delete from content_drafts where id=$1 and track_id=$2 and revision=$3",
+				[id, ctx.track, d.revision],
+			);
+			if (!removed.rowCount) throw new ConflictException();
+			await record(
+				tx,
+				ctx.actor,
+				ctx.program,
+				requestId(req),
+				"discard-content-draft",
+				id,
+				d.reason,
+				{ revision: d.revision },
+			);
+			return { id };
 		});
 	}
 	retire(req: Request, id: string, reason: string) {

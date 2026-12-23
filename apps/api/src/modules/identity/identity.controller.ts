@@ -1,20 +1,19 @@
+import * as c from "@dexta/pkg-contracts";
 import {
+	Body,
 	Controller,
-	Post,
 	Get,
-	Query,
-	Patch,
 	Inject,
 	Param,
-	Body,
-	Req,
 	ParseUUIDPipe,
+	Patch,
+	Post,
+	Query,
+	Req,
 } from "@nestjs/common";
+import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
-import { ApiTags } from "@nestjs/swagger";
-import { ApiQuery } from "@nestjs/swagger";
 import type { Request } from "express";
-import * as c from "@dexta/pkg-contracts";
 import { input, operation } from "../../operation.js";
 import { IdentityService } from "./identity.service.js";
 @ApiTags("Identity")
@@ -55,6 +54,19 @@ export class IdentityController {
 			...view
 		} = await this.service.sessions.current(req);
 		return c.accountView.parse(view);
+	}
+	@Get("me/activity")
+	@operation(
+		"getWorkspaceActivity",
+		"Read the three most recent authorized publication and team changes, without identities or payloads",
+		"admin or assigned program lead",
+		c.workspaceActivity,
+		undefined,
+		false,
+		true,
+	)
+	activity(@Req() req: Request) {
+		return this.service.activity(req);
 	}
 	@Patch("me")
 	@operation("updateMe", "Set locale and timezone", "session", c.ok, c.settings)

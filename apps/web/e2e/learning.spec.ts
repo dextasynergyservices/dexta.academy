@@ -58,6 +58,7 @@ test("learning resumes from pending confirmations without exposing future conten
 		await page.route(/^https:\/\//, (r) => r.abort());
 		await page.route("**/api/v1/**", (r) => {
 			const path = new URL(r.request().url()).pathname;
+			if (path.endsWith("/teams")) return r.fulfill({ json: [] });
 			if (path.endsWith("/me"))
 				return r.fulfill({
 					json: {

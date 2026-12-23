@@ -13,7 +13,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { Catalogue } from "./builder";
 import { Scope } from "./common";
-import { QueueHeader, ReviewRow } from "./queue";
+import { ProjectReviews } from "./project-reviews";
+import { QueueHeader, ReviewRow, useQueueView } from "./queue";
 export default function Reviews({
 	lead = false,
 	evaluator = false,
@@ -29,15 +30,24 @@ export default function Reviews({
 				compact ? undefined : lead ? "lead" : evaluator ? "evaluator" : "mentor"
 			}
 		>
-			{(s) => <Queue s={s} evaluator={evaluator} compact={compact} />}
+			{(s) => (
+				<Queue
+					s={s}
+					evaluator={evaluator}
+					compact={compact}
+					mentor={!lead && !evaluator && !compact}
+				/>
+			)}
 		</Scope>
 	);
 }
 function Queue({
+	mentor,
 	s,
 	evaluator,
 	compact,
 }: {
+	mentor: boolean;
 	s: AcademicScope;
 	evaluator: boolean;
 	compact: boolean;
@@ -49,6 +59,7 @@ function Queue({
 	const [page, go] = useState(0);
 	const [data, list] = useState<ReturnType<typeof reviewQueue.parse>>();
 	const [item, open] = useState<Review>();
+	const view = useQueueView(data?.rows ?? []);
 	const [tick, bump] = useState(0);
 	const [error, fail] = useState(false);
 	useEffect(() => {
@@ -97,6 +108,7 @@ function Queue({
 					filter={filter}
 					change={(f) => {
 						go(0);
+						view.reset();
 						set(f);
 					}}
 				/>
@@ -109,9 +121,21 @@ function Queue({
 			{!data && !error && <p>{t("loading")}</p>}
 			{data && (
 				<>
+					{evaluator && !compact && view.controls}
 					<div className="dashboard-list review-rows">
-						{!data.rows.length && <p>{t("clear")}</p>}
-						{data.rows.slice(0, compact ? 3 : 20).map((x) => (
+						{!evaluator && !compact && filter !== "reviewed" ? (
+							<ProjectReviews
+								lead={!mentor}
+								key={s.scope}
+								scope={s.scope}
+								empty={!data.rows.length}
+							/>
+						) : null}
+						{!data.rows.length &&
+							(evaluator || compact || filter === "reviewed") && (
+								<p>{t("clear")}</p>
+							)}
+						{view.visible.slice(0, compact ? 3 : 20).map((x) => (
 							<div key={x.id}>
 								<ReviewRow item={x} inspect={() => void inspect(x.id)} />
 								{!compact && !x.assignee && !!data.staff.length && (

@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 const label = z.string().trim().min(1).max(160);
 const prose = z.string().trim().max(10000);
 const base = { id: z.uuid(), title: label };
@@ -120,6 +121,11 @@ export const publishInput = z.strictObject({
 export const retireInput = z.strictObject({
 	reason: z.string().trim().min(3).max(500),
 });
+export const discardDraft = retireInput.extend({
+	revision: z.number().int().positive(),
+});
+export const discardBrief = discardDraft.extend({ program: z.uuid() });
+export const discardedDraft = z.strictObject({ id: z.uuid() });
 export const versionHeader = z.strictObject({
 	id: z.uuid(),
 	trackId: z.uuid(),

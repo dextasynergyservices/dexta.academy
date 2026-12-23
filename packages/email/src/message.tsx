@@ -1,24 +1,34 @@
 import {
-	Html,
-	Head,
 	Body,
-	Container,
-	Heading,
-	Text,
 	Button,
+	Container,
+	Head,
+	Heading,
+	Html,
 	Preview,
+	Text,
 } from "@react-email/components";
 import { render } from "@react-email/render";
 import { emailDictionary } from "./index.js";
-export type MailKind = "invite" | "verify" | "reset" | "deadline" | "feedback";
+export type MailKind =
+	| "invite"
+	| "verify"
+	| "reset"
+	| "deadline"
+	| "feedback"
+	| "critical"
+	| "digest";
 export async function renderMail(
 	kind: MailKind,
 	locale: string,
 	link: string,
 	preview = false,
+	digestCount?: number,
 ) {
 	const dict = emailDictionary(locale, preview);
 	const subject = dict[kind];
+	const summary =
+		kind === "digest" && digestCount ? `${dict.unread} · ${digestCount}` : null;
 	const html = await render(
 		<Html lang={preview && locale.split("-")[0] === "fr" ? "fr" : "en"}>
 			<Head />
@@ -27,6 +37,7 @@ export async function renderMail(
 				<Container style={{ backgroundColor: "#fff", padding: "32px" }}>
 					<Text>DEXTA Academy</Text>
 					<Heading>{subject}</Heading>
+					{summary && <Text>{summary}</Text>}
 					<Text>{dict.note}</Text>
 					<Button
 						style={{
@@ -43,5 +54,9 @@ export async function renderMail(
 			</Body>
 		</Html>,
 	);
-	return { subject, html, text: [subject, dict.note, link].join("\n") };
+	return {
+		subject,
+		html,
+		text: [subject, summary, dict.note, link].filter(Boolean).join("\n"),
+	};
 }

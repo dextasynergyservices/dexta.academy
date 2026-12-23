@@ -127,6 +127,76 @@
       "when": 1797876814935,
       "tag": "0017_round_tarot",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797951317984,
+      "tag": "0018_awesome_screwball",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797952155485,
+      "tag": "0019_broad_fabian_cortez",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797953613323,
+      "tag": "0020_green_gauntlet",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797954770069,
+      "tag": "0021_giant_roxanne_simpson",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797955669339,
+      "tag": "0022_short_vindicator",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797957241084,
+      "tag": "0023_burly_wiccan",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797957326311,
+      "tag": "0024_spicy_stephen_strange",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797958478930,
+      "tag": "0025_dusty_charles_xavier",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797959092555,
+      "tag": "0026_woozy_toro",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797959767206,
+      "tag": "0027_red_bulldozer",
+      "breakpoints": true
     }
   ]
 }

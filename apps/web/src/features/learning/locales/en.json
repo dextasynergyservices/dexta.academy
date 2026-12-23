@@ -1,4 +1,6 @@
 {
+	"requirements": "Required deliverables",
+	"attemptLimit": "Attempts allowed",
 	"openActivity": "Open activity",
 	"confirmOpen": "Confirm open",
 	"confirmClose": "Confirm close",

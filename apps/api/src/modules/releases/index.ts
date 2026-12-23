@@ -31,7 +31,7 @@ export async function resolve(
 	version: string,
 	body: unknown,
 	enrollment?: string,
-	assessments = false,
+	assessments: boolean | "projects" = false,
 ) {
 	const titles = new Map(flatten(body).map((l) => [l.id, l.title]));
 	const { rows } = await tx.query(
@@ -41,8 +41,18 @@ clock_timestamp() as server_time
 from release_plans p join activity_releases r on r.id=p.id
 left join assessment_versions v on v.id=p.id
 left join lateral(select * from activity_overrides g where g.release_id=p.id and g.enrollment_id=$3 and g.revision>r.closed_revision and (g.team_member_id is null or exists(select 1 from release_team_members m where m.id=g.team_member_id and m.enrollment_id=g.enrollment_id and m.release_id=g.release_id and m.removed_at is null)) order by g.revision desc limit 1)o on true
-where p.scope_id=$1 and p.version_id=$2 and (p.lesson_id is null)=$4 order by r.opens_at,p.id for share of r`,
-		[scope, version, enrollment ?? null, assessments],
+where p.scope_id=$1 and p.version_id=$2 and
+case when p.rules ? 'recipient' then ($5 or ($3::uuid is null and $4) or ($3::uuid is not null and not $4))
+else not $5 and (p.lesson_id is null)=$4 end
+and ($3::uuid is null or not (p.rules ? 'recipient') or p.rules->>'recipient'=$3::uuid::text)
+order by r.opens_at,p.id for share of r`,
+		[
+			scope,
+			version,
+			enrollment ?? null,
+			assessments === true,
+			assessments === "projects",
+		],
 	);
 	return rows.map((row) => {
 		const overridden = !!row.grant_start;
@@ -53,11 +63,12 @@ where p.scope_id=$1 and p.version_id=$2 and (p.lesson_id is null)=$4 order by r.
 			attempts: row.grant_attempts ?? row.attempts,
 			late: row.rules.late,
 		};
+		const { recipient, ...rules } = row.rules;
 		return c.activity.parse({
-			...row.rules,
+			...rules,
 			category: row.lesson_id
 				? "lesson"
-				: row.kind === "practical"
+				: recipient || row.kind === "practical"
 					? "task"
 					: "assessment",
 			...timing,

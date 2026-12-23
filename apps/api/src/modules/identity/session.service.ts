@@ -1,14 +1,14 @@
-import { localStaffFixture } from "./local-login.js";
+import type { IncomingMessage } from "node:http";
+import type { Transaction } from "@dexta/pkg-db";
 import {
 	ForbiddenException,
 	Inject,
 	Injectable,
 	UnauthorizedException,
 } from "@nestjs/common";
-import type { Request } from "express";
 import { createAuth } from "../../auth.js";
 import { DatabaseService, hash } from "../../database.js";
-import type { Transaction } from "@dexta/pkg-db";
+import { localStaffFixture } from "./local-login.js";
 export type Actor = {
 	id: string;
 	sessionId: string;
@@ -60,7 +60,11 @@ export class SessionService {
 			[active.session.id],
 		);
 	}
-	async current(req: Request, tx?: Transaction): Promise<Actor> {
+	async current(
+		req: IncomingMessage,
+		tx?: Transaction,
+		onExpiry?: (time: number) => void,
+	): Promise<Actor> {
 		const cookie = req.headers.cookie;
 		if (!cookie) throw new UnauthorizedException();
 		const auth = tx ? createAuth(this.store.db, tx) : this.auth;
@@ -78,6 +82,7 @@ export class SessionService {
 			[session.user.id, session.session.id],
 		);
 		if (!profile) throw new UnauthorizedException();
+		onExpiry?.(session.session.expiresAt.getTime());
 		const verifiedMfa = Boolean(
 			profile.session_id && profile.two_factor_enabled,
 		);

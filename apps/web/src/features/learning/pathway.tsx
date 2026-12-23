@@ -8,10 +8,12 @@ import {
 import { useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { askDiscard } from "@/components/ui/discard";
 import { api } from "@/lib/api";
 import { reconcileProgress, reflections } from "@/lib/drafts";
 import { MyProfile } from "../assessments/profiles";
 import { Loading, Problem } from "../shell/states";
+import Teams from "../teams/workspace";
 import { wat } from "./calendar";
 import { LessonSession } from "./lesson";
 import Challenges from "./projects";
@@ -38,14 +40,18 @@ function pending(account: string, enrollment: string, version: string) {
 	return reflections({ account, enrollment, version: `progress:${version}` });
 }
 export default function Learning({
+	teams = false,
 	projects = false,
 	profile = false,
+	preferences,
 	account,
 	name,
 	home,
 }: {
+	teams?: boolean;
 	projects?: boolean;
 	profile?: boolean;
+	preferences?: React.ReactNode;
 	account: string;
 	name: string;
 	home: boolean;
@@ -98,15 +104,25 @@ export default function Learning({
 			});
 		return () => ctrl.abort();
 	}, [refresh, account, readings]);
-	if (error) return <Problem state="error" retry={() => bump((v) => v + 1)} />;
+	if (error)
+		return (
+			<>
+				<Problem state="error" retry={() => bump((v) => v + 1)} />
+				{preferences}
+			</>
+		);
 	if (!paths) return <Loading />;
 	const current = paths.find((p) => p.id === enrollment);
 	if (!current)
 		return (
 			<section className="panel flow">
-				{!profile && !projects && <h1>{t(home ? "home" : "learn")}</h1>}
+				{teams && <h1>{t("teamSpace")}</h1>}
+				{!teams && !profile && !projects && (
+					<h1>{t(home ? "home" : "learn")}</h1>
+				)}
 				{invalidated && <p role="alert">{t("changed")}</p>}
 				<p>{t("nothing")}</p>
+				{preferences}
 			</section>
 		);
 	const picker = (
@@ -127,17 +143,36 @@ export default function Learning({
 			}}
 		/>
 	);
-	if (profile)
+	if (teams)
 		return (
-			<section className="panel study">
+			<section className="study flow">
 				<div className="study-top">
-					<div>
-						<h2>{t("myLearn")}</h2>
-						<small>{current.cohort}</small>
-					</div>
+					<h1>{t("teamSpace")}</h1>
 					{picker}
 				</div>
-				<MyProfile key={current.id} enrollment={current.id} />
+				<Teams
+					key={current.id}
+					enrollment={current.id}
+					initial={
+						location.hash.startsWith("#team=")
+							? location.hash.slice(6)
+							: undefined
+					}
+				/>
+			</section>
+		);
+	if (profile)
+		return (
+			<section className="pf-learner">
+				<MyProfile
+					name={name}
+					context={`${current.track} · ${current.cohort}`}
+					picker={paths.length > 1 ? picker : null}
+					preferences={preferences}
+					key={current.id + current.version}
+					version={current.version}
+					enrollment={current.id}
+				/>
 			</section>
 		);
 	return (
@@ -377,7 +412,8 @@ function Reader({
 
 	const subpage =
 		home &&
-		(selected.startsWith("test=") ||
+		(selected.startsWith("team=") ||
+			selected.startsWith("test=") ||
 			["team", "ranking", "activities", "calendar"].includes(selected))
 			? selected
 			: "";
@@ -412,7 +448,7 @@ function Reader({
 							<button
 								type="button"
 								onClick={async () => {
-									if (window.confirm(copy("unsaved"))) {
+									if (await askDiscard()) {
 										await cache.clear();
 										queue([]);
 										reload();

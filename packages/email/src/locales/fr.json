@@ -5,5 +5,8 @@
 	"reset": "Réinitialisez votre mot de passe",
 	"deadline": "Une échéance approche",
 	"feedback": "Un commentaire est disponible",
+	"critical": "Votre calendrier de formation a changé",
+	"unread": "Notifications non lues dans votre résumé quotidien",
+	"digest": "Votre résumé quotidien de formation",
 	"note": "Consultez votre espace sécurisé pour en savoir plus. Si ce message est inattendu, ignorez-le."
 }

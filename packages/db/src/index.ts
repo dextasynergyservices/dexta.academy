@@ -1,8 +1,13 @@
-import { Pool, type PoolClient } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool, type PoolClient } from "pg";
 import * as schema from "./schema/index.js";
+
 export { schema };
 export type Transaction = PoolClient;
+const effects = new WeakMap<Transaction, Set<() => void>>();
+export function afterCommit(tx: Transaction, callback: () => void) {
+	effects.get(tx)?.add(callback);
+}
 export function connect(connectionString: string) {
 	const pool = new Pool({
 		connectionString,
@@ -16,14 +21,17 @@ export function connect(connectionString: string) {
 	async function transaction<T>(work: (tx: Transaction) => Promise<T>) {
 		const tx = await pool.connect();
 		try {
+			effects.set(tx, new Set());
 			await tx.query("begin");
 			const result = await work(tx);
 			await tx.query("commit");
+			for (const effect of effects.get(tx) ?? []) queueMicrotask(effect);
 			return result;
 		} catch (error) {
 			await tx.query("rollback");
 			throw error;
 		} finally {
+			effects.delete(tx);
 			tx.release();
 		}
 	}
