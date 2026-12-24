@@ -1,5 +1,9 @@
 # Transport inventory v1
 
+## JSON compatibility
+
+The default `application/json` response preserves published v1 object shapes, including nested list items. The Academy web client requests `Accept: application/vnd.dexta.academy.expanded+json, application/json;q=0.9` to receive additional academic, scheduling and review fields. Operations supporting this choice document both response schemas in OpenAPI and send `Vary: Accept`. Both representations use the same authorization and filtering. The request body remains standard JSON.
+
 ## P5-E05 notification stream
 
 Connect to `/api/v1/notifications/live` over WSS using the current session and configured web origin. This is a server-only stream. Application frames from the browser close with 1008. Use protocol ping/pong for liveness. An expired or revoked session closes with 4003.

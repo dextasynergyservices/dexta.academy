@@ -2,6 +2,7 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
+import { expandedJson } from "@dexta/pkg-contracts";
 import * as Sentry from "@sentry/nestjs";
 import request from "supertest";
 import { vi } from "vitest";
@@ -1608,7 +1609,10 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				.expect(200);
 			const queueInput = { scope, page: 0, filter: "all" };
 			const leadQueue = (
-				await post("reviews/queue").send(queueInput).expect(200)
+				await post("reviews/queue")
+					.set("Accept", expandedJson)
+					.send(queueInput)
+					.expect(200)
 			).body;
 			expect(leadQueue.total).toBe(1);
 			expect(leadQueue).toMatchObject({ assigned: 1, pending: 0 });
@@ -1664,7 +1668,12 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				grants: [{ scope: fixture, role: "mentor" }],
 			} as Awaited<ReturnType<SessionService["current"]>>);
 			expect(
-				(await post("reviews/queue").send(queueInput).expect(200)).body,
+				(
+					await post("reviews/queue")
+						.set("Accept", expandedJson)
+						.send(queueInput)
+						.expect(200)
+				).body,
 			).toMatchObject({ total: 0, assigned: 0, pending: 0 });
 			await inspect().expect(404);
 			learner();
@@ -2004,7 +2013,12 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				})
 				.expect(409);
 			teamMember(0);
-			const space = (await agent.get(teamPath).expect(200)).body;
+			const originalSpace = (await agent.get(teamPath).expect(200)).body;
+			expect(originalSpace).not.toHaveProperty("defenceAt");
+			expect(originalSpace).not.toHaveProperty("defenceRevision");
+			const space = (
+				await agent.get(teamPath).set("Accept", expandedJson).expect(200)
+			).body;
 			expect(space).toMatchObject({
 				defenceAt: appointment.starts,
 				defenceRevision: 4,
@@ -2299,6 +2313,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			expect(
 				(
 					await post("reviews/queue")
+						.set("Accept", expandedJson)
 						.send({ scope: reviewerScope, filter: "pending", page: 0 })
 						.expect(200)
 				).body.unverified,
@@ -2318,7 +2333,12 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			await evaluate().expect(200);
 			await evaluate().expect(409);
 			expect(
-				(await agent.get("/api/v1/defences").expect(200)).body[0],
+				(
+					await agent
+						.get("/api/v1/defences")
+						.set("Accept", expandedJson)
+						.expect(200)
+				).body[0],
 			).toMatchObject({
 				teamScore: 75,
 				scope: reviewerScope,

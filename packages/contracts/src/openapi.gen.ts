@@ -9398,13 +9398,63 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List project versions and eligible tracks and published rubrics */
+            /** @description List project versions and eligible tracks and published rubrics. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            definition: string;
+                            version: number;
+                            revision: number;
+                            /** @enum {string} */
+                            state: "draft" | "published" | "retired";
+                            body: {
+                                title: string;
+                                scenario: string;
+                                objectives: string;
+                                criteria: string;
+                                tracks: string[];
+                                milestones: string[];
+                                deliverables: {
+                                    /** @enum {string} */
+                                    type: "repository" | "deployment" | "design" | "text" | "pdf" | "image" | "source" | "rationale" | "qa" | "credits" | "disclosure";
+                                    instructions: string;
+                                    required: boolean;
+                                    /** @enum {string} */
+                                    owner: "individual" | "team";
+                                    dueRule: string;
+                                    /** Format: uuid */
+                                    track: string | null;
+                                }[];
+                                /** @enum {string} */
+                                ai: "assisted" | "guided" | "independent";
+                                /** Format: uuid */
+                                rubric: string;
+                            };
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                        tracks: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                        }[];
+                        rubrics: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            /** Format: uuid */
+                            track: string;
+                            cohort: string;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
                         archived?: number;
                         items: {
                             /** Format: uuid */
@@ -15223,13 +15273,47 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read submitted contributions with pinned rubric and shared work */
+            /** @description Read submitted contributions with pinned rubric and shared work. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        team: string;
+                        name: string;
+                        title: string;
+                        shared: {
+                            work: string;
+                            /** Format: uri */
+                            link: string;
+                            disclosure: string;
+                        };
+                        personal: {
+                            work: string;
+                            /** Format: uri */
+                            link: string;
+                            disclosure: string;
+                            defence: string;
+                        };
+                        teamScore: number | null;
+                        individualScore: number | null;
+                        defenceScore: number | null;
+                        capstone: number | null;
+                        rubric: {
+                            title: string;
+                            criteria: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                weight: number;
+                                anchors: string[];
+                            }[];
+                        };
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
                         /** Format: uuid */
                         id: string;
                         team: string;
@@ -15663,13 +15747,47 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List a cursor page of teams in managed programs */
+            /** @description List a cursor page of teams in managed programs. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: uuid */
+                        cohort: string;
+                        /** Format: uuid */
+                        version: string;
+                        title: string;
+                        cohortName: string;
+                        revision: number;
+                        mentor: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                        members: {
+                            /** Format: uuid */
+                            enrollment: string;
+                            role: string;
+                            responsibility: string;
+                            name: string;
+                            track: string;
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        opens: string;
+                        /** Format: date-time */
+                        due: string;
+                        /** Format: date-time */
+                        closes: string;
+                        /** @enum {string} */
+                        status: "scheduled" | "open" | "closed";
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
                         /** Format: date-time */
                         defenceAt?: string | null;
                         defenceRevision?: number;
@@ -16744,13 +16862,47 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read a cursor page of teams for an owned enrollment */
+            /** @description Read a cursor page of teams for an owned enrollment. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: uuid */
+                        cohort: string;
+                        /** Format: uuid */
+                        version: string;
+                        title: string;
+                        cohortName: string;
+                        revision: number;
+                        mentor: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                        members: {
+                            /** Format: uuid */
+                            enrollment: string;
+                            role: string;
+                            responsibility: string;
+                            name: string;
+                            track: string;
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        opens: string;
+                        /** Format: date-time */
+                        due: string;
+                        /** Format: date-time */
+                        closes: string;
+                        /** @enum {string} */
+                        status: "scheduled" | "open" | "closed";
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
                         /** Format: date-time */
                         defenceAt?: string | null;
                         defenceRevision?: number;
@@ -16975,13 +17127,47 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read a cursor page of assigned teams */
+            /** @description Read a cursor page of assigned teams. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: uuid */
+                        cohort: string;
+                        /** Format: uuid */
+                        version: string;
+                        title: string;
+                        cohortName: string;
+                        revision: number;
+                        mentor: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                        members: {
+                            /** Format: uuid */
+                            enrollment: string;
+                            role: string;
+                            responsibility: string;
+                            name: string;
+                            track: string;
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        opens: string;
+                        /** Format: date-time */
+                        due: string;
+                        /** Format: date-time */
+                        closes: string;
+                        /** @enum {string} */
+                        status: "scheduled" | "open" | "closed";
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
                         /** Format: date-time */
                         defenceAt?: string | null;
                         defenceRevision?: number;
@@ -17209,13 +17395,84 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read the current brief, roster, shared tasks and recent events by cursor. Pass the last task ID as taskAfter for the next 50 tasks */
+            /** @description Read the current brief, roster, shared tasks and recent events by cursor. Pass the last task ID as taskAfter for the next 50 tasks. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: uuid */
+                        cohort: string;
+                        /** Format: uuid */
+                        version: string;
+                        title: string;
+                        cohortName: string;
+                        revision: number;
+                        mentor: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                        members: {
+                            /** Format: uuid */
+                            enrollment: string;
+                            role: string;
+                            responsibility: string;
+                            name: string;
+                            track: string;
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        opens: string;
+                        /** Format: date-time */
+                        due: string;
+                        /** Format: date-time */
+                        closes: string;
+                        /** @enum {string} */
+                        status: "scheduled" | "open" | "closed";
+                        scenario: string;
+                        objectives: string;
+                        criteria: string;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                        }[];
+                        tasks: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            /** Format: uuid */
+                            owner: string;
+                            /** Format: uuid */
+                            milestone: string | null;
+                            /** Format: date-time */
+                            due: string;
+                            resource: string;
+                            revision: number;
+                            /** @enum {string} */
+                            status: "todo" | "doing" | "blocked" | "done";
+                            blocker: string;
+                            ownerName: string;
+                        }[];
+                        /** @enum {string} */
+                        viewer: "mentor" | "learner";
+                        peerTargets?: string[];
+                        events: {
+                            /** Format: uuid */
+                            id: string;
+                            actor: string;
+                            action: string;
+                            /** Format: date-time */
+                            at: string;
+                            title: string;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
                         /** Format: date-time */
                         defenceAt?: string | null;
                         defenceRevision?: number;
@@ -29230,13 +29487,40 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read assigned cohort tracks */
+            /** @description Read assigned cohort tracks. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        deadlines?: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            track: string;
+                            /** Format: date-time */
+                            due: string;
+                            task: boolean;
+                        }[];
+                        workshops?: {
+                            /** Format: uuid */
+                            id: string;
+                            cohort: string;
+                            label: string;
+                            /** Format: date */
+                            date: string;
+                        }[];
+                        scopes: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** Format: uuid */
+                            cohortId: string;
+                            canManage: boolean;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
                         deadlines?: {
                             /** Format: uuid */
                             id: string;
@@ -38397,13 +38681,33 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Filter assigned work */
+            /** @description Filter assigned work. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        rows: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            name: string;
+                            /** Format: date-time */
+                            submitted: string;
+                            reviewed: boolean;
+                            revision: number;
+                            /** Format: uuid */
+                            assignee: string | null;
+                        }[];
+                        total: number;
+                        staff: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
                         unverified?: number;
                         assigned?: number;
                         pending?: number;
@@ -38618,13 +38922,85 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Read immutable evidence in an authorized scope */
+            /** @description Read immutable evidence in an authorized scope. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        name: string;
+                        /** Format: date-time */
+                        submitted: string;
+                        reviewed: boolean;
+                        revision: number;
+                        /** Format: uuid */
+                        assignee: string | null;
+                        answers: {
+                            [key: string]: string;
+                        };
+                        questions: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            type: "single" | "multiple" | "short" | "long" | "coding" | "design" | "external" | "case" | "oral" | "practical" | "rubric";
+                            prompt: string;
+                            points: number;
+                            skill: string;
+                            choices: string[];
+                        }[];
+                        disclosure: string;
+                        earned: number;
+                        rubric: {
+                            /** Format: uuid */
+                            scope: string;
+                            /** Format: uuid */
+                            id: string;
+                            revision: number;
+                            /** Format: uuid */
+                            version: string;
+                            publish: boolean;
+                            body: {
+                                title: string;
+                                criteria: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    title: string;
+                                    weight: number;
+                                    anchors: string[];
+                                }[];
+                            };
+                        } | null;
+                        draft: {
+                            marks: {
+                                /** Format: uuid */
+                                id: string;
+                                levels: number[];
+                            }[];
+                            feedback: string;
+                            reason: string;
+                        } | null;
+                        recommendation: {
+                            marks: {
+                                /** Format: uuid */
+                                id: string;
+                                levels: number[];
+                            }[];
+                            feedback: string;
+                            reason: string;
+                        } | null;
+                        retest: boolean;
+                        history: {
+                            revision: number;
+                            reason: string;
+                            score: number;
+                            feedback: string;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
                         /** Format: uuid */
                         id: string;
                         title: string;
@@ -39305,13 +39681,68 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read released evidence and graduation gates */
+            /** @description Read released evidence and graduation gates. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        skills: string[];
+                        sources: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            skills: string[];
+                            baseline: boolean;
+                        }[];
+                        history: {
+                            /** Format: uuid */
+                            result: string;
+                            skill: string;
+                            level: number;
+                            notes: string;
+                            next: string;
+                            revision: number;
+                            /** Format: date-time */
+                            date: string;
+                            reviewer: string;
+                        }[];
+                        policy: {
+                            /** @enum {string} */
+                            kind: "policy";
+                            title: string;
+                            weights: {
+                                daily: number;
+                                assessments: number;
+                                weekly: number;
+                                capstone: number;
+                                defence: number;
+                                professionalism: number;
+                            };
+                            teamPercent: number;
+                            pass: number;
+                            defenceMinimum: number;
+                            minimumCompetency: number;
+                            workshops: number;
+                        } | null;
+                        grade: {
+                            assessments: number | null;
+                            overall: number | null;
+                            gates: ("overall" | "projects" | "capstone" | "defence" | "skills" | "attendance")[];
+                        } | null;
+                        snapshots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            date: string;
+                            assessments: number | null;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
                         publishedOverall?: number | null;
                         /** Format: uuid */
                         id: string;
@@ -39552,13 +39983,68 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List scoped competencies and released evidence */
+            /** @description List scoped competencies and released evidence. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        skills: string[];
+                        sources: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            skills: string[];
+                            baseline: boolean;
+                        }[];
+                        history: {
+                            /** Format: uuid */
+                            result: string;
+                            skill: string;
+                            level: number;
+                            notes: string;
+                            next: string;
+                            revision: number;
+                            /** Format: date-time */
+                            date: string;
+                            reviewer: string;
+                        }[];
+                        policy: {
+                            /** @enum {string} */
+                            kind: "policy";
+                            title: string;
+                            weights: {
+                                daily: number;
+                                assessments: number;
+                                weekly: number;
+                                capstone: number;
+                                defence: number;
+                                professionalism: number;
+                            };
+                            teamPercent: number;
+                            pass: number;
+                            defenceMinimum: number;
+                            minimumCompetency: number;
+                            workshops: number;
+                        } | null;
+                        grade: {
+                            assessments: number | null;
+                            overall: number | null;
+                            gates: ("overall" | "projects" | "capstone" | "defence" | "skills" | "attendance")[];
+                        } | null;
+                        snapshots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            date: string;
+                            assessments: number | null;
+                        }[];
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
                         publishedOverall?: number | null;
                         /** Format: uuid */
                         id: string;

@@ -1,8 +1,9 @@
-import { apiError } from "@dexta/pkg-contracts";
+import { apiError, expandedJson } from "@dexta/pkg-contracts";
 import {
 	applyDecorators,
 	HttpCode,
 	UnprocessableEntityException,
+	UseInterceptors,
 } from "@nestjs/common";
 import {
 	ApiBody,
@@ -15,6 +16,7 @@ import {
 } from "@nestjs/swagger";
 import type { Request } from "express";
 import { z } from "zod";
+import { negotiateJson, originalJson } from "./response-variants.js";
 
 const schema = (type: z.ZodType) =>
 	z.toJSONSchema(type, { target: "openapi-3.0" }) as Record<string, unknown>;
@@ -97,6 +99,7 @@ export function operation(
 	withId = false,
 	read = false,
 ) {
+	const original = originalJson.get(output);
 	const isPublic = scope === "invited";
 	const sensitive = !read && !isPublic;
 	return applyDecorators(
@@ -131,7 +134,18 @@ export function operation(
 		...(withId ? [ApiParam({ name: "id", format: "uuid", type: String })] : []),
 		...(!isPublic ? [ApiCookieAuth()] : []),
 		...(body ? [ApiBody({ schema: schema(body) })] : []),
-		ApiOkResponse({ description: summary, schema: schema(output) }),
+		...(original
+			? [
+					UseInterceptors(negotiateJson(original, output)),
+					ApiOkResponse({
+						description: `${summary}. Send Accept: ${expandedJson} for the expanded fields. Standard JSON is the default.`,
+						content: {
+							"application/json": { schema: schema(original) },
+							[expandedJson]: { schema: schema(output) },
+						},
+					}),
+				]
+			: [ApiOkResponse({ description: summary, schema: schema(output) })]),
 		...[400, 401, 403, 404, 409, 413, 422, 429, 500, 503].map((status) =>
 			ApiResponse({
 				status,

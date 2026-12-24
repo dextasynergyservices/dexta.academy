@@ -10,8 +10,13 @@ export * from "./identity.js";
 import createClient from "openapi-fetch";
 import type { paths } from "./openapi.gen.js";
 
+export const expandedJson = "application/vnd.dexta.academy.expanded+json";
 export function createAcademyClient(baseUrl: string) {
-	return createClient<paths>({ baseUrl, credentials: "include" });
+	return createClient<paths>({
+		baseUrl,
+		credentials: "include",
+		headers: { Accept: `${expandedJson}, application/json;q=0.9` },
+	});
 }
 export const errorCodes = [
 	"INVALID_INPUT",
@@ -42,8 +47,8 @@ export * from "./defence.js";
 export * from "./discussions.js";
 export * from "./notifications.js";
 export type { operations, paths } from "./openapi.gen.js";
+export * from "./outcomes.js";
 export * from "./projects.js";
+export * from "./reporting.js";
 export * from "./teams.js";
 export * from "./workshops.js";
-export * from "./outcomes.js";
-export * from "./reporting.js";
