@@ -28,6 +28,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { CursorPager, usePageSize } from "../pagination";
 import { address } from "../shell/navigation";
 import { Loading, Problem } from "../shell/states";
 import "./catalogue.css";
@@ -58,6 +59,7 @@ function Directory({
 	const { t: s } = useTranslation("shell");
 	const [search, setSearch] = useState("");
 	const [status, filter] = useState<Status>("all");
+	const [size, resize] = usePageSize();
 	const [history, move] = useState<string[]>([]);
 	const [page, show] = useState<Page>();
 	const [parent, select] = useState<CatalogueItem>();
@@ -75,7 +77,7 @@ function Directory({
 	useEffect(() => {
 		const controller = new AbortController();
 		const signal = controller.signal;
-		const query = { after, status, q: search.trim() };
+		const query = { size, after, status, q: search.trim() };
 		async function load() {
 			busy(true);
 			fail(undefined);
@@ -122,7 +124,7 @@ function Directory({
 			clearTimeout(timer);
 			controller.abort();
 		};
-	}, [program, track, after, status, search, version]);
+	}, [program, track, size, after, status, search, version]);
 	const refresh = () => reload((v) => v + 1);
 	if (failure) return <Problem state={failure} retry={refresh} />;
 	if (!page && !item) return <Loading />;
@@ -459,27 +461,14 @@ function Directory({
 							</div>
 						)}
 					</div>
-					{(history.length > 0 || page.next) && (
-						<div className="cat-head">
-							<button
-								type="button"
-								disabled={!after || loading}
-								onClick={() => move(history.slice(0, -1))}
-							>
-								<ArrowLeft size={17} />
-								{t("previous")}
-							</button>
-							<small>{t("page", { page: history.length + 1 })}</small>
-							<button
-								type="button"
-								disabled={!page.next || loading}
-								onClick={() => page.next && move([...history, page.next])}
-							>
-								{t("next")}
-								<ArrowRight size={17} />
-							</button>
-						</div>
-					)}
+					<CursorPager
+						history={history}
+						move={move}
+						size={size}
+						resize={resize}
+						next={page.next}
+						busy={loading}
+					/>
 				</>
 			)}
 			{mode && (

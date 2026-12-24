@@ -9,6 +9,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { useLocalPage } from "../pagination";
 import { useRead, useWrite } from "./data";
 
 export function Pairing({
@@ -32,11 +33,34 @@ export function Pairing({
 	);
 	const options = useRead(
 		version && cohort + version,
-		(signal) =>
-			api.GET("/api/v1/teams/options", {
-				params: { query: { cohort, version } },
-				signal,
-			}),
+		async (signal) => {
+			const learners: TeamCandidates["learners"] = [];
+			let after: string | undefined;
+			for (;;) {
+				const result = await api.GET("/api/v1/teams/options", {
+					params: { query: { cohort, version, after, take: 50 } },
+					signal,
+				});
+				if (!result.data) return result;
+				const batch = teamCandidates.parse(result.data);
+				learners.push(...batch.learners);
+				if (batch.learners.length < 50)
+					return {
+						response: result.response,
+						data: {
+							...batch,
+							learners: learners.sort(
+								(a, b) =>
+									a.track.localeCompare(b.track) ||
+									a.name.localeCompare(b.name),
+							),
+						},
+					};
+				const next = batch.learners.at(-1)?.id;
+				if (next === after) throw Error();
+				after = next;
+			}
+		},
 		teamCandidates,
 	);
 	const program = plan.data?.cohorts.find((c) => c.id === cohort)?.program;
@@ -159,6 +183,14 @@ function Members({
 		(m) => !members.some((x) => x.enrollment === m.enrollment),
 	);
 	const tracks = [...new Set(learners.map((x) => x.track))];
+	const [term, search] = useState("");
+	const candidates = useLocalPage(
+		learners.filter((x) =>
+			`${x.name} ${x.track}`.toLowerCase().includes(term.trim().toLowerCase()),
+		),
+		term,
+	);
+	const { t: shared } = useTranslation("shell");
 	const write = useWrite(save);
 	const exception = members.length < 3 || members.length > 5;
 	return (
@@ -225,67 +257,77 @@ function Members({
 				</p>
 				{t("size")}
 			</div>
-			{tracks.map((track) => (
-				<fieldset key={track}>
-					<legend>{track}</legend>
-					{learners
-						.filter((x) => x.track === track)
-						.map((x) => {
-							const item = members.find((m) => m.enrollment === x.id);
-							const taken = !!x.assigned && x.assigned !== team?.id;
-							return (
-								<div key={x.id}>
-									<label className="tm-check">
-										<input
-											type="checkbox"
-											checked={!!item}
-											disabled={taken}
-											onChange={() =>
-												change(
-													item
-														? members.filter((m) => m !== item)
-														: [
-																...members,
-																{
-																	enrollment: x.id,
-																	role: x.track,
-																	responsibility: "",
-																},
-															],
-												)
-											}
-										/>
-										{x.name}
-										{taken && ` · ${t("taken")}`}
-									</label>
-									{item && (
-										<div className="tm-pair">
-											{(["role", "responsibility"] as const).map((k) => (
-												<label key={k}>
-													{t(k)}
-													<input
-														required
-														maxLength={160}
-														value={item[k]}
-														onChange={(e) =>
-															change(
-																members.map((m) =>
-																	m === item
-																		? { ...m, [k]: e.target.value }
-																		: m,
-																),
-															)
-														}
-													/>
-												</label>
-											))}
-										</div>
-									)}
-								</div>
-							);
-						})}
-				</fieldset>
-			))}
+			<input
+				type="search"
+				value={term}
+				aria-label={shared("candidateSearch")}
+				placeholder={shared("candidateSearch")}
+				onChange={(e) => search(e.target.value)}
+			/>
+			{tracks
+				.filter((track) => candidates.rows?.some((x) => x.track === track))
+				.map((track) => (
+					<fieldset key={track}>
+						<legend>{track}</legend>
+						{candidates.rows
+							?.filter((x) => x.track === track)
+							.map((x) => {
+								const item = members.find((m) => m.enrollment === x.id);
+								const taken = !!x.assigned && x.assigned !== team?.id;
+								return (
+									<div key={x.id}>
+										<label className="tm-check">
+											<input
+												type="checkbox"
+												checked={!!item}
+												disabled={taken}
+												onChange={() =>
+													change(
+														item
+															? members.filter((m) => m !== item)
+															: [
+																	...members,
+																	{
+																		enrollment: x.id,
+																		role: x.track,
+																		responsibility: "",
+																	},
+																],
+													)
+												}
+											/>
+											{x.name}
+											{taken && ` · ${t("taken")}`}
+										</label>
+										{item && (
+											<div className="tm-pair">
+												{(["role", "responsibility"] as const).map((k) => (
+													<label key={k}>
+														{t(k)}
+														<input
+															required
+															maxLength={160}
+															value={item[k]}
+															onChange={(e) =>
+																change(
+																	members.map((m) =>
+																		m === item
+																			? { ...m, [k]: e.target.value }
+																			: m,
+																	),
+																)
+															}
+														/>
+													</label>
+												))}
+											</div>
+										)}
+									</div>
+								);
+							})}
+					</fieldset>
+				))}
+			{candidates.controls}
 			{!!removed?.length && (
 				<label>
 					{removed.map((x) => x.name).join(", ")} · {t("handoff")}

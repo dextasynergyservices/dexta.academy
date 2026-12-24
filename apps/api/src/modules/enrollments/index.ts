@@ -1,3 +1,4 @@
+export { detectLocalSupport } from "./reporting.js";
 import { ConflictException } from "@nestjs/common";
 import type { Transaction } from "@dexta/pkg-db";
 import { record } from "../../database.js";

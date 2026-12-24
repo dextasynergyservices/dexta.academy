@@ -31,6 +31,8 @@ import {
 	Download,
 	Notices,
 } from "../discussions/sharing";
+import { useLocalPage } from "../pagination";
+import { ScopePicker } from "../shell/track-picker";
 import { useRead } from "../teams/data";
 import { Composer, MessageText } from "./composer";
 import { type Memory, useChat } from "./use-chat";
@@ -111,6 +113,8 @@ export default function Community({
 			.toLocaleLowerCase()
 			.includes(term),
 	);
+	const directory = useLocalPage(visibleRooms, JSON.stringify([term, track]));
+	const pageRooms = directory.rows ?? [];
 	const selected = target
 		? rooms.find((x) => x.id === target)
 		: wide
@@ -185,6 +189,22 @@ export default function Community({
 	};
 	return (
 		<section ref={frame} className="chat-page flow" data-room={!!target}>
+			<ScopePicker
+				label={t("study")}
+				all={t("select")}
+				options={(list.data ?? [])
+					.filter((x) => x.kind === "track")
+					.map((x) => ({
+						id: x.id.split(":")[1],
+						name: `${x.context} · ${x.title}`,
+					}))}
+				value={track ?? ""}
+				choose={(id) => {
+					expand(id);
+					if (kind === "course" || kind === "lesson")
+						void navigate({ to: ".", hash: "" });
+				}}
+			/>
 			<div className="chat-heading">
 				<h1>
 					{t(
@@ -229,45 +249,24 @@ export default function Community({
 						<p role="status">{t("noRooms")}</p>
 					)}
 					{list.data && !rooms.length && <p>{t("empty")}</p>}
-					{visibleRooms
+					{pageRooms
 						.filter(
 							(x) =>
 								x.kind !== "dm" && x.kind !== "course" && x.kind !== "lesson",
 						)
 						.map(render)}
-					{list.data?.some((x) => x.kind === "track") && (
-						<label>
-							{t("study")}
-							<select
-								value={track ?? ""}
-								onChange={(e) => {
-									expand(e.target.value);
-									if (kind === "course" || kind === "lesson")
-										void navigate({ to: ".", hash: "" });
-								}}
-							>
-								<option value="">{t("select")}</option>
-								{list.data
-									.filter((x) => x.kind === "track")
-									.map((x) => (
-										<option value={x.id.split(":")[1]} key={x.id}>
-											{x.title} · {x.context}
-										</option>
-									))}
-							</select>
-						</label>
-					)}
 					{study.state}
 					{study.data?.length === 0 && <p>{t("empty")}</p>}
-					{visibleRooms
+					{pageRooms
 						.filter((x) => x.kind === "course" || x.kind === "lesson")
 						.map(render)}
-					{visibleRooms.some((x) => x.kind === "dm") && (
+					{pageRooms.some((x) => x.kind === "dm") && (
 						<>
 							<h2 className="qa-label">{d("direct")}</h2>
-							{visibleRooms.filter((x) => x.kind === "dm").map(render)}
+							{pageRooms.filter((x) => x.kind === "dm").map(render)}
 						</>
 					)}
+					{directory.controls}
 				</nav>
 				{selected ? (
 					selected.kind === "lesson" || selected.kind === "course" ? (

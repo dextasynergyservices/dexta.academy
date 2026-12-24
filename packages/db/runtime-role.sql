@@ -57,3 +57,15 @@ GRANT SELECT, INSERT, UPDATE(moderator,decision,reason,decided_at) ON peer_obser
 
 -- Recent operational activity. The runtime cannot read reasons, actors, targets or change payloads.
 GRANT SELECT (scope_id,action,created_at) ON audit_events TO dexta_runtime;
+GRANT SELECT, INSERT, UPDATE(title, starts_at, ends_at, facilitator, location, remote, agenda, cancelled, revision) ON workshops TO dexta_runtime;
+GRANT SELECT, INSERT ON workshop_tracks TO dexta_runtime;
+GRANT SELECT, INSERT, UPDATE(status,evidence,checked_in_at,confirmed_by,recorded_by,recorded_at,revision) ON workshop_attendance TO dexta_runtime;
+GRANT UPDATE(retrospective) ON workshop_attendance TO dexta_runtime;
+GRANT SELECT, INSERT, UPDATE(body,revision,updated_at) ON workshop_reflections TO dexta_runtime;
+GRANT UPDATE(summary,assignment_id,followup_revision) ON workshop_tracks TO dexta_runtime;
+GRANT SELECT,INSERT,UPDATE ON learner_metrics,support_cases,support_pauses TO dexta_runtime;
+GRANT SELECT ON academic_audit_history TO dexta_runtime;
+GRANT SELECT,INSERT ON outcome_reviews,graduation_decisions,talent_cases,talent_timelines,talent_reviews,webhook_deliveries TO dexta_runtime;
+GRANT SELECT,INSERT,UPDATE(revoked_at,revoked_by,reason) ON certificates TO dexta_runtime;
+GRANT SELECT ON repository_bindings TO dexta_runtime;
+GRANT SELECT,INSERT,UPDATE ON job_runs TO dexta_runtime;

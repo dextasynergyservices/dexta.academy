@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pageSize } from "./pagination.js";
 export const enrollmentState = z.enum([
 	"active",
 	"suspended",
@@ -44,14 +45,16 @@ export const enroll = z.strictObject({
 	reason: z.string().trim().min(3).max(500),
 });
 export const rosterQuery = z.strictObject({
+	attention: z.enum(["delayed", "blocked", "awaiting"]).optional(),
 	scope: z.uuid().optional(),
 	q: z.string().trim().max(100).optional(),
 	state: enrollmentState.optional(),
+	size: pageSize.optional(),
 	after: z.uuid().optional(),
 });
 export const rosterExport = rosterQuery
-	.omit({ after: true })
-	.extend({ scope: z.uuid() });
+	.omit({ after: true, attention: true, size: true })
+	.extend({ scope: z.uuid(), support: z.enum(["open", "paused"]).optional() });
 export const rosterCsv = z.strictObject({ csv: z.string() });
 export const rosterRow = z.strictObject({
 	day: z.number().int().optional(),
@@ -78,6 +81,30 @@ export const rosterRow = z.strictObject({
 export const projectTotals = z.strictObject({
 	total: z.number().int().nonnegative(),
 	reviewed: z.number().int().nonnegative(),
+});
+const previewRow = rosterRow.pick({
+	id: true,
+	scope: true,
+	name: true,
+	track: true,
+	summary: true,
+});
+export const staffTotals = z.strictObject({
+	academy: z
+		.strictObject({
+			learners: z.number().int(),
+			cohorts: z.number().int(),
+			pending: z.number().int(),
+			reviews: z.array(previewRow),
+			support: z.array(previewRow),
+		})
+		.optional(),
+	measured: z.number().int().nonnegative(),
+	average: z.number().nullable(),
+	checks: z.number().int().nonnegative(),
+	attention: z.number().int().nonnegative(),
+	total: z.number().int().nonnegative(),
+	tracks: z.number().int().nonnegative(),
 });
 export const roster = z.strictObject({
 	activity: z
@@ -109,6 +136,7 @@ export const staffList = z.strictObject({
 			z.strictObject({
 				id: z.uuid(),
 				cohort: z.string(),
+				scope: z.uuid().optional(),
 				label: z.string(),
 				date: z.iso.date(),
 			}),

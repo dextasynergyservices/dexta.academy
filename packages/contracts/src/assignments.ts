@@ -22,6 +22,9 @@ export const evidenceItem = z.strictObject({
 	value: z.string().trim().max(4000),
 	sha: z.string().trim().max(40),
 });
+export const repositoryStatus = z.array(
+	z.strictObject({ position: z.number().int(), observed: z.boolean() }),
+);
 export const projectEvidence = z.strictObject({
 	items: z.array(evidenceItem).max(40),
 	reflection: z.string().trim().max(3000),

@@ -18,7 +18,8 @@ import { wat } from "./calendar";
 import { LessonSession } from "./lesson";
 import Challenges from "./projects";
 import { rememberLesson, resumeLesson } from "./resume";
-import { Study, TrackPicker } from "./study";
+import { Study } from "./study";
+import { TrackPicker } from "../shell/track-picker";
 import "../programs/catalogue.css";
 import "./learning.css";
 
@@ -127,6 +128,7 @@ export default function Learning({
 		);
 	const picker = (
 		<TrackPicker
+			label={t("chooseTrack")}
 			paths={paths}
 			current={current}
 			online={connected}
@@ -167,7 +169,17 @@ export default function Learning({
 				<MyProfile
 					name={name}
 					context={`${current.track} · ${current.cohort}`}
-					picker={paths.length > 1 ? picker : null}
+					picker={
+						paths.length > 1 ? (
+							<div className="study-top">
+								<div className="study-kicker">
+									<i />
+									{current.cohort}
+								</div>
+								{picker}
+							</div>
+						) : null
+					}
 					preferences={preferences}
 					key={current.id + current.version}
 					version={current.version}

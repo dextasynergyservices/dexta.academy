@@ -16,6 +16,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { askDiscard } from "@/components/ui/discard";
 import { api } from "@/lib/api";
 import { PrivateFiles } from "../identity/files";
+import { useLocalPage } from "../pagination";
+import { ScopePicker } from "../shell/track-picker";
 import { Briefs } from "./briefs";
 import { Editor, empty, Preview } from "./editor";
 import "../programs/catalogue.css";
@@ -89,25 +91,13 @@ function Picker({
 	}, [parent, after]);
 	return (
 		<div>
-			<label>
-				{t(parent ? "track" : "program")}
-				<select
-					value={selected}
-					onChange={(e) => {
-						if (e.target.value !== selected) choose(e.target.value);
-					}}
-				>
-					{selected && !items.some((i) => i.id === selected) && (
-						<option value={selected}>{t("select")}</option>
-					)}
-					<option value="">{t("select")}</option>
-					{items.map((i) => (
-						<option key={i.id} value={i.id}>
-							{i.name}
-						</option>
-					))}
-				</select>
-			</label>
+			<ScopePicker
+				label={t(parent ? "track" : "program")}
+				options={items}
+				choose={choose}
+				value={selected}
+				inline
+			/>
 			{next && (
 				<button type="button" onClick={() => move(next)}>
 					{t("more")}
@@ -141,7 +131,7 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 	const [dirty, mark] = useState(false);
 	const [query, search] = useState("");
 	const [page, list] = useState<ReturnType<typeof versionPage.parse>>();
-	const [after, more] = useState<string>();
+
 	useBlocker({
 		disabled: !dirty,
 		enableBeforeUnload: dirty,
@@ -150,27 +140,31 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 	useEffect(() => {
 		if (!track || mode) return;
 		const ctrl = new AbortController();
-		api
-			.GET("/api/v1/versions", {
-				params: { query: { trackId: track, kind, after } },
-				signal: ctrl.signal,
-			})
-			.then((r) => {
+		// Version comparison and the course editor need the full set of lightweight headings.
+		async function loadVersions() {
+			let after: string | undefined;
+			const items: ReturnType<typeof versionPage.parse>["items"] = [];
+			do {
+				const r = await api.GET("/api/v1/versions", {
+					params: { query: { trackId: track, kind, after, size: "50" } },
+					signal: ctrl.signal,
+				});
 				if (ctrl.signal.aborted) return;
-				const p = versionPage.parse(r.data);
-				list((old) =>
-					after && old ? { ...p, items: [...old.items, ...p.items] } : p,
-				);
-			})
-			.catch(() => {
-				if (!ctrl.signal.aborted) fail("fail");
-			});
+				const batch = versionPage.parse(r.data);
+				items.push(...batch.items);
+				after = batch.next ?? undefined;
+			} while (after);
+			list({ items, next: null });
+		}
+		void loadVersions().catch(() => {
+			if (!ctrl.signal.aborted) fail("fail");
+		});
 		return () => ctrl.abort();
-	}, [track, kind, mode, after]);
+	}, [track, kind, mode]);
 	function reset() {
 		setEdition(undefined);
 		list(undefined);
-		more(undefined);
+
 		fail(undefined);
 		search("");
 	}
@@ -325,11 +319,38 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 	const filtered = page?.items.filter((entry) =>
 		entry.title.toLowerCase().includes(query.toLowerCase()),
 	);
+	const versions = useLocalPage(filtered, JSON.stringify([track, kind, query]));
 	const briefProgram = params.get("briefs");
 	if (briefProgram) return <Briefs key={briefProgram} program={briefProgram} />;
 	return (
 		<section className="flow catalogue author">
 			<div hidden={mode}>
+				<div className="author-picks content-pickers">
+					<Picker
+						selected={program}
+						choose={(id) => {
+							parent(id);
+							choose("");
+							reset();
+						}}
+					/>
+					{program && (
+						<Picker
+							selected={track}
+							key={program}
+							parent={program}
+							choose={(id) => {
+								choose(id);
+								reset();
+							}}
+						/>
+					)}
+					{active && (
+						<span className="list-pill">
+							{t(active.state)} v{active.revision}
+						</span>
+					)}
+				</div>
 				<div className="cat-head content-title">
 					<div className="cat-title">
 						<span className="staff-caption">{s(lead ? "lead" : "admin")}</span>
@@ -479,32 +500,6 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 						</form>
 					</DialogContent>
 				</Dialog>
-				<div className="author-picks content-pickers">
-					<Picker
-						selected={program}
-						choose={(id) => {
-							parent(id);
-							choose("");
-							reset();
-						}}
-					/>
-					{program && (
-						<Picker
-							selected={track}
-							key={program}
-							parent={program}
-							choose={(id) => {
-								choose(id);
-								reset();
-							}}
-						/>
-					)}
-					{active && (
-						<span className="list-pill">
-							{t(active.state)} v{active.revision}
-						</span>
-					)}
-				</div>
 			</div>
 			{!mode && track && (
 				<>
@@ -596,7 +591,7 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 								onChange={(e) => search(e.target.value)}
 							/>
 							<div className="cat-list">
-								{filtered?.map((row) => (
+								{versions.rows?.map((row) => (
 									<button
 										className="cat-row w-full text-left"
 										type="button"
@@ -622,14 +617,7 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 									<p className="cat-empty">{t("empty")}</p>
 								)}
 							</div>
-							{page?.next && (
-								<button
-									type="button"
-									onClick={() => more(page.next ?? undefined)}
-								>
-									{t("more")}
-								</button>
-							)}
+							{versions.controls}
 						</div>
 					</details>
 				</>

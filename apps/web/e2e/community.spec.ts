@@ -29,9 +29,16 @@ for (const theme of ["light", "dark"])
 					at: new Date().toISOString(),
 					body: "Review the registration flow",
 					clientMessageId: crypto.randomUUID(),
-					cursor: 1,
+					cursor: 2,
 					reply: null,
 					quote: null,
+				};
+				const earlier = {
+					...first,
+					id: crypto.randomUUID(),
+					clientMessageId: crypto.randomUUID(),
+					cursor: 1,
+					body: "Earlier discussion",
 				};
 				const items = [first];
 				let reads = 0,
@@ -91,13 +98,15 @@ for (const theme of ["light", "dark"])
 						]);
 					if (path.endsWith("/messages")) {
 						const cursor = Number(url.searchParams.get("cursor"));
-						if (url.searchParams.get("direction") === "after" && cursor === 1)
+						if (url.searchParams.get("direction") === "before" && cursor === 2)
+							return json({ items: [earlier], more: false });
+						if (url.searchParams.get("direction") === "after" && cursor === 2)
 							recovered = true;
 						return json({
 							items: items.filter(
 								(x) => path.includes(x.channelId) && x.cursor > cursor,
 							),
-							more: false,
+							more: !cursor && path.includes(team),
 						});
 					}
 					if (path.endsWith("/read-markers")) {
@@ -116,7 +125,7 @@ for (const theme of ["light", "dark"])
 								JSON.stringify({ v: 1, channelId: frame.channelId, ...data }),
 							);
 						if (frame.event === "subscribe") {
-							emit({ event: "subscribed", cursor: items.length });
+							emit({ event: "subscribed", cursor: items.length + 1 });
 							return;
 						}
 						if (frame.event !== "message.send") return;
@@ -126,7 +135,7 @@ for (const theme of ["light", "dark"])
 							id: crypto.randomUUID(),
 							author: id,
 							name,
-							cursor: items.length + 1,
+							cursor: items.length + 2,
 							quote: frame.data.reply === first.id ? first.body : null,
 						};
 						items.push(message);
@@ -197,6 +206,16 @@ for (const theme of ["light", "dark"])
 				await expect(
 					page.getByRole("link", { name: "https://example.invalid/demo" }),
 				).toHaveAttribute("rel", /noreferrer/);
+				await page.getByRole("button", { name: "Earlier messages" }).click();
+				await expect(page.getByText(earlier.body, { exact: true })).toHaveCount(
+					1,
+				);
+				await expect(
+					page.getByRole("button", { name: "Earlier messages" }),
+				).toHaveCount(0);
+				await expect(
+					page.getByText("My first reply", { exact: true }),
+				).toHaveCount(1);
 				await field.fill("Unsent draft");
 				await checkLayout(page, `chat-${theme}`);
 				await page.getByRole("link", { name: "Back to channels" }).click();

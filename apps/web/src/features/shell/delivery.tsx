@@ -14,6 +14,8 @@ import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { Agenda } from "../learning/agenda";
 import { displayDate } from "../learning/month";
+import { Workshops } from "../learning/workshops";
+import { ScopePicker } from "../shell/track-picker";
 import { address, type Role } from "./navigation";
 import { Loading, Problem } from "./states";
 
@@ -82,42 +84,69 @@ export function Delivery({
 	}
 	const options = staff.scopes.filter((s) => s.canManage);
 	return (
-		<section className="dashboard-block">
-			<div className="between">
-				<h2>{t(role === "admin" ? "upcomingList" : "releasesList")}</h2>
-				{role === "admin" && (
-					<Link
-						className="jump-link"
-						to={address(role, "calendar")}
-						hash={scope ? `scope=${scope}` : ""}
-					>
-						{t("manageVersion")}
-					</Link>
-				)}
-			</div>
-			<div className="dashboard-list">
-				{scope ? (
-					<>
-						{options.length > 1 && (
-							<select
-								aria-label={t("chooseGroup")}
-								value={scope}
-								onChange={(e) => select(e.target.value)}
-							>
-								{options.map((s) => (
-									<option key={s.id} value={s.id}>
-										{s.name}
-									</option>
-								))}
-							</select>
-						)}
+		<>
+			<section className="dashboard-block">
+				<div className="between">
+					<ScopePicker
+						label={t("chooseGroup")}
+						options={options}
+						value={scope}
+						choose={select}
+						caption={t(role === "admin" ? "upcomingList" : "releasesList")}
+					/>
+					<h2>{t(role === "admin" ? "upcomingList" : "releasesList")}</h2>
+					{role === "admin" && (
+						<Link
+							className="jump-link"
+							to={address(role, "calendar")}
+							hash={scope ? `scope=${scope}` : ""}
+						>
+							{t("manageVersion")}
+						</Link>
+					)}
+				</div>
+				<div className="dashboard-list">
+					{scope ? (
 						<Releases key={scope} scope={scope} role={role} />
-					</>
-				) : (
-					<p>{t("releaseNone")}</p>
-				)}
-			</div>
-		</section>
+					) : (
+						<p>{t("releaseNone")}</p>
+					)}
+				</div>
+			</section>
+			{role === "admin" && (
+				<section className="dashboard-block">
+					<div className="between">
+						<h2>{t("workshops")}</h2>
+						<Link to={address("admin", "calendar")}>{t("calendar")}</Link>
+					</div>
+					<div className="dashboard-list">
+						{!staff.workshops?.length && <p>{t("noSession")}</p>}
+						{staff.workshops?.slice(0, 3).map((w) => (
+							<Link
+								className="dashboard-item"
+								key={w.id}
+								hash={w.scope ? `scope=${w.scope}` : ""}
+								to={address("admin", "calendar")}
+							>
+								<span className="item-symbol">
+									<CalendarDays size={18} />
+								</span>
+								<span className="item-copy">
+									<strong>{w.label}</strong>
+									<small>
+										{w.cohort} ·{" "}
+										{displayDate(w.date, i18n.language, {
+											dateStyle: "medium",
+										})}
+									</small>
+								</span>
+								<ArrowUpRight size={16} />
+							</Link>
+						))}
+					</div>
+				</section>
+			)}
+		</>
 	);
 }
 function Releases({ scope, role }: { scope: string; role: Role }) {
@@ -219,8 +248,12 @@ function Releases({ scope, role }: { scope: string; role: Role }) {
 		<p>{t("releaseNone")}</p>
 	);
 }
+
 function WorkshopAgenda({ staff }: { staff: Staff }) {
 	const { t } = useTranslation("shell");
+	const { t: l } = useTranslation("learning");
+	const [trackId, select] = useState(staff.scopes[0]?.id);
+	const selected = staff.scopes.find((x) => x.id === trackId);
 	const [restricted, restrict] = useState(false);
 	if (restricted)
 		return (
@@ -234,25 +267,43 @@ function WorkshopAgenda({ staff }: { staff: Staff }) {
 			</section>
 		);
 	return (
-		<Agenda
-			entries={[
-				...(staff.workshops ?? []).map((w) => ({
-					id: w.id,
-					title: w.label,
-					date: w.date,
-					context: w.cohort,
-					type: "inPerson" as const,
-				})),
-				...(staff.deadlines ?? []).map((d) => ({
-					id: d.id,
-					title: d.title,
-					date: d.due,
-					context: d.track,
-					type: d.task ? ("task" as const) : ("assessment" as const),
-					open: () => restrict(true),
-				})),
-			]}
-		/>
+		<>
+			<ScopePicker
+				label={l("attTrack")}
+				options={staff.scopes}
+				value={trackId ?? ""}
+				choose={select}
+			/>
+			{selected && (
+				<section className="flow desk">
+					<h1>{t("workshops")}</h1>
+					<Workshops
+						key={selected.id}
+						track={{ ...selected, canManage: false }}
+						tracks={staff.scopes}
+					/>
+				</section>
+			)}
+			<Agenda
+				entries={[
+					...(staff.workshops ?? []).map((w) => ({
+						id: w.id,
+						title: w.label,
+						date: w.date,
+						context: w.cohort,
+						type: "inPerson" as const,
+					})),
+					...(staff.deadlines ?? []).map((d) => ({
+						id: d.id,
+						title: d.title,
+						date: d.due,
+						context: d.track,
+						type: d.task ? ("task" as const) : ("assessment" as const),
+						open: () => restrict(true),
+					})),
+				]}
+			/>
+		</>
 	);
 }
 export function MentorPanels() {

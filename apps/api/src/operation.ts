@@ -40,6 +40,54 @@ export function input<T extends z.ZodType>(
 export function requestId(req: Request) {
 	return String(req.id);
 }
+function pagination(id: string) {
+	if (
+		[
+			"listAccess",
+			"listPrograms",
+			"listProjects",
+			"listTracks",
+			"listCohorts",
+			"listEnrollments",
+			"listVersions",
+			"attendanceRoster",
+			"cohortDashboard",
+			"academicHistory",
+			"candidatePage",
+			"discussionAnswers",
+		].includes(id)
+	)
+		return " Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.";
+	if (["notificationInbox", "discussionThreads"].includes(id))
+		return " Use next as before. Keep the same filters and size (10, 20 or 50) until next is null.";
+	if (["queue", "reviewOversight"].includes(id))
+		return " Send the last displayed attempt ID as after with the same filters, order and size. Page indices start at zero.";
+	if (
+		[
+			"listFiles",
+			"projectTargets",
+			"projectPublications",
+			"projectReviews",
+			"assignedDefenceSessions",
+			"listDefences",
+			"manageTeams",
+			"teamCandidates",
+			"learnerTeams",
+			"mentorTeams",
+			"teamWorkspace",
+			"peerObservations",
+			"moderationQueue",
+			"chatFiles",
+			"communityAnnouncements",
+		].includes(id)
+	)
+		return " Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.";
+	if (id === "availableReviewers")
+		return " Pass the last reviewer ID as after. Stop on a short page.";
+	if (id === "messageHistory")
+		return " Continue from the first or last message position while more is true.";
+	return " No pagination.";
+}
 export function operation(
 	id: string,
 	summary: string,
@@ -64,17 +112,8 @@ export function operation(
 				(read
 					? "Read only."
 					: "Changes require exact browser origin and explicit intent. Refresh state before retrying.") +
-				([
-					"listAccess",
-					"listPrograms",
-					"listProjects",
-					"listTracks",
-					"listCohorts",
-					"listEnrollments",
-					"listVersions",
-				].includes(id)
-					? " Rate limited. Pass next as after for the next 20 records."
-					: " Rate limited. No pagination."),
+				" Rate limited." +
+				pagination(id),
 		}),
 		ApiExtension("x-required-permissions", isPublic ? [] : [scope]),
 		ApiExtension("x-resource-scope", scope),

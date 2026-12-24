@@ -1,0 +1,60 @@
+.list-pager {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.6rem;
+	flex-wrap: wrap;
+	padding-block: 1rem 0.5rem;
+	border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+	width: 100%;
+	grid-column: 1 / -1;
+	container-type: inline-size;
+	font-size: 0.875rem;
+}
+.list-pager.list-pager :is(label, div, button) {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-direction: row;
+	width: auto;
+	margin: 0;
+}
+.list-pager.list-pager :is(button, select) {
+	min-height: 44px;
+	min-width: 44px;
+	width: auto;
+	justify-content: center;
+	padding: 0.45rem 0.65rem;
+	border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+	border-radius: 0.75rem;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+}
+.list-pager select option {
+	background: Canvas;
+	color: CanvasText;
+}
+.list-pager small {
+	white-space: nowrap;
+	font: inherit;
+	font-variant-numeric: tabular-nums;
+}
+.list-pager button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+.list-pager button:enabled:hover {
+	background: color-mix(in srgb, currentColor 8%, transparent);
+}
+@container (max-width: 560px) {
+	.list-pager button span {
+		display: none;
+	}
+}
+@container (max-width: 380px) {
+	.list-pager.list-pager :is(label, div) {
+		width: 100%;
+		justify-content: space-between;
+	}
+}

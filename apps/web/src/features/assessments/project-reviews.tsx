@@ -1,11 +1,68 @@
-import { reviewWork } from "@dexta/pkg-contracts";
+import {
+	repositoryStatus,
+	reviewWork,
+	validEvidence,
+} from "@dexta/pkg-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { useListWindow } from "../pagination";
 import { Comparison, Decision } from "./project-decision";
 import { ReviewRow } from "./queue";
 
+function RepositoryCheck({
+	id,
+	position,
+	lead,
+}: {
+	id: string;
+	position: number;
+	lead: boolean;
+}) {
+	const { t } = useTranslation("assessments");
+	const [status, set] = useState<
+		"loading" | "observedCommit" | "missingCommit" | "error"
+	>();
+	return (
+		<>
+			<button
+				type="button"
+				disabled={status === "loading"}
+				onClick={async () => {
+					set("loading");
+					try {
+						const r = await api.GET("/api/v1/submissions/{id}/repository", {
+							params: {
+								path: { id },
+								query: { role: lead ? "lead" : "mentor" },
+							},
+							cache: "no-store",
+							signal: AbortSignal.timeout(15000),
+						});
+						if (!r.data) throw Error();
+						set(
+							repositoryStatus
+								.parse(r.data)
+								.some((x) => x.position === position && x.observed)
+								? "observedCommit"
+								: "missingCommit",
+						);
+					} catch {
+						set("error");
+					}
+				}}
+			>
+				{t("checkCommit")}
+			</button>
+			{status && (
+				<small role="status">
+					{t(status === "error" ? "metadataError" : status)}
+				</small>
+			)}
+		</>
+	);
+}
 type Review = ReturnType<typeof reviewWork.parse>[number];
 export function ProjectReviews({
 	scope,
@@ -16,9 +73,12 @@ export function ProjectReviews({
 	lead: boolean;
 	empty: boolean;
 }) {
-	const { t: decision } = useTranslation("decisions");
+	// The decision form uses the teams write states. Load them before opening the drawer.
+	const { t: decision } = useTranslation(["decisions", "teams"]);
 	const { t } = useTranslation("content");
 	const { t: a } = useTranslation("assessments");
+	const pager = useListWindow(scope);
+	const { after, take } = pager.query;
 	const [items, set] = useState<Review[]>();
 	const [item, inspect] = useState<Review>();
 	const [error, fail] = useState(false);
@@ -37,7 +97,7 @@ export function ProjectReviews({
 					? "/api/v1/project-publications/{id}"
 					: "/api/v1/project-reviews/{id}",
 				{
-					params: { path: { id: scope } },
+					params: { path: { id: scope }, query: { after, take } },
 					signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]),
 					cache: attempt ? "reload" : "no-store",
 				},
@@ -49,7 +109,7 @@ export function ProjectReviews({
 				if (!ctrl.signal.aborted) fail(true);
 			});
 		return () => ctrl.abort();
-	}, [scope, attempt, lead]);
+	}, [scope, attempt, lead, after, take]);
 	async function action(file?: string) {
 		if (!item || busy) return;
 		fail(false);
@@ -104,7 +164,7 @@ export function ProjectReviews({
 					{t("briefRetry")}
 				</button>
 			)}
-			{items?.map((row) => (
+			{pager.rows(items)?.map((row) => (
 				<ReviewRow
 					key={row.id}
 					item={{
@@ -122,6 +182,7 @@ export function ProjectReviews({
 					}}
 				/>
 			))}
+			{pager.controls(items, busy)}
 			{item && (
 				<Dialog
 					open
@@ -164,6 +225,27 @@ export function ProjectReviews({
 										>
 											{t("download")}
 										</button>
+									) : spec.type === "repository" &&
+										validEvidence(spec.type, value) ? (
+										<div className="flow repository-record">
+											<a
+												href={value.value}
+												target="_blank"
+												rel="noopener noreferrer"
+											>
+												{value.value} ↗
+											</a>
+											<small>{a("submittedSha")}</small>
+											<code>{value.sha}</code>
+											{import.meta.env.DEV &&
+												new URL(value.value).hostname === "github.com" && (
+													<RepositoryCheck
+														id={item.id}
+														lead={lead}
+														position={value.position}
+													/>
+												)}
+										</div>
 									) : (
 										<p>
 											{value.value} {value.sha}

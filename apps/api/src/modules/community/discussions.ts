@@ -67,6 +67,7 @@ export class Discussions {
 	list(req: Request, q: z.infer<typeof c.threadQuery>) {
 		return this.access.run(req, async (tx, user) => {
 			const { mentor, writable } = await this.rights(tx, user, q.room);
+			const size = Number(q.size ?? 20);
 			const rows = (
 				await tx.query(
 					`select ${projection},t.resolved,(select count(*)::int from discussion_posts a where a.thread_id=t.id and a.id<>t.id) answers
@@ -74,15 +75,21 @@ export class Discussions {
  where t.channel_id=$1 and ($2::text='' or exists(select 1 from discussion_posts p where p.thread_id=t.id and ${postVisible} and strpos(lower(p.body),lower($2))>0))
  and ($3::text='recent' or ($3='open' and not t.resolved) or ($3='answered' and exists(select 1 from discussion_posts p where p.thread_id=t.id and p.id<>t.id and ${postVisible})))
  and ($4::uuid is null or (t.created_at,t.id)<(select created_at,id from discussion_threads where channel_id=$1 and id=$4))
- order by t.created_at desc,t.id desc limit 21`,
-					[q.room, q.search ?? "", q.sort ?? "recent", q.before ?? null],
+ order by t.created_at desc,t.id desc limit $5`,
+					[
+						q.room,
+						q.search ?? "",
+						q.sort ?? "recent",
+						q.before ?? null,
+						size + 1,
+					],
 				)
 			).rows;
 			return c.discussionPage.parse({
 				mentor,
 				writable,
-				next: rows.length > 20 ? rows[19].id : null,
-				items: rows.slice(0, 20).map((r) => ({
+				next: rows.length > size ? rows[size - 1].id : null,
+				items: rows.slice(0, size).map((r) => ({
 					question: view(r),
 					answers: r.answers,
 					resolved: r.resolved,
@@ -90,7 +97,7 @@ export class Discussions {
 			});
 		});
 	}
-	answers(req: Request, id: string, after?: string) {
+	answers(req: Request, id: string, after?: string, size = 40) {
 		return this.access.run(req, async (tx, user) => {
 			const thread = (
 				await tx.query(
@@ -102,13 +109,13 @@ export class Discussions {
 			await this.rights(tx, user, thread.channel_id);
 			const rows = (
 				await tx.query(
-					`select ${projection} from discussion_posts p join "user" u on p.author_id=u.id where p.thread_id=$1 and p.id<>$1 and ($2::uuid is null or (p.created_at,p.id)>(select created_at,id from discussion_posts where thread_id=$1 and id=$2)) order by p.created_at,p.id limit 41`,
-					[id, after ?? null],
+					`select ${projection} from discussion_posts p join "user" u on p.author_id=u.id where p.thread_id=$1 and p.id<>$1 and ($2::uuid is null or (p.created_at,p.id)>(select created_at,id from discussion_posts where thread_id=$1 and id=$2)) order by p.created_at,p.id limit $3`,
+					[id, after ?? null, size + 1],
 				)
 			).rows;
 			return c.answersPage.parse({
-				items: rows.slice(0, 40).map(view),
-				next: rows.length > 40 ? rows[39].id : null,
+				items: rows.slice(0, size).map(view),
+				next: rows.length > size ? rows[size - 1].id : null,
 			});
 		});
 	}

@@ -1,3 +1,5 @@
+import { ScopePicker } from "../shell/track-picker";
+import { Workshops } from "./workshops";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CalendarPanel, dateKey, displayDate } from "./month";
@@ -12,7 +14,6 @@ import {
 } from "@dexta/pkg-contracts";
 import {
 	BookOpen,
-	CalendarDays,
 	ClipboardCheck,
 	CodeXml,
 	Plus,
@@ -36,13 +37,10 @@ export default function Calendar({ admin }: { admin: boolean }) {
 	const { t: s } = useTranslation("shell");
 	const [detailId, selectDetail] = useState("");
 	const [filters, setFilters] = useState(false);
-	const [workshop, setWorkshop] = useState<string>();
+
 	const { t, i18n } = useTranslation("learning");
 	const [scopes, list] =
 		useState<ReturnType<typeof staffList.parse>["scopes"]>();
-	const [workshops, loadWorkshops] = useState<
-		ReturnType<typeof staffList.parse>["workshops"]
-	>([]);
 	const [scope, select] = useState("");
 	const [showAll, setShowAll] = useState(false);
 	const [status, filter] = useState("");
@@ -58,8 +56,8 @@ export default function Calendar({ admin }: { admin: boolean }) {
 			.GET("/api/v1/staff", { signal: ctrl.signal })
 			.then((r) => {
 				if (ctrl.signal.aborted) return;
-				const { scopes: available, workshops } = staffList.parse(r.data);
-				loadWorkshops(workshops);
+				const { scopes: available } = staffList.parse(r.data);
+
 				list(available);
 				const initial = new URLSearchParams(location.hash.slice(1)).get(
 					"scope",
@@ -101,7 +99,7 @@ export default function Calendar({ admin }: { admin: boolean }) {
 		}
 	}, [data]);
 	const selected = scopes?.find((x) => x.id === scope);
-	const session = workshops?.find((x) => x.id === workshop);
+
 	const target = new URLSearchParams(location.hash.slice(1)).get("activity");
 	const matches =
 		data?.activities.filter(
@@ -128,10 +126,24 @@ export default function Calendar({ admin }: { admin: boolean }) {
 	const limited = !showAll && !query && !date && !status;
 	return (
 		<section className="catalogue flow release-page desk">
+			<ScopePicker
+				label={t("scope")}
+				options={scopes?.filter((s) => s.canManage) ?? []}
+				value={scope}
+				choose={(id) => {
+					select(id);
+					setShowAll(false);
+					selectDetail("");
+					focusDate("");
+					filter("");
+					search("");
+					fail(false);
+					show(undefined);
+				}}
+			/>
 			<div className="cat-head release-title">
 				<div className="cat-title">
 					<span className="meta staff-caption">
-						{selected && `${selected.name.split(" · ")[0]} · `}
 						{s(admin ? "admin" : "lead")}
 					</span>
 					<h1>{t("plan")}</h1>
@@ -156,32 +168,6 @@ export default function Calendar({ admin }: { admin: boolean }) {
 						>
 							<SlidersHorizontal size={16} />
 						</button>
-						<select
-							className="scope-chip"
-							aria-label={t("scope")}
-							title={selected?.name}
-							value={scope}
-							onChange={(e) => {
-								if (scope === e.target.value) return;
-								select(e.target.value);
-								setShowAll(false);
-								selectDetail("");
-								focusDate("");
-								filter("");
-								search("");
-								fail(false);
-								show(undefined);
-							}}
-						>
-							<option value="">{t("select")}</option>
-							{scopes
-								?.filter((s) => s.canManage)
-								.map((s) => (
-									<option key={s.id} value={s.id}>
-										{s.name}
-									</option>
-								))}
-						</select>
 					</div>
 				</div>
 				{error ? (
@@ -364,62 +350,9 @@ export default function Calendar({ admin }: { admin: boolean }) {
 					</>
 				)}
 			</section>
-			{workshops && (
-				<section className="dashboard-block">
-					<h2>{t("workshopCalendar")}</h2>
-					<div className="dashboard-list">
-						{workshops.length ? (
-							workshops.map((w) => (
-								<div key={w.id} className="dashboard-item">
-									<span className="item-symbol">
-										<CalendarDays size={18} />
-									</span>
-									<span className="item-copy">
-										<strong>{w.label}</strong>
-										<small>
-											{displayDate(w.date, i18n.language, {
-												weekday: "long",
-												day: "numeric",
-												month: "short",
-											})}{" "}
-											· {w.cohort}
-										</small>
-									</span>
-									<button
-										type="button"
-										className="staff-action"
-										onClick={() => setWorkshop(w.id)}
-									>
-										{t("attendance")}
-									</button>
-								</div>
-							))
-						) : (
-							<p>{t("noPhysical")}</p>
-						)}
-					</div>
-					{session && (
-						<Dialog
-							open
-							onOpenChange={(open) => {
-								if (!open) setWorkshop(undefined);
-							}}
-						>
-							<DialogContent className="flow">
-								<DialogTitle>{t("attendanceTitle")}</DialogTitle>
-								<strong>{session.label}</strong>
-								<p>
-									{session.cohort} ·{" "}
-									{displayDate(session.date, i18n.language, {
-										dateStyle: "full",
-									})}
-								</p>
-								<p>{t("attendanceUnavailable")}</p>
-							</DialogContent>
-						</Dialog>
-					)}
-				</section>
-			)}
+			{selected && scopes && (
+				<Workshops key={selected.id} track={selected} tracks={scopes} />
+			)}{" "}
 			{data && !error && (
 				<details>
 					<summary>{t("monthView")}</summary>

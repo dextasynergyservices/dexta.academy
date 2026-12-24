@@ -44,3 +44,6 @@ export * from "./notifications.js";
 export type { operations, paths } from "./openapi.gen.js";
 export * from "./projects.js";
 export * from "./teams.js";
+export * from "./workshops.js";
+export * from "./outcomes.js";
+export * from "./reporting.js";

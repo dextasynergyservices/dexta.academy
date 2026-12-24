@@ -29,6 +29,7 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { CursorPager, usePageSize } from "../pagination";
 import { address } from "../shell/navigation";
 import { useRead, useWrite } from "../teams/data";
 import { useNotifications } from "./live";
@@ -94,6 +95,7 @@ function Feed({ live, close }: { live: Live; close: () => void }) {
 	const { t, i18n } = useTranslation("notifications");
 	const navigate = useNavigate();
 	const [filter, select] = useState<"all" | "unread">("all");
+	const [size, resize] = usePageSize();
 	const [cursors, page] = useState<string[]>([]);
 	const [prefs, edit] = useState<AlertPreferences>();
 	const [saved, confirm] = useState(false);
@@ -101,10 +103,10 @@ function Feed({ live, close }: { live: Live; close: () => void }) {
 	const [busy, wait] = useState(false);
 	const before = cursors.at(-1);
 	const query = useRead(
-		[before, filter, live.version].join(":"),
+		[size, before, filter, live.version].join(":"),
 		(signal) =>
 			api.GET("/api/v1/notifications", {
-				params: { query: { filter, before } },
+				params: { query: { filter, size, before } },
 				signal,
 			}),
 		inboxPage,
@@ -281,23 +283,13 @@ function Feed({ live, close }: { live: Live; close: () => void }) {
 							);
 						})}
 					</div>
-					<div className="inbox-tools">
-						{before && (
-							<button type="button" onClick={() => page(cursors.slice(0, -1))}>
-								{t("previous")}
-							</button>
-						)}
-						{data.next && (
-							<button
-								type="button"
-								onClick={() => {
-									if (data.next) page([...cursors, data.next]);
-								}}
-							>
-								{t("next")}
-							</button>
-						)}
-					</div>
+					<CursorPager
+						history={cursors}
+						move={page}
+						size={size}
+						resize={resize}
+						next={data.next}
+					/>
 				</>
 			)}
 		</>

@@ -14,3 +14,6 @@ export * from "./notifications.js";
 export * from "./projects.js";
 export * from "./teams.js";
 export * from "./reconciliation.js";
+export * from "./workshops.js";
+export * from "./outcomes.js";
+export * from "./operations.js";

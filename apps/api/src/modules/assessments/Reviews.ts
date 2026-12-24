@@ -11,8 +11,12 @@ import {
 import type { Request } from "express";
 import { record } from "../../database.js";
 import { requestId } from "../../operation.js";
+import { optionRows } from "../../option-rows.js";
+import { reviewRows } from "../../review-page.js";
 import { publishedResult } from "../notifications/index.js";
 import { Authoring, saveEdition } from "./Authoring.js";
+
+import { latestResults } from "./Profiles.js";
 
 const fields = `x.id,u.name,a.body->>'title' as title,x.submitted_at,coalesce(r.revision,0) as revision,r.reviewer as assignee,exists(select 1 from assessment_results p where p.attempt_id=x.id) reviewed`;
 const source = `from assessment_attempts x join assessment_versions a on a.id=x.assessment_id join enrollments e on e.id=x.enrollment_id and e.scope_id=a.scope_id join "user" u on u.id=e.user_id left join assessment_reviews r on r.attempt_id=x.id where a.scope_id=$1 and a.version_id=$2 and x.submitted_at is not null and ($3 or r.reviewer=$4) and e.user_id<>$4 and e.state='active'`;
@@ -98,15 +102,37 @@ export class Reviews {
 			async (tx, s, actor) => {
 				const params = [s.scope, s.version, s.lead, actor, d.filter];
 				const sql = `from (select ${fields} ${source}) q where $5='all' or reviewed=($5='reviewed')`;
-				const { rows } = await tx.query(
-					`select * ${sql} order by reviewed,submitted_at,id limit 20 offset $6`,
-					[...params, d.page * 20],
-				);
-				const total = (
-					await tx.query(`select count(*)::int as total ${sql}`, params)
-				).rows[0].total;
+				const { rows, total } = await reviewRows(tx, sql, params, d);
+				const { assigned, pending } = (
+					await tx.query(
+						`select count(*)::int assigned,count(*) filter(where not reviewed)::int pending from (select ${fields} ${source}) q`,
+						params.slice(0, 4),
+					)
+				).rows[0];
+				// A result needs verification while any assessed skill lacks a record.
+				const unverified =
+					s.author &&
+					s.grader &&
+					!s.lead &&
+					d.filter === "pending" &&
+					d.page === 0
+						? (
+								await tx.query(
+									`select count(*)::int as total from (${latestResults}) r
+join enrollments e on e.id=r.enrollment_id and e.scope_id=$1 and e.state='active'
+where e.user_id<>$3 and exists (
+select 1 from jsonb_array_elements(r.body->'questions') q
+where not exists (select 1 from skill_verifications v
+where v.enrollment_id=e.id and v.result_id=r.id and v.skill=q->>'skill'))`,
+									[s.scope, s.version, actor],
+								)
+							).rows[0].total
+						: undefined;
 				return c.reviewQueue.parse({
+					unverified,
 					rows: rows.map(row),
+					assigned,
+					pending,
 					total,
 					staff: s.lead ? (await tx.query(staff, [s.scope])).rows : [],
 				});
@@ -133,7 +159,27 @@ export class Reviews {
 				[id],
 			)
 		).rows.map((r) => ({ ...r, score: Number(r.score) }));
+		const previousAttempts = (
+			await optionRows(
+				tx,
+				`select x.id,x.sequence,x.submitted_at,latest.score,latest.feedback
+			from assessment_attempts current_attempt join assessment_attempts x on x.assessment_id=current_attempt.assessment_id and x.enrollment_id=current_attempt.enrollment_id and x.sequence<current_attempt.sequence
+			left join assessment_reviews r on r.attempt_id=x.id
+			left join lateral(select 25.0*quarters/possible as score,feedback from assessment_results where attempt_id=x.id order by revision desc limit 1) latest on true
+			where current_attempt.id=$1 and x.submitted_at is not null and ($2::boolean or r.reviewer=$3)
+			`,
+				[id, s.lead, actor],
+			)
+		)
+			.sort((a, b) => b.sequence - a.sequence)
+			.map(({ sequence, submitted_at, score, feedback }) => ({
+				sequence,
+				submitted: submitted_at.toISOString(),
+				score: score === null ? null : Number(score),
+				feedback,
+			}));
 		return c.evidence.parse({
+			previousAttempts,
 			...row(info),
 			questions: question_order.map((k: string) =>
 				b.questions.find((q) => q.id === k),

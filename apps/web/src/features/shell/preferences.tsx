@@ -101,7 +101,7 @@ export function Preferences({
 	if (presentation && presentation !== "advanced")
 		return (
 			<div className="pf-controls">
-				{presentation === "personal" && (
+				{(presentation === "personal" || presentation === "workspace") && (
 					<div className="pf-row">
 						<span className="pf-icon">
 							{dark ? <Moon size={18} /> : <Sun size={18} />}

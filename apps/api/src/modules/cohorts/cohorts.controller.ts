@@ -1,20 +1,21 @@
+import * as c from "@dexta/pkg-contracts";
 import {
+	Body,
 	Controller,
 	Get,
-	Post,
-	Patch,
 	Inject,
-	Req,
-	Body,
 	Param,
 	ParseUUIDPipe,
+	Patch,
+	Post,
 	Query,
+	Req,
 } from "@nestjs/common";
-import { ApiTags, ApiQuery } from "@nestjs/swagger";
+import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
-import * as c from "@dexta/pkg-contracts";
 import { input, operation } from "../../operation.js";
 import { CohortsService } from "./cohorts.service.js";
+
 const scope = "admin or assigned program lead";
 @ApiTags("Cohorts")
 @Controller()
@@ -23,6 +24,12 @@ export class CohortsController {
 		@Inject(CohortsService) private readonly service: CohortsService,
 	) {}
 	@Get("cohorts")
+	@ApiQuery({
+		name: "size",
+		enum: ["10", "20", "50"],
+		required: false,
+		description: "Rows per page. Omit for the default batch.",
+	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@ApiQuery({
 		name: "programId",

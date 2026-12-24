@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pageSize } from "./pagination.js";
 
 const label = z.string().trim().min(1).max(160);
 const prose = z.string().trim().max(10000);
@@ -103,6 +104,7 @@ export const contentBody = z.union([curriculum, policy]);
 export const versionQuery = z.strictObject({
 	trackId: z.uuid(),
 	kind: z.enum(["policy", "curriculum"]),
+	size: pageSize.optional(),
 	after: z.uuid().optional(),
 });
 export const draftInput = z.strictObject({

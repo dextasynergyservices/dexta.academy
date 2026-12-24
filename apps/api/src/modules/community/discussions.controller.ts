@@ -14,6 +14,7 @@ import {
 import { ApiParam, ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
 import { z } from "zod";
+import { ListParameters, listWindow } from "../../list-window.js";
 import { input, operation } from "../../operation.js";
 import { Discussions } from "./discussions.js";
 import { ChatGateway } from "./gateway.js";
@@ -46,10 +47,16 @@ export class DiscussionsController {
 		required: false,
 	})
 	@ApiQuery({ name: "search", type: String, required: false })
+	@ApiQuery({
+		name: "size",
+		enum: ["10", "20", "50"],
+		required: false,
+		description: "Rows per page. Omit for the default batch.",
+	})
 	@ApiQuery({ name: "before", type: String, format: "uuid", required: false })
 	@operation(
 		"discussionThreads",
-		"Search up to 20 course or lesson threads before an exclusive question ID",
+		"Search up to 50 course or lesson threads before an exclusive question ID",
 		scope,
 		c.discussionPage,
 		undefined,
@@ -71,10 +78,16 @@ export class DiscussionsController {
 		return this.qa.create(req, input(c.askQuestion, body));
 	}
 	@Get("threads/:id/posts")
+	@ApiQuery({
+		name: "size",
+		enum: ["10", "20", "50"],
+		required: false,
+		description: "Rows per page. Omit for the default batch.",
+	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@operation(
 		"discussionAnswers",
-		"Read up to 40 answers after an exclusive answer ID",
+		"Read up to 50 answers after an exclusive answer ID",
 		scope,
 		c.answersPage,
 		undefined,
@@ -85,8 +98,14 @@ export class DiscussionsController {
 		@Req() req: Request,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Query("after") after?: string,
+		@Query("size") size?: string,
 	) {
-		return this.qa.answers(req, id, input(z.uuid().optional(), after));
+		return this.qa.answers(
+			req,
+			id,
+			input(z.uuid().optional(), after),
+			Number(input(z.enum(["10", "20", "50"]).optional(), size) ?? 40),
+		);
 	}
 	@Post("threads/:id/posts")
 	@operation(
@@ -136,18 +155,19 @@ export class DiscussionsController {
 		this.gateway.invalidate(room);
 		return { id };
 	}
+	@ListParameters()
 	@Get("reports")
 	@operation(
 		"moderationQueue",
-		"Review up to 100 scoped reports, pending first, without reporter identity",
+		"Review scoped reports, pending first, without reporter identity",
 		moderator,
 		c.reportQueue,
 		undefined,
 		false,
 		true,
 	)
-	queue(@Req() req: Request) {
-		return this.reports.queue(req);
+	queue(@Query() query: Record<string, unknown>, @Req() req: Request) {
+		return this.reports.queue(req, listWindow(query));
 	}
 	@Post("reports/:id/actions")
 	@operation(
@@ -168,19 +188,20 @@ export class DiscussionsController {
 		);
 		return { id };
 	}
+	@ListParameters()
 	@Get("channels/:id/files")
 	@room()
 	@operation(
 		"chatFiles",
-		"List up to 50 reviewed personal files usable in this room",
+		"List reviewed personal files usable in this room",
 		scope,
 		c.chatFiles,
 		undefined,
 		false,
 		true,
 	)
-	files(@Req() req: Request, @Param("id") id: string) {
-		return this.sharing.list(req, input(c.channelId, id));
+	files(@Query() query: unknown, @Req() req: Request, @Param("id") id: string) {
+		return this.sharing.list(req, input(c.channelId, id), listWindow(query));
 	}
 	@Post("messages/:id/download")
 	@operation(
@@ -216,18 +237,23 @@ export class DiscussionsController {
 		this.gateway.invalidate(id);
 		return result;
 	}
+	@ListParameters()
 	@Get("channels/:id/announcements")
 	@room()
 	@operation(
 		"communityAnnouncements",
-		"Read up to 50 shared notices for an authorized cohort track",
+		"Read shared notices for an authorized cohort track",
 		scope,
 		c.announcements,
 		undefined,
 		false,
 		true,
 	)
-	notices(@Req() req: Request, @Param("id") id: string) {
-		return this.sharing.notices(req, input(c.channelId, id));
+	notices(
+		@Query() query: unknown,
+		@Req() req: Request,
+		@Param("id") id: string,
+	) {
+		return this.sharing.notices(req, input(c.channelId, id), listWindow(query));
 	}
 }

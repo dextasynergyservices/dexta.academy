@@ -219,7 +219,7 @@ export class Boards {
 		}
 		return c.ranking.parse({
 			...base,
-			...visibleRanks(entries, owner, d.page),
+			...visibleRanks(entries, owner, d.page, Number(d.size ?? 20)),
 			asOf: (cache?.updated_at ?? new Date()).toISOString(),
 		});
 	}
@@ -228,6 +228,7 @@ export function visibleRanks(
 	entries: ReturnType<typeof ranks>,
 	owner: string | null,
 	page: number,
+	size = 20,
 ) {
 	const safe = ({ rank, score, alias }: (typeof entries)[number]) => ({
 		rank,
@@ -239,7 +240,7 @@ export function visibleRanks(
 	const show = peers.length >= 5;
 	return {
 		own: own ? safe(own) : null,
-		rows: show ? peers.slice(page * 20, page * 20 + 20).map(safe) : [],
+		rows: show ? peers.slice(page * size, (page + 1) * size).map(safe) : [],
 		count: show ? peers.length : 0,
 	};
 }

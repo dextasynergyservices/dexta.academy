@@ -75,8 +75,16 @@ export class LearningService {
 			[id, path.version],
 		);
 		const { rows: events } = await tx.query(
-			"select day,label,workshop from cohort_calendar where cohort_id=$1 order by day,id",
-			[path.id],
+			`select day,label,workshop from (
+select p.day,p.label,p.workshop,p.id from cohort_calendar p where p.cohort_id=$1 and
+(not p.workshop or not exists(select 1 from workshop_tracks t join workshops w on w.id=t.workshop_id where t.scope_id=$2 and w.planned_day=p.day))
+union all
+select (w.starts_at at time zone c.timezone)::date-c.start_date+1,
+w.title||' · '||to_char(w.starts_at at time zone c.timezone,'HH24:MI')||' WAT · '||w.location,true,w.id
+from workshops w join workshop_tracks t on t.workshop_id=w.id join cohorts c on c.id=w.cohort_id
+where t.scope_id=$2 and w.cohort_id=$1 and not w.cancelled
+) events order by day,id`,
+			[path.id, path.scope],
 		);
 		const { rows: notices } = await tx.query(
 			"select kind from learning_notices where scope_id=$1 and (enrollment_id is null or enrollment_id=$2) and created_at>=(select created_at from enrollments where id=$2) order by created_at desc limit 5",

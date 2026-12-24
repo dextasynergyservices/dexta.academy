@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pageSize } from "./pagination.js";
 
 const limit = z.number().int().min(1).max(100000);
 export const cohortState = z.enum([
@@ -79,6 +80,7 @@ export const cohortPage = z.strictObject({
 	next: z.uuid().nullable(),
 });
 export const cohortFilter = z.strictObject({
+	size: pageSize.optional(),
 	after: z.uuid().optional(),
 	programId: z.uuid().optional(),
 	q: z.string().max(100).optional(),

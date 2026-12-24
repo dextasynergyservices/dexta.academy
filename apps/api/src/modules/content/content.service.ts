@@ -53,13 +53,14 @@ export class ContentService {
 	}
 	list(req: Request, query: z.infer<typeof c.versionQuery>) {
 		return this.run(req, { track: query.trackId }, false, async (tx, ctx) => {
+			const size = Number(query.size ?? 20);
 			const { rows } = await tx.query(
-				`select id,"trackId",kind,title,revision,state,changelog,checksum from (${versions}) entries where "trackId"=$1 and kind=$2 and ($3::uuid is null or id>$3) order by id limit 21`,
-				[ctx.track, query.kind, query.after ?? null],
+				`select id,"trackId",kind,title,revision,state,changelog,checksum from (${versions}) entries where "trackId"=$1 and kind=$2 and ($3::uuid is null or id>$3) order by id limit $4`,
+				[ctx.track, query.kind, query.after ?? null, size + 1],
 			);
 			return c.versionPage.parse({
-				items: rows.slice(0, 20),
-				next: rows.length > 20 ? rows[19].id : null,
+				items: rows.slice(0, size),
+				next: rows.length > size ? rows[size - 1].id : null,
 			});
 		});
 	}

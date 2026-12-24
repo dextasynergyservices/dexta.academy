@@ -4,6 +4,9 @@ import { setTimeout as delay } from "node:timers/promises";
 
 // Start the Vite CLI directly so Windows teardown only needs to stop one child.
 export default async function startServer() {
+	return startTestWeb(5199, true);
+}
+export async function startTestWeb(port: number, preview: boolean) {
 	const cli = fileURLToPath(
 		new URL("./bin/vite.js", import.meta.resolve("vite/package.json")),
 	);
@@ -14,7 +17,7 @@ export default async function startServer() {
 			"--host",
 			"127.0.0.1",
 			"--port",
-			"5199",
+			String(port),
 			"--strictPort",
 			"--bypass-lock",
 		],
@@ -23,11 +26,13 @@ export default async function startServer() {
 			stdio: "inherit",
 			env: {
 				...process.env,
+				// A preceding Vite preview can leave the test worker in production mode.
+				NODE_ENV: "development",
 				DEXTA_E2E: "true",
 				VITE_SENTRY_DSN: "",
 				VITE_TURNSTILE_SITE_KEY: "",
 				VITE_API_BASE_URL: "",
-				VITE_WORKSPACE_PREVIEW: "true",
+				VITE_WORKSPACE_PREVIEW: String(preview),
 			},
 		},
 	);
@@ -38,7 +43,7 @@ export default async function startServer() {
 		for (let count = 0; count < 180; count++) {
 			await delay(500);
 			if (server.exitCode !== null) throw Error("Vite failed to start");
-			const response = await fetch("http://127.0.0.1:5199", {
+			const response = await fetch(`http://127.0.0.1:${port}`, {
 				signal: AbortSignal.timeout(1000),
 			}).catch(() => null);
 			if (response?.ok) {
