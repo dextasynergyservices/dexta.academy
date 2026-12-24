@@ -24,6 +24,12 @@ export class IdentityController {
 	) {}
 	@Get("access")
 	@ApiQuery({ name: "kind", enum: ["invitations", "grants"] })
+	@ApiQuery({
+		name: "size",
+		enum: ["10", "20", "50"],
+		required: false,
+		description: "Rows per page. Omit for the default batch.",
+	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@operation(
 		"listAccess",

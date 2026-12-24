@@ -16,9 +16,11 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { initials } from "../identity/profile";
+import { AttendanceHistory } from "../learning/attendance";
 import { completion } from "../learning/completion";
 import { Scope } from "./common";
 import { Tests, useTests } from "./learner";
+import { Outcome } from "./outcomes";
 
 export function MyProfile({
 	name,
@@ -61,6 +63,7 @@ export function MyProfile({
 	}, [enrollment, version, attempt]);
 	const { t } = useTranslation("assessments");
 	const [profile, set] = useState<AcademicProfile>();
+	const [approved, markApproved] = useState<string>();
 	const [error, fail] = useState(false);
 	const tests = useTests(enrollment);
 	useEffect(() => {
@@ -84,125 +87,144 @@ export function MyProfile({
 		.filter((s) => s.assessments !== null)
 		.sort((a, b) => b.date.localeCompare(a.date))[0]?.assessments;
 	return (
-		<div className="pf-grid">
-			<div className="pf-side">
-				<section className="pf-card pf-bio account-summary">
-					<div className="pf-row">
-						<span className="pf-avatar">{initials(name)}</span>
-						<div>
-							<strong>{name}</strong>
-							<small>{context}</small>
+		<>
+			{picker}
+			<div className="pf-grid">
+				<div className="pf-side">
+					<section className="pf-card pf-bio account-summary">
+						<div className="pf-row">
+							<span className="pf-avatar">{initials(name)}</span>
+							<div>
+								<strong>{name}</strong>
+								<small>{context}</small>
+							</div>
 						</div>
-					</div>
-					<div className="pf-metrics">
-						<div>
-							{percent === "error" ? (
+						<div className="pf-metrics">
+							<div>
+								{percent === "error" ? (
+									<button
+										type="button"
+										className="under"
+										onClick={() => retry((n) => n + 1)}
+									>
+										{t("retry")}
+									</button>
+								) : (
+									<strong>
+										{percent === undefined
+											? t("loading")
+											: percent === null
+												? "—"
+												: `${percent}%`}
+									</strong>
+								)}
+								<small>{t("profileProgress")}</small>
+							</div>
+							<div>
+								<strong>
+									{score == null
+										? "—"
+										: `${score.toLocaleString(undefined, {
+												maximumFractionDigits: 2,
+											})}%`}
+								</strong>
+								<small>{t("assessmentMark")}</small>
+							</div>
+						</div>
+					</section>
+					<section className="pf-block" id="skills">
+						<div className="between">
+							<h2>{t("profile")}</h2>
+							{!!profile?.skills.length && (
 								<button
 									type="button"
 									className="under"
-									onClick={() => retry((n) => n + 1)}
+									aria-expanded={expanded}
+									onClick={() => expand(!expanded)}
 								>
-									{t("retry")}
+									{t(expanded ? "hideSkills" : "showSkills")}
 								</button>
-							) : (
-								<strong>
-									{percent === undefined
-										? t("loading")
-										: percent === null
-											? "—"
-											: `${percent}%`}
-								</strong>
 							)}
-							<small>{t("profileProgress")}</small>
 						</div>
-						<div>
-							<strong>
-								{score == null
-									? "—"
-									: `${score.toLocaleString(undefined, {
-											maximumFractionDigits: 2,
-										})}%`}
-							</strong>
-							<small>{t("assessmentMark")}</small>
-						</div>
-					</div>
-				</section>
-				<section className="pf-block" id="skills">
-					<div className="between">
-						<h2>{t("profile")}</h2>
-						{!!profile?.skills.length && (
-							<button
-								type="button"
-								className="under"
-								aria-expanded={expanded}
-								onClick={() => expand(!expanded)}
-							>
-								{t(expanded ? "hideSkills" : "showSkills")}
-							</button>
+						{profile ? (
+							<Detail
+								p={
+									approved === enrollment
+										? { ...profile, grade: null }
+										: profile
+								}
+								learner
+								expanded={expanded}
+							/>
+						) : (
+							<p className="pf-card" role="status">
+								{t(error ? "error" : "loading")}
+							</p>
 						)}
-					</div>
-					{profile ? (
-						<Detail p={profile} learner expanded={expanded} />
-					) : (
-						<p className="pf-card" role="status">
-							{t(error ? "error" : "loading")}
-						</p>
-					)}
-				</section>
-			</div>
-			<div className="pf-side">
-				<section className="pf-block">
-					<h2>{t("recordsTitle")}</h2>
-					<div className="pf-card pf-records">
-						<details>
-							<summary className="pf-row">
+					</section>
+				</div>
+				<div className="pf-side">
+					<AttendanceHistory enrollment={enrollment} key={enrollment} />
+					<section className="pf-block">
+						<h2>{t("recordsTitle")}</h2>
+						<div className="pf-card pf-records">
+							<details>
+								<summary className="pf-row">
+									<span className="pf-icon">
+										<ClipboardList size={18} />
+									</span>
+									<span>
+										<strong>{t("history")}</strong>
+										<small>
+											{tests.items
+												? t("submittedCount", {
+														count: tests.items.filter((test) =>
+															test.history.some((x) => x.submitted),
+														).length,
+													})
+												: t(tests.error ? "error" : "loading")}
+										</small>
+									</span>
+									<ChevronRight size={16} />
+								</summary>
+								<Tests
+									tests={tests}
+									select={(id) => location.assign(`/app/home#${id}`)}
+								/>
+							</details>
+							<a className="pf-row" href="/app/home#calendar">
 								<span className="pf-icon">
-									<ClipboardList size={18} />
+									<CalendarDays size={18} />
 								</span>
 								<span>
-									<strong>{t("history")}</strong>
-									<small>
-										{tests.items
-											? t("submittedCount", {
-													count: tests.items.filter((test) =>
-														test.history.some((x) => x.submitted),
-													).length,
-												})
-											: t(tests.error ? "error" : "loading")}
-									</small>
+									<strong>{t("calendarRecord")}</strong>
+									<small>{t("openSchedule")}</small>
 								</span>
 								<ChevronRight size={16} />
-							</summary>
-							<Tests
-								tests={tests}
-								select={(id) => location.assign(`/app/home#${id}`)}
-							/>
-						</details>
-						<a className="pf-row" href="/app/home#calendar">
-							<span className="pf-icon">
-								<CalendarDays size={18} />
-							</span>
-							<span>
-								<strong>{t("calendarRecord")}</strong>
-								<small>{t("openSchedule")}</small>
-							</span>
-							<ChevronRight size={16} />
-						</a>
-						<div className="pf-row">
-							<span className="pf-icon">
-								<GraduationCap size={18} />
-							</span>
-							<span>
-								<strong>{t("graduationRecord")}</strong>
-								<small>{t("afterGraduation")}</small>
-							</span>
+							</a>
+							{import.meta.env.DEV ? (
+								<Outcome
+									key={enrollment}
+									id={enrollment}
+									onApproved={markApproved}
+								/>
+							) : (
+								<div className="pf-row">
+									<span className="pf-icon">
+										<GraduationCap size={18} />
+									</span>
+									<span>
+										<strong>{t("graduationRecord")}</strong>
+										<small>{t("afterGraduation")}</small>
+									</span>
+								</div>
+							)}
 						</div>
-					</div>
-				</section>
-				{picker}
-				{preferences}
+					</section>
+					{preferences}
+				</div>
 			</div>
-		</div>
+		</>
 	);
 }
 export default function Matrix({
@@ -249,7 +271,29 @@ function Records({ s, graduation }: { s: AcademicScope; graduation: boolean }) {
 			live = false;
 		};
 	}, [s.scope, tick, graduation]);
-	const [verify, show] = useState(false);
+	const [verify, show] = useState<AcademicProfile>();
+	const dialog = verify && (
+		<Dialog
+			open
+			onOpenChange={(v) => {
+				if (!v) show(undefined);
+			}}
+		>
+			<DialogContent className="modal flow">
+				<DialogTitle>{t("verify")}</DialogTitle>
+				<strong>{verify.name}</strong>
+				<Verify
+					p={verify}
+					scope={s.scope}
+					done={() => {
+						show(undefined);
+						open(undefined);
+						bump((n) => n + 1);
+					}}
+				/>
+			</DialogContent>
+		</Dialog>
+	);
 	const rows = people?.filter((p) =>
 		p.name.toLowerCase().includes(query.toLowerCase()),
 	);
@@ -263,31 +307,29 @@ function Records({ s, graduation }: { s: AcademicScope; graduation: boolean }) {
 					<button
 						type="button"
 						disabled={!person.sources.length}
-						onClick={() => show(true)}
+						onClick={() => show(person)}
 					>
 						{t("verify")}
 					</button>
 				</div>
 				<h1>{person.name}</h1>
-				<Detail p={person} />
-				<Dialog open={verify} onOpenChange={show}>
-					<DialogContent className="modal flow">
-						<DialogTitle>{t("verify")}</DialogTitle>
-						<Verify
-							p={person}
-							scope={s.scope}
-							done={() => {
-								show(false);
-								open(undefined);
-								bump((n) => n + 1);
-							}}
-						/>
-					</DialogContent>
-				</Dialog>
+				{import.meta.env.DEV &&
+					(graduation || (!s.lead && s.author && s.grader)) && (
+						<Outcome id={person.id} key={person.id} />
+					)}
+				<Detail
+					p={
+						graduation && import.meta.env.DEV
+							? { ...person, grade: null }
+							: person
+					}
+				/>
+				{dialog}
 			</>
 		);
 	return (
 		<>
+			{dialog}
 			<h1>{t(graduation ? "graduation" : "matrix")}</h1>
 			<input
 				type="search"
@@ -303,30 +345,70 @@ function Records({ s, graduation }: { s: AcademicScope; graduation: boolean }) {
 			) : (
 				<div className="dashboard-list">
 					{!rows?.length && <p>{t(rows ? "noPeople" : "loading")}</p>}
-					{rows?.map((p) => (
-						<button
-							type="button"
-							className="dashboard-item"
-							key={p.id}
-							onClick={() => {
-								open(p);
-								show(!graduation && !!p.sources.length);
-							}}
-						>
-							<span className="desk-avatar">{p.name[0]}</span>
-							<span>
-								{p.name}
-								<small>
-									{graduation
-										? t("incomplete")
-										: `${p.sources.length} · ${t("proof")}`}
-								</small>
-							</span>
-							<span className="list-pill">
-								{t(graduation || !p.sources.length ? "inspect" : "verify")}
-							</span>
-						</button>
-					))}
+					{rows?.map((p) => {
+						const verified = p.sources.filter((source) =>
+							source.skills.every((skill) =>
+								p.history.some(
+									(v) => v.result === source.id && v.skill === skill,
+								),
+							),
+						).length;
+						return (
+							<div className="skill-record" key={p.id}>
+								<button
+									type="button"
+									className="dashboard-item"
+									onClick={() => open(p)}
+								>
+									<span aria-hidden="true" className="desk-avatar">
+										{initials(p.name)}
+									</span>
+									<span className="item-copy">
+										<strong>{p.name}</strong>
+										<small>
+											{graduation
+												? p.publishedOverall != null
+													? t("graduated") +
+														" · " +
+														p.publishedOverall.toFixed(2) +
+														"%"
+													: t(
+															import.meta.env.DEV
+																? "readinessTitle"
+																: "incomplete",
+														)
+												: t("verifiedSources", {
+														verified,
+														total: p.sources.length,
+													})}
+										</small>
+										{!graduation && p.sources.length > 0 && (
+											<progress
+												aria-label={t("verificationHistory")}
+												value={verified}
+												max={p.sources.length}
+											/>
+										)}
+									</span>
+									{graduation ? (
+										<span className="list-pill">{t("inspect")}</span>
+									) : (
+										<ChevronRight size={16} aria-hidden="true" />
+									)}
+								</button>
+								{!graduation && (
+									<button
+										type="button"
+										className="staff-action"
+										disabled={!p.sources.length}
+										onClick={() => show(p)}
+									>
+										{t("verifyShort")}
+									</button>
+								)}
+							</div>
+						);
+					})}
 				</div>
 			)}
 		</>
@@ -344,71 +426,96 @@ function Detail({
 	const { t } = useTranslation("assessments");
 	return (
 		<>
-			{!learner && <h2>{t("profile")}</h2>}
-			<div className={learner ? "pf-card pf-skills" : "dashboard-list"}>
-				{learner && !p.skills.length && <p>{t("empty")}</p>}
-				{p.skills.map((skill) => {
-					const history = p.history.filter((v) => v.skill === skill);
-					const baseline = history.findLast((v) =>
-						p.sources.some((s) => s.baseline && s.id === v.result),
-					);
-					const current = history.find((v) =>
-						p.sources.some((x) => x.id === v.result),
-					);
-					return (
-						<details key={skill} open={learner ? expanded : undefined}>
-							<summary className="dashboard-item">
-								<strong>
-									{skill}
-									{learner ? (
-										<progress
-											aria-label={skill}
-											max={4}
-											value={current?.level ?? 0}
-										/>
-									) : current?.level ? (
-										<progress
-											aria-label={skill}
-											max={4}
-											value={current.level}
-										/>
-									) : null}
-								</strong>
-								<span>
-									{current?.level ? `${current.level} / 4` : t("unassessed")}
-								</span>
-								<ChevronRight size={16} />
-							</summary>
-							{baseline && (
-								<p>
-									{t("entry")} · {baseline.level}/4
-								</p>
-							)}
-							{!learner && current && (
-								<p>
-									{t("nextStep")} · {current.next}
-								</p>
-							)}
-							{history.map((v) => (
-								<article className="panel flow" key={v.revision}>
+			{!learner && (
+				<>
+					<h2>{t("competencyEvidence")}</h2>
+					<div className="evaluation-sources">
+						{[true, false].map((entry) => (
+							<section className="panel flow" key={String(entry)}>
+								<h3>{t(entry ? "entry" : "currentEvidence")}</h3>
+								{p.sources
+									.filter((source) => source.baseline === entry)
+									.map((source) => (
+										<div key={source.id}>
+											<strong>{source.title}</strong>
+											<p>{source.skills.join(" · ")}</p>
+										</div>
+									))}
+								{!p.sources.some((source) => source.baseline === entry) && (
+									<p>{t("noScore")}</p>
+								)}
+							</section>
+						))}
+					</div>
+					<h3>{t("verificationHistory")}</h3>
+				</>
+			)}
+			{!!p.skills.length && (
+				<div className={learner ? "pf-card pf-skills" : "dashboard-list"}>
+					{p.skills.map((skill) => {
+						const history = p.history.filter((v) => v.skill === skill);
+						const baseline = history.findLast((v) =>
+							p.sources.some((s) => s.baseline && s.id === v.result),
+						);
+						const current = history.find((v) =>
+							p.sources.some((x) => !x.baseline && x.id === v.result),
+						);
+						return (
+							<details key={skill} open={learner ? expanded : undefined}>
+								<summary className="dashboard-item">
 									<strong>
-										{p.sources.find((x) => x.id === v.result)?.title ??
-											t("previous")}{" "}
-										· {v.level}/4
+										{skill}
+										{learner ? (
+											<progress
+												aria-label={skill}
+												max={4}
+												value={current?.level ?? 0}
+											/>
+										) : current?.level ? (
+											<progress
+												aria-label={skill}
+												max={4}
+												value={current.level}
+											/>
+										) : null}
 									</strong>
-									<small>
-										{v.reviewer} · {new Date(v.date).toLocaleDateString()}
-									</small>
-									<p>{v.notes}</p>
+									<span>
+										{current?.level ? `${current.level} / 4` : t("unassessed")}
+									</span>
+									<ChevronRight size={16} />
+								</summary>
+								{baseline && (
 									<p>
-										{t("nextStep")} · {v.next}
+										{t("entry")} · {baseline.level}/4
 									</p>
-								</article>
-							))}
-						</details>
-					);
-				})}
-			</div>
+								)}
+								{!learner && current && (
+									<p>
+										{t("nextStep")} · {current.next}
+									</p>
+								)}
+								{history.map((v) => (
+									<article className="panel flow" key={v.revision}>
+										<strong>
+											{p.sources.find((x) => x.id === v.result)?.title ??
+												t("previous")}{" "}
+											· {v.level}/4
+										</strong>
+										<small>
+											{v.reviewer} · {new Date(v.date).toLocaleDateString()}
+										</small>
+										<p>{v.notes}</p>
+										<p>
+											{t("nextStep")} · {v.next}
+										</p>
+									</article>
+								))}
+							</details>
+						);
+					})}
+				</div>
+			)}
+			{!p.skills.length && <p>{t("empty")}</p>}
 			{p.grade && p.policy && (
 				<article className="panel flow">
 					<h2>{t("graduation")}</h2>

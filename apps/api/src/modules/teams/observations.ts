@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { record } from "../../database.js";
+import type { ListWindow } from "../../list-window.js";
 import { requestId } from "../../operation.js";
 import { grants, TeamAccess } from "./access.js";
 @Injectable()
@@ -57,7 +58,12 @@ where e.user_id=$4 and e.id=any($5::uuid[]) and e.scope_id=any($6::uuid[]) and e
 			return { id: row.id };
 		});
 	}
-	review(req: Request, id: string, d?: ReturnType<typeof c.verifyPeer.parse>) {
+	review(
+		req: Request,
+		id: string,
+		d?: ReturnType<typeof c.verifyPeer.parse>,
+		page: ListWindow = {},
+	) {
 		return this.access.run(req, async (tx, user) => {
 			const { viewer, program } = await this.access.access(tx, user, id, !!d);
 			if (viewer !== "mentor") throw new ForbiddenException();
@@ -65,8 +71,8 @@ where e.user_id=$4 and e.id=any($5::uuid[]) and e.scope_id=any($6::uuid[]) and e
 				return c.peerQueue.parse(
 					(
 						await tx.query(
-							"select id,subject,body,decision from peer_observations where team_id=$1 order by decision nulls first,created_at desc,id limit 100",
-							[id],
+							"select id,subject,body,decision from peer_observations where team_id=$1 and ($2::uuid is null or (decision is not null,created_at,id)>(select decision is not null,created_at,id from peer_observations where team_id=$1 and id=$2)) order by (decision is not null),created_at,id limit $3",
+							[id, page.after ?? null, page.take ?? 100],
 						)
 					).rows,
 				);

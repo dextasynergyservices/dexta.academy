@@ -1,4 +1,4 @@
-import { type RosterRow, roster } from "@dexta/pkg-contracts";
+import { type RosterRow, roster, staffTotals } from "@dexta/pkg-contracts";
 import { Link } from "@tanstack/react-router";
 import {
 	ArrowUpRight,
@@ -8,99 +8,42 @@ import {
 	GraduationCap,
 	UsersRound,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import Reviews from "../assessments/reviews";
+import { TalentPool } from "../assessments/talent";
+import { CursorPager, usePageSize } from "../pagination";
 import { ActivitySummary, Delivery, MentorPanels } from "./delivery";
 import { address, icons, type Page, type Role } from "./navigation";
 import { Loading, Problem } from "./states";
+import { OverviewHeader } from "./track-picker";
+
+const EvaluatorOverview = lazy(() => import("./evaluator-overview"));
 
 function ReviewOverview({ talent }: { talent: boolean }) {
 	const { t } = useTranslation("shell");
 	const { t: identity } = useTranslation("identity");
 	const role = talent ? "talent" : "evaluator";
-	const metrics = talent
-		? (["assignedCandidates", "packets", "panelReviews", "shortlist"] as const)
-		: (["pendingTasks", "doneTasks", "defences", "evidenceTasks"] as const);
-	const sections = talent
-		? (["candidates"] as const)
-		: (["reviews", "defence"] as const);
+	if (!talent) return <EvaluatorOverview />;
 	return (
-		<>
-			<div className="overview-metrics">
-				{metrics.map((key, index) => {
-					const Icon = [
-						UsersRound,
-						icons.evidence,
-						icons.reviews,
-						icons.competencies,
-					][index];
-					return (
-						<div className="panel" key={key}>
-							<Icon size={18} />
-							<small>{t(talent && index === 0 ? "pool" : key)}</small>
-							<b>
-								<span aria-hidden="true">—</span>
-								<span className="sr-only">{t("notLive")}</span>
-							</b>
-							{talent && (
-								<small>
-									{t(
-										(
-											[
-												"assignedCandidates",
-												"approvedReview",
-												"awaitingDecision",
-												"humanReview",
-											] as const
-										)[index],
-									)}
-								</small>
-							)}
-						</div>
-					);
-				})}
+		<section className="flow">
+			<div className="review-notice">{t("separation")}</div>
+			<div className="between">
+				<h2>{t("assignedPool")}</h2>
+				<Link className="jump-link" to={address(role, "candidates")}>
+					{t("allCandidates")} <ArrowUpRight size={16} />
+				</Link>
 			</div>
-			{talent && <div className="review-notice">{t("separation")}</div>}
-			<div className={talent ? "review-columns" : "dashboard-panes"}>
-				{sections.map((page) => {
-					const Icon = icons[page];
-					return (
-						<section className="flow" key={page}>
-							<div className="between">
-								<h2>
-									{t(
-										page === "candidates"
-											? "assignedPool"
-											: page === "reviews"
-												? "priority"
-												: "defenceList",
-									)}
-								</h2>
-								{page !== "defence" && (
-									<Link className="jump-link" to={address(role, page)}>
-										{page === "reviews" ? t("viewAll") : t("allCandidates")}
-										<ArrowUpRight size={16} />
-									</Link>
-								)}
-							</div>
-							{page === "reviews" ? (
-								<Reviews evaluator compact />
-							) : (
-								<div className="panel review-placeholder">
-									<Icon size={26} />
-									<p>{identity("unavailable")}</p>
-								</div>
-							)}
-						</section>
-					);
-				})}
-			</div>
-		</>
+			<p>{identity("unavailable")}</p>
+		</section>
 	);
 }
-function SupportList({ rows, role }: { rows: RosterRow[]; role: Role }) {
+type PreviewRow = Pick<
+	RosterRow,
+	"id" | "scope" | "name" | "track" | "summary"
+>;
+function SupportList({ rows, role }: { rows: PreviewRow[]; role: Role }) {
 	const { t } = useTranslation("shell");
 	const mentor = role === "mentor";
 	return (
@@ -113,35 +56,37 @@ function SupportList({ rows, role }: { rows: RosterRow[]; role: Role }) {
 			</div>
 			<div className="dashboard-list">
 				{!rows.length && <p>{t("noSupport")}</p>}
-				{rows.slice(0, mentor ? 3 : 2).map(({ id, name, track, summary }) => (
-					<Link
-						className="dashboard-item support-entry"
-						key={id}
-						to={address(role, "learners")}
-						hash={`learner=${id}`}
-					>
-						<span className="desk-avatar">
-							{name
-								.trim()
-								.split(/\s+/)
-								.slice(0, 2)
-								.map((n) => n[0])
-								.join("")}
-						</span>
-						<span className="item-copy">
-							<strong>{name}</strong>
-							<small>
-								{track}
-								{summary?.total
-									? ` · ${t("completePercent", { percent: Math.round((100 * summary.completed) / summary.total) })}`
-									: ""}
-							</small>
-						</span>
-						<span className="list-pill warning">
-							{t(mentor ? "follow" : "needsHelp")}
-						</span>
-					</Link>
-				))}
+				{rows
+					.slice(0, mentor ? 3 : 2)
+					.map(({ id, scope, name, track, summary }) => (
+						<Link
+							className="dashboard-item support-entry"
+							key={id}
+							to={address(role, "learners")}
+							hash={`learner=${id}&scope=${scope}`}
+						>
+							<span className="desk-avatar">
+								{name
+									.trim()
+									.split(/\s+/)
+									.slice(0, 2)
+									.map((n) => n[0])
+									.join("")}
+							</span>
+							<span className="item-copy">
+								<strong>{name}</strong>
+								<small>
+									{track}
+									{summary?.total
+										? ` · ${t("completePercent", { percent: Math.round((100 * summary.completed) / summary.total) })}`
+										: ""}
+								</small>
+							</span>
+							<span className="list-pill warning">
+								{t(mentor ? "follow" : "needsHelp")}
+							</span>
+						</Link>
+					))}
 			</div>
 		</section>
 	);
@@ -150,7 +95,7 @@ function ReviewPanel({
 	rows,
 	full = false,
 }: {
-	rows: RosterRow[];
+	rows: PreviewRow[];
 	full?: boolean;
 }) {
 	const { t } = useTranslation("shell");
@@ -170,7 +115,7 @@ function ReviewPanel({
 						className="dashboard-item"
 						key={row.id}
 						to={address("admin", "learners")}
-						hash={`learner=${row.id}`}
+						hash={`learner=${row.id}&scope=${row.scope}&view=progress`}
 					>
 						<span className="item-symbol">
 							<icons.reviews size={18} />
@@ -247,28 +192,44 @@ function Snapshot({
 	queue?: boolean;
 }) {
 	const { t: cohort } = useTranslation("cohorts");
+	const [size, resize] = usePageSize();
 	const [history, move] = useState<string[]>([]);
 	const after = history.at(-1);
 	const { t } = useTranslation("shell");
-	const [data, show] = useState<ReturnType<typeof roster.parse>>();
+	const [data, show] = useState<
+		ReturnType<typeof roster.parse> &
+			Partial<ReturnType<typeof staffTotals.parse>>
+	>();
 	const [failed, fail] = useState(false);
 	const [revision, retry] = useState(0);
 	useEffect(() => {
 		const ctrl = new AbortController();
 		api
 			.GET("/api/v1/enrollments", {
-				params: { query: { state: "active", after } },
+				params: { query: { state: "active", size, after } },
 				cache: revision ? "reload" : "no-store",
 				signal: ctrl.signal,
 			})
-			.then(({ data }) => {
-				if (!ctrl.signal.aborted) show(roster.parse(data));
+			.then(async ({ data }) => {
+				const result = roster.parse(data);
+				const totals =
+					!queue && (result.next || role === "admin")
+						? staffTotals.parse(
+								(
+									await api.GET("/api/v1/staff/totals", {
+										cache: "no-store",
+										signal: ctrl.signal,
+									})
+								).data,
+							)
+						: {};
+				if (!ctrl.signal.aborted) show({ ...result, ...totals });
 			})
 			.catch(() => {
 				if (!ctrl.signal.aborted) fail(true);
 			});
 		return () => ctrl.abort();
-	}, [revision, after]);
+	}, [revision, size, after, queue, role]);
 	if (failed)
 		return (
 			<Problem
@@ -284,33 +245,13 @@ function Snapshot({
 		return (
 			<>
 				<ReviewPanel rows={data.items} full />
-				{(after || data.next) && (
-					<div className="between">
-						<button
-							type="button"
-							disabled={!after}
-							onClick={() => {
-								show(undefined);
-								move(history.slice(0, -1));
-							}}
-						>
-							{cohort("previous")}
-						</button>
-						<small>{cohort("pageOnly")}</small>
-						<button
-							type="button"
-							disabled={!data.next}
-							onClick={() => {
-								if (data.next) {
-									show(undefined);
-									move([...history, data.next]);
-								}
-							}}
-						>
-							{cohort("next")}
-						</button>
-					</div>
-				)}
+				<CursorPager
+					history={history}
+					move={move}
+					size={size}
+					resize={resize}
+					next={data.next}
+				/>
 			</>
 		);
 	const cohortName =
@@ -322,36 +263,52 @@ function Snapshot({
 	const summaries = data.items.flatMap((r) => (r.summary ? [r.summary] : []));
 
 	const { length: contributors } = summaries.filter((x) => x.total > 0);
-	const average = contributors
-		? Math.round(
-				summaries.reduce(
-					(v, x) => v + (x.total ? (100 * x.completed) / x.total : 0),
-					0,
-				) / contributors,
-			)
-		: null;
-	const metrics =
-		role === "mentor"
-			? ([
-					[UsersRound, "assignedLearners", data.items.length],
-					[icons.reviews, "assignedReview", "—"],
-					[icons.competencies, "evidenceTasks", "—"],
-					[icons.community, "questionsCount", "—"],
-				] as const)
-			: ([
-					[UsersRound, "activeCount", data.items.length],
-					[
-						GraduationCap,
-						"avgProgress",
-						average === null ? "—" : `${average}%`,
-					],
-					[
-						Clock3,
-						"pendingTasks",
-						summaries.reduce((n, v) => n + (v.pendingReview ?? 0), 0),
-					],
-					[Flag, role === "lead" ? "gradReady" : "avgScore", "—"],
-				] as const);
+	const average =
+		contributors && !data.next
+			? Math.round(
+					summaries.reduce(
+						(v, x) => v + (x.total ? (100 * x.completed) / x.total : 0),
+						0,
+					) / contributors,
+				)
+			: null;
+	const academy = role === "admin" ? data.academy : undefined;
+	const complete = (!academy && !data.next) || data.measured === data.total;
+	const progress =
+		academy || data.next
+			? data.average == null
+				? null
+				: Math.round(data.average)
+			: average;
+	const metrics = [
+		[
+			UsersRound,
+			role === "mentor" ? "assignedLearners" : "activeCount",
+			data.total ?? data.items.length,
+		],
+		[
+			GraduationCap,
+			academy ? "releasedCompletion" : "avgProgress",
+			!complete || progress === null ? "—" : `${progress}%`,
+		],
+		[
+			Clock3,
+			academy ? "pendingSubmissions" : "checkReviews",
+			academy?.pending ??
+				(!complete
+					? "—"
+					: (data.checks ??
+						summaries.reduce((n, v) => n + (v.pendingReview ?? 0), 0))),
+		],
+		[
+			Flag,
+			"attentionCount",
+			!complete
+				? "—"
+				: (data.attention ??
+					summaries.filter((x) => x.blockers || x.overdue).length),
+		],
+	] as const;
 	const rows = data.items
 		.filter(
 			(r) =>
@@ -382,7 +339,31 @@ function Snapshot({
 				</div>
 			)}
 			{role === "mentor" && <Delivery role={role} />}
-			{data.next && <p>{t("partial", { n: data.items.length })}</p>}
+			{!complete && (
+				<Link className="jump-link" to={address(role, "reports")}>
+					{t("partialMetrics", {
+						measured: data.measured ?? 0,
+						total: data.total ?? 0,
+					})}
+				</Link>
+			)}
+			{!academy && data.next && <p>{t("partial", { n: data.items.length })}</p>}
+			{academy && (
+				<div className="academy-links">
+					<Link to={address("admin", "cohorts")}>
+						{t("activeCohortCount", { count: academy.cohorts })}
+						<ChevronRight size={16} />
+					</Link>
+					<Link to={address("admin", "learners")}>
+						{t("uniqueLearners", { count: academy.learners })}
+						<ChevronRight size={16} />
+					</Link>
+					<Link to={address("admin", "reports")}>
+						{t("reports")}
+						<ChevronRight size={16} />
+					</Link>
+				</div>
+			)}
 			<div className="overview-metrics">
 				{metrics.map(([Icon, key, value], index) => (
 					<div key={key} className="panel">
@@ -399,7 +380,9 @@ function Snapshot({
 							<small>
 								{index === 0
 									? t("totalTracks", {
-											count: new Set(data.items.map((r) => r.track)).size,
+											count:
+												data.tracks ??
+												new Set(data.items.map((r) => r.track)).size,
 										})
 									: index === 1
 										? cohortName &&
@@ -413,21 +396,23 @@ function Snapshot({
 											: t("growth")
 										: index === 2
 											? t("trackRange")
-											: t("notLive")}
+											: t("growth")}
 							</small>
 						)}
 						{role === "admin" && (
 							<small>
 								{index === 0
-									? t("totalTracks", {
-											count: new Set(data.items.map((r) => r.track)).size,
+									? t("trackGroups", {
+											count:
+												data.tracks ??
+												new Set(data.items.map((r) => r.scope)).size,
 										})
 									: t(
 											index === 1
-												? "growth"
+												? "releasedBasis"
 												: index === 2
-													? "trackRange"
-													: "publishedResults",
+													? "reviewBasis"
+													: "trackRange",
 										)}
 							</small>
 						)}
@@ -441,7 +426,13 @@ function Snapshot({
 					{role === "lead" ? (
 						<Delivery role={role} />
 					) : (
-						<SupportList rows={rows} role={role} />
+						<SupportList
+							rows={
+								academy?.support ??
+								rows.filter((r) => r.summary?.blockers || r.summary?.overdue)
+							}
+							role={role}
+						/>
 					)}
 				</div>
 				<div className="flow">
@@ -454,7 +445,7 @@ function Snapshot({
 						<>
 							{role === "lead" && <ActivityChart days={data.activity} />}
 							{role === "admin" ? (
-								<ReviewPanel rows={rows} />
+								<ReviewPanel rows={academy?.reviews ?? rows} />
 							) : (
 								<section className="dashboard-block">
 									<h2>{t("reviewDecisions")}</h2>
@@ -522,7 +513,14 @@ export function Pending({ page }: { page: Page }) {
 		</section>
 	);
 }
-export function Overview({ role, name }: { role: Role; name: string }) {
+export function Overview(props: { role: Role; name: string }) {
+	return (
+		<OverviewHeader>
+			<OverviewBody {...props} />
+		</OverviewHeader>
+	);
+}
+function OverviewBody({ role, name }: { role: Role; name: string }) {
 	const { t } = useTranslation("shell");
 	const { t: l } = useTranslation("learning");
 	if (role === "learner") return null;
@@ -554,7 +552,11 @@ export function Overview({ role, name }: { role: Role; name: string }) {
 				<p>{t(`${role}Intro` as const)}</p>
 			</div>
 			{role === "talent" || role === "evaluator" ? (
-				<ReviewOverview talent={role === "talent"} />
+				role === "talent" && import.meta.env.DEV ? (
+					<TalentPool page="overview" />
+				) : (
+					<ReviewOverview talent={role === "talent"} />
+				)
 			) : (
 				<Snapshot workspace={role} />
 			)}

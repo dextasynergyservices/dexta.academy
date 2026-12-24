@@ -1,0 +1,90 @@
+.content-pickers.author-picks {
+	margin: 0 0 20px;
+}
+.shell .content-pickers.author-picks {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.shell .content-pickers > div:nth-child(2) {
+	justify-self: end;
+}
+.shell .content-pickers > div:only-child {
+	grid-column: 1 / -1;
+}
+@media (max-width: 760px) {
+	.shell .content-pickers.author-picks {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+	.shell .content-pickers .list-pill {
+		justify-self: start;
+	}
+	.shell .content-title.cat-head {
+		flex-wrap: wrap;
+		align-items: center;
+	}
+	.shell .content-title .cat-title {
+		flex: 1 0 100%;
+	}
+	.shell .content-title .cat-back {
+		white-space: nowrap;
+	}
+	.shell .content-pickers .path-picker {
+		gap: 6px;
+		padding-inline: 9px;
+		font-size: 0.8rem;
+	}
+}
+.scope-top,
+.overview-switch,
+.study-top .study-kicker {
+	min-width: 0;
+	max-width: 100%;
+}
+.pf-learner > .study-top,
+.overview-switch:not(:empty) {
+	margin-bottom: 16px;
+}
+.content-pickers .path-picker {
+	max-width: 100%;
+	color: var(--foreground);
+	background: var(--card);
+	border: 1px solid var(--border);
+}
+.overview-switch:empty {
+	display: none;
+}
+.study-top .study-kicker {
+	overflow-wrap: anywhere;
+}
+.study-top .study-kicker i {
+	flex: none;
+}
+.scope-top .path-picker {
+	min-width: 0;
+	max-width: 55%;
+	flex-shrink: 0;
+	color: var(--foreground);
+	background: var(--card);
+	border: 1px solid var(--border);
+	border-radius: 12px;
+}
+.path-options {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.path-options button > span:nth-child(2) {
+	min-width: 0;
+	white-space: normal;
+}
+.path-options button[aria-pressed="true"] .tile-icon {
+	background: var(--foreground);
+	color: var(--background);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.path-picker,
+	.path-options button {
+		transition:
+			background-color 0.16s ease,
+			border-color 0.16s ease;
+	}
+}

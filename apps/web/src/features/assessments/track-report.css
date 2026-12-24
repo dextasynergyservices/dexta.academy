@@ -1,0 +1,177 @@
+.track-report {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.report-metrics,
+.report-split,
+.report-row {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.track-report article,
+.track-report details {
+	padding: clamp(12px, 1.5vw, 22px);
+	border-radius: 16px;
+	border: 1px solid var(--border);
+	background: var(--card);
+}
+.track-report article > strong {
+	display: block;
+	margin: 8px 0;
+	font-family: "Exo 2", sans-serif;
+	font-size: clamp(24px, 2vw, 34px);
+}
+.track-report :is(small, article > span) {
+	color: var(--muted-foreground);
+	font-size: 0.85rem;
+}
+.audit-list details {
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	background: var(--card);
+	margin-bottom: 10px;
+	overflow-wrap: anywhere;
+}
+.track-report summary {
+	padding-block: 10px;
+}
+.report-bars div {
+	display: grid;
+	flex: 1;
+	text-align: center;
+	gap: 6px;
+}
+.audit-list summary {
+	display: grid;
+	align-items: center;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+	gap: 12px;
+	cursor: pointer;
+	padding: 16px;
+}
+.audit-list summary::after {
+	content: "+";
+	font-size: 1.3rem;
+}
+.audit-list details[open] summary::after {
+	content: "−";
+}
+.audit-list summary:hover {
+	background: var(--muted);
+	border-radius: 16px;
+}
+.audit-list small {
+	display: block;
+	margin-top: 4px;
+}
+.audit-list dl {
+	padding: 0 16px 14px;
+}
+.audit-list dl div {
+	display: grid;
+	grid-template-columns: minmax(6rem, 26%) 1fr;
+	border-top: 1px solid var(--border);
+	gap: 12px;
+	padding: 10px 0;
+}
+.audit-list dt {
+	font-weight: 600;
+}
+.audit-list dd {
+	margin: 0;
+}
+@media (max-width: 640px) {
+	.audit-list summary {
+		grid-template-columns: minmax(0, 1fr) auto;
+	}
+	.audit-list summary::after {
+		grid-column: 2;
+		grid-row: 1 / 3;
+	}
+	.audit-list dl div {
+		display: block;
+	}
+}
+.report-tools,
+.report-bars {
+	display: flex;
+	align-items: end;
+	gap: 10px;
+	flex-wrap: wrap;
+}
+.report-bars {
+	flex-wrap: nowrap;
+	justify-content: space-between;
+	margin-top: 18px;
+	font-size: 0.75rem;
+	gap: 4px;
+}
+.report-bars i {
+	background: var(--primary);
+	border-radius: 6px 6px 2px 2px;
+	max-width: 42px;
+	width: 75%;
+	margin: auto;
+}
+.track-report :is(button, input, select, textarea) {
+	border-radius: 10px;
+	padding: 10px 12px;
+	min-height: 44px;
+	max-width: 100%;
+	background: var(--background);
+	color: var(--foreground);
+	border: 1px solid var(--border);
+}
+.track-report button[type="submit"] {
+	background: var(--primary);
+	color: var(--primary-foreground);
+}
+.track-report :is(button, summary) {
+	cursor: pointer;
+}
+.track-report a {
+	font-weight: 650;
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+.report-row :is(a, details),
+.report-row small {
+	grid-column: 1 / -1;
+}
+.report-row details {
+	padding: 4px 12px;
+}
+.report-row label {
+	display: grid;
+	gap: 6px;
+}
+.report-tools input {
+	flex: 1 1 180px;
+	min-width: 0;
+}
+@media (max-width: 650px) {
+	.report-split {
+		grid-template-columns: 1fr;
+	}
+}
+@media (min-width: 960px) {
+	.report-metrics,
+	.report-row {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+	.report-row a {
+		grid-column: auto;
+	}
+	.report-split {
+		grid-template-columns: 2fr 1fr;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.report-row {
+		transition: border-color 0.18s ease;
+	}
+	.report-row:hover {
+		border-color: var(--primary);
+	}
+}

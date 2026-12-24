@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pageSize } from "./pagination.js";
 
 const title = z.string().trim().min(1).max(160);
 const text = z.string().trim().min(1).max(3000);
@@ -69,10 +70,13 @@ export const projectVersion = z.strictObject({
 });
 export type ProjectVersion = z.infer<typeof projectVersion>;
 export const projectFilter = z.strictObject({
+	archive: z.enum(["active", "all"]).optional(),
 	program: id,
+	size: pageSize.optional(),
 	after: id.optional(),
 });
 export const projectPage = z.strictObject({
+	archived: z.number().optional(),
 	items: z.array(projectVersion),
 	next: id.nullable(),
 	tracks: z.array(z.strictObject({ id, title })),

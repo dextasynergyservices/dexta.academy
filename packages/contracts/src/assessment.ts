@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { releaseInput } from "./delivery.js";
+import { pageSize } from "./pagination.js";
 
 const title = z.string().trim().min(1).max(160);
 const note = z.string().trim().min(1).max(4000);
@@ -159,8 +160,12 @@ export const rubricVersion = edition.extend({
 export const rubricList = z.array(rubricVersion);
 export type Rubric = z.infer<typeof rubricVersion>;
 export const reviewPage = z.strictObject({
+	order: z.enum(["order", "oldest", "newest", "byName"]).optional(),
+	after: z.uuid().optional(),
+	q: z.string().trim().max(100).optional(),
 	scope: z.uuid(),
 	filter: z.enum(["all", "pending", "reviewed"]),
+	size: pageSize.optional(),
 	page: z.number().int().min(0).max(10000),
 });
 export const oversightPage = reviewPage.partial({ scope: true });
@@ -175,6 +180,9 @@ export const queueItem = z.strictObject({
 });
 export const reviewer = z.strictObject({ id: z.uuid(), name: title });
 export const reviewQueue = z.strictObject({
+	unverified: z.number().int().nonnegative().optional(),
+	assigned: z.number().int().nonnegative().optional(),
+	pending: z.number().int().nonnegative().optional(),
 	rows: z.array(queueItem),
 	total: z.number(),
 	staff: z.array(reviewer),
@@ -211,6 +219,16 @@ export const reviewWrite = reviewDraft.extend({
 	action: z.enum(["save", "recommend", "publish", "retest"]),
 });
 export const evidence = queueItem.extend({
+	previousAttempts: z
+		.array(
+			z.strictObject({
+				sequence: z.number().int(),
+				submitted: z.iso.datetime(),
+				score: z.number().nullable(),
+				feedback: z.string().nullable(),
+			}),
+		)
+		.optional(),
 	answers: answerMap,
 	questions: z.array(question),
 	disclosure: z.string(),
@@ -264,6 +282,7 @@ export const gradeBreakdown = z.strictObject({
 	),
 });
 export const academicProfile = z.strictObject({
+	publishedOverall: z.number().nullable().optional(),
 	id: z.uuid(),
 	name: title,
 	skills: z.array(title),
@@ -301,6 +320,7 @@ export const boardSettings = boardPolicy.omit({ reason: true }).extend({
 export const rankFilter = z.strictObject({
 	id: z.uuid(),
 	window: z.string().max(50),
+	size: pageSize.optional(),
 	page: z.number().int().min(0).max(10000),
 });
 export const rankRow = z.strictObject({

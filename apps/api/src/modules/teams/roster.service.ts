@@ -9,6 +9,8 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import type { z } from "zod";
+import type { ListWindow } from "../../list-window.js";
+import { optionRows } from "../../option-rows.js";
 import type { Actor } from "../identity/identity.module.js";
 import { teamChanged } from "../notifications/index.js";
 import { management, TeamAccess } from "./access.js";
@@ -31,17 +33,19 @@ export class RosterService {
 			const { admin, programs } = management(user);
 			const args = [admin, programs];
 			const cohorts = (
-				await tx.query(
-					`select id,name,program_id as program,start_date::text as start,end_date::text as "end" from cohorts where state in ('scheduled','active') and ($1 or program_id=any($2::uuid[])) order by start_date desc,id limit 100`,
+				await optionRows(
+					tx,
+					`select id,name,program_id as program,start_date::text as start,end_date::text as "end" from cohorts where state in ('scheduled','active') and ($1 or program_id=any($2::uuid[]))`,
 					args,
 				)
-			).rows;
+			).sort((a, b) => b.start.localeCompare(a.start));
 			const versions = (
-				await tx.query(
-					`select v.id,v.version,v.body->>'title' as title,v.body->'tracks' as tracks,d.program_id as program from project_versions v join project_definitions d on d.id=v.definition_id join programs p on p.id=d.program_id where v.state='published' and p.archived_at is null and ($1 or d.program_id=any($2::uuid[])) order by v.updated_at desc,v.id limit 200`,
+				await optionRows(
+					tx,
+					`select v.id,v.version,v.body->>'title' as title,v.body->'tracks' as tracks,d.program_id as program from project_versions v join project_definitions d on d.id=v.definition_id join programs p on p.id=d.program_id where v.state='published' and p.archived_at is null and ($1 or d.program_id=any($2::uuid[]))`,
 					args,
 				)
-			).rows;
+			).sort((a, b) => b.version - a.version);
 			return c.teamPlan.parse({ cohorts, versions });
 		});
 	}
@@ -61,7 +65,7 @@ where h.id=$1 and v.id=$2 and v.state<>'draft' and p.archived_at is null and h.s
 			published: row.state === "published",
 		};
 	}
-	options(req: Request, d: Options) {
+	options(req: Request, d: Options, page: ListWindow = {}) {
 		return this.access.run(req, async (tx, user) => {
 			const { brief } = await this.context(tx, user, d);
 			const learners = (
@@ -72,16 +76,21 @@ left join lateral (select case when slot.id=r.id then member.team_id else e.id e
 and slot.opens_at<coalesce(r.closes_at,(h.start_date+30)::timestamp at time zone h.timezone)
 and slot.closes_at>coalesce(r.opens_at,(h.start_date+14)::timestamp at time zone h.timezone)
 order by (slot.id=r.id) desc limit 1) m on true
-where e.cohort_id=$1 and o.cohort_id=$1 and o.track_id=any($3::uuid[]) and e.state='active' and t.archived_at is null order by t.name,u.name,e.id limit 500`,
-					[d.cohort, d.version, brief.tracks],
+where e.cohort_id=$1 and o.cohort_id=$1 and o.track_id=any($3::uuid[]) and e.state='active' and t.archived_at is null and ($4::uuid is null or e.id>$4) order by e.id limit $5`,
+					[
+						d.cohort,
+						d.version,
+						brief.tracks,
+						page.after ?? null,
+						page.take ?? 500,
+					],
 				)
 			).rows;
 			const mentors = (
-				await tx.query(
-					`select distinct u.id,u.name ${eligibleMentors} order by u.name,u.id limit 100`,
-					[d.cohort],
-				)
-			).rows;
+				await optionRows(tx, `select distinct u.id,u.name ${eligibleMentors}`, [
+					d.cohort,
+				])
+			).sort((a, b) => a.name.localeCompare(b.name));
 			return c.teamCandidates.parse({ learners, mentors });
 		});
 	}

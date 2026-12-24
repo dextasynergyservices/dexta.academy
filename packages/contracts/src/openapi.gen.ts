@@ -53,7 +53,7 @@ export interface paths {
         };
         /**
          * Read scoped invitations or membership access
-         * @description Read scoped invitations or membership access. Scope: admin or scoped lead. Read only. Rate limited. Pass next as after for the next 20 records.
+         * @description Read scoped invitations or membership access. Scope: admin or scoped lead. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["listAccess"];
         put?: never;
@@ -296,8 +296,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List up to 100 personal files or admin quarantine items
-         * @description List up to 100 personal files or admin quarantine items. Scope: owner or admin. Read only. Rate limited. No pagination.
+         * List personal files or admin quarantine items
+         * @description List personal files or admin quarantine items. Scope: owner or admin. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["listFiles"];
         put?: never;
@@ -417,7 +417,7 @@ export interface paths {
         };
         /**
          * List scoped programs
-         * @description List scoped programs. Scope: admin or assigned program lead. Read only. Rate limited. Pass next as after for the next 20 records.
+         * @description List scoped programs. Scope: admin or assigned program lead. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["listPrograms"];
         put?: never;
@@ -485,7 +485,7 @@ export interface paths {
         };
         /**
          * List scoped tracks
-         * @description List scoped tracks. Scope: admin or assigned program lead. Read only. Rate limited. Pass next as after for the next 20 records.
+         * @description List scoped tracks. Scope: admin or assigned program lead. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["listTracks"];
         put?: never;
@@ -553,7 +553,7 @@ export interface paths {
         };
         /**
          * List project versions and eligible tracks and published rubrics
-         * @description List project versions and eligible tracks and published rubrics. Scope: admin or assigned program lead. Read only. Rate limited. Pass next as after for the next 20 records.
+         * @description List project versions and eligible tracks and published rubrics. Scope: admin or assigned program lead. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["listProjects"];
         put?: never;
@@ -608,6 +608,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/submissions/{id}/repository": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare frozen evidence with locally observed GitHub push metadata
+         * @description Compare frozen evidence with locally observed GitHub push metadata. Scope: assigned mentor or lead. Read only. Rate limited. No pagination.
+         */
+        get: operations["repositoryMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{id}/targets": {
         parameters: {
             query?: never;
@@ -616,8 +636,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List up to 200 eligible learners and scoped mentors for a published version
-         * @description List up to 200 eligible learners and scoped mentors for a published version. Scope: admin or assigned program lead. Read only. Rate limited. No pagination.
+         * List eligible learners by cursor and scoped mentors for a published version
+         * @description List eligible learners by cursor and scoped mentors for a published version. Scope: admin or assigned program lead. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["projectTargets"];
         put?: never;
@@ -716,8 +736,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List up to 20 unpublished mentor reviews in this cohort track
-         * @description List up to 20 unpublished mentor reviews in this cohort track. Scope: assigned program lead. Read only. Rate limited. No pagination.
+         * List a cursor page of unpublished mentor reviews in this cohort track
+         * @description List a cursor page of unpublished mentor reviews in this cohort track. Scope: assigned program lead. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["projectPublications"];
         put?: never;
@@ -796,8 +816,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List up to 20 pending submissions with pinned criteria for the assigned cohort track
-         * @description List up to 20 pending submissions with pinned criteria for the assigned cohort track. Scope: assigned mentor. Read only. Rate limited. No pagination.
+         * List a cursor page of pending submissions with pinned criteria for the assigned cohort track
+         * @description List a cursor page of pending submissions with pinned criteria for the assigned cohort track. Scope: assigned mentor. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["projectReviews"];
         put?: never;
@@ -972,6 +992,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/defence-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List scheduled team defences in assigned cohort tracks, including teams awaiting submission
+         * @description List scheduled team defences in assigned cohort tracks, including teams awaiting submission. Scope: assigned evaluator. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
+         */
+        get: operations["assignedDefenceSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/teams/{id}/defence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Schedule or reschedule a future team defence, or cancel with null. Requires the current schedule revision and a reason. Audits and notifies the team.
+         * @description Schedule or reschedule a future team defence, or cancel with null. Requires the current schedule revision and a reason. Audits and notifies the team.. Scope: administrator or assigned program lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        patch: operations["scheduleTeamDefence"];
+        trace?: never;
+    };
     "/api/v1/defences": {
         parameters: {
             query?: never;
@@ -980,8 +1040,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read up to 100 submitted contributions with pinned rubric and shared work
-         * @description Read up to 100 submitted contributions with pinned rubric and shared work. Scope: assigned evaluator. Read only. Rate limited. No pagination.
+         * Read submitted contributions with pinned rubric and shared work
+         * @description Read submitted contributions with pinned rubric and shared work. Scope: assigned evaluator. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["listDefences"];
         put?: never;
@@ -1020,8 +1080,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List up to 100 teams in managed programs
-         * @description List up to 100 teams in managed programs. Scope: administrator or assigned program lead. Read only. Rate limited. No pagination.
+         * List a cursor page of teams in managed programs
+         * @description List a cursor page of teams in managed programs. Scope: administrator or assigned program lead. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["manageTeams"];
         put?: never;
@@ -1064,8 +1124,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List up to 500 scoped learners by track and 100 assigned mentors
-         * @description List up to 500 scoped learners by track and 100 assigned mentors. Scope: administrator or assigned program lead. Read only. Rate limited. No pagination.
+         * List scoped learners by cursor and assigned mentors
+         * @description List scoped learners by cursor and assigned mentors. Scope: administrator or assigned program lead. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["teamCandidates"];
         put?: never;
@@ -1104,8 +1164,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read up to 100 teams for an owned enrollment
-         * @description Read up to 100 teams for an owned enrollment. Scope: active enrolled learner. Read only. Rate limited. No pagination.
+         * Read a cursor page of teams for an owned enrollment
+         * @description Read a cursor page of teams for an owned enrollment. Scope: active enrolled learner. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["learnerTeams"];
         put?: never;
@@ -1124,8 +1184,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read up to 100 assigned teams
-         * @description Read up to 100 assigned teams. Scope: assigned mentor. Read only. Rate limited. No pagination.
+         * Read a cursor page of assigned teams
+         * @description Read a cursor page of assigned teams. Scope: assigned mentor. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["mentorTeams"];
         put?: never;
@@ -1144,8 +1204,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the current brief, roster, shared tasks and 30 recent events
-         * @description Read the current brief, roster, shared tasks and 30 recent events. Scope: active team member or assigned mentor. Read only. Rate limited. No pagination.
+         * Read the current brief, roster, shared tasks and recent events by cursor. Pass the last task ID as taskAfter for the next 50 tasks
+         * @description Read the current brief, roster, shared tasks and recent events by cursor. Pass the last task ID as taskAfter for the next 50 tasks. Scope: active team member or assigned mentor. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["teamWorkspace"];
         put?: never;
@@ -1184,8 +1244,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read up to 100 confidential observations with pending first
-         * @description Read up to 100 confidential observations with pending first. Scope: assigned team mentor. Read only. Rate limited. No pagination.
+         * Read confidential observations by cursor with pending first
+         * @description Read confidential observations by cursor with pending first. Scope: assigned team mentor. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["peerObservations"];
         put?: never;
@@ -1269,7 +1329,7 @@ export interface paths {
         };
         /**
          * Read 40 messages before or after an exclusive cursor in ascending order
-         * @description Read 40 messages before or after an exclusive cursor in ascending order. Scope: active learner or assigned staff with current channel access. Read only. Rate limited. No pagination.
+         * @description Read 40 messages before or after an exclusive cursor in ascending order. Scope: active learner or assigned staff with current channel access. Read only. Rate limited. Continue from the first or last message position while more is true.
          */
         get: operations["messageHistory"];
         put?: never;
@@ -1312,8 +1372,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search up to 20 course or lesson threads before an exclusive question ID
-         * @description Search up to 20 course or lesson threads before an exclusive question ID. Scope: current channel participant. Read only. Rate limited. No pagination.
+         * Search up to 50 course or lesson threads before an exclusive question ID
+         * @description Search up to 50 course or lesson threads before an exclusive question ID. Scope: current channel participant. Read only. Rate limited. Use next as before. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["discussionThreads"];
         put?: never;
@@ -1336,8 +1396,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read up to 40 answers after an exclusive answer ID
-         * @description Read up to 40 answers after an exclusive answer ID. Scope: current channel participant. Read only. Rate limited. No pagination.
+         * Read up to 50 answers after an exclusive answer ID
+         * @description Read up to 50 answers after an exclusive answer ID. Scope: current channel participant. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["discussionAnswers"];
         put?: never;
@@ -1380,8 +1440,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Review up to 100 scoped reports, pending first, without reporter identity
-         * @description Review up to 100 scoped reports, pending first, without reporter identity. Scope: assigned mentor, assigned program lead or administrator, excluding parties. Read only. Rate limited. No pagination.
+         * Review scoped reports, pending first, without reporter identity
+         * @description Review scoped reports, pending first, without reporter identity. Scope: assigned mentor, assigned program lead or administrator, excluding parties. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["moderationQueue"];
         put?: never;
@@ -1424,8 +1484,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List up to 50 reviewed personal files usable in this room
-         * @description List up to 50 reviewed personal files usable in this room. Scope: current channel participant. Read only. Rate limited. No pagination.
+         * List reviewed personal files usable in this room
+         * @description List reviewed personal files usable in this room. Scope: current channel participant. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["chatFiles"];
         put?: never;
@@ -1484,8 +1544,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read up to 50 shared notices for an authorized cohort track
-         * @description Read up to 50 shared notices for an authorized cohort track. Scope: current channel participant. Read only. Rate limited. No pagination.
+         * Read shared notices for an authorized cohort track
+         * @description Read shared notices for an authorized cohort track. Scope: current channel participant. Read only. Rate limited. Set take to the displayed count plus one (maximum 51). If the extra record exists, pass the last displayed ID as after. For nested lists this applies to files, learners or events. For scheduled defences use the team ID.
          */
         get: operations["communityAnnouncements"];
         put?: never;
@@ -1604,8 +1664,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Newest 20 summaries and preferences, exclusive recipient cursor
-         * @description Newest 20 summaries and preferences, exclusive recipient cursor. Scope: authenticated recipient with current active grants. Read only. Rate limited. No pagination.
+         * Newest summaries and preferences, exclusive recipient cursor
+         * @description Newest summaries and preferences, exclusive recipient cursor. Scope: authenticated recipient with current active grants. Read only. Rate limited. Use next as before. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["notificationInbox"];
         put?: never;
@@ -1685,7 +1745,7 @@ export interface paths {
         };
         /**
          * List program cohorts
-         * @description List program cohorts. Scope: admin or assigned program lead. Read only. Rate limited. Pass next as after for the next 20 records.
+         * @description List program cohorts. Scope: admin or assigned program lead. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["listCohorts"];
         put?: never;
@@ -1844,6 +1904,254 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workshops/{id}/itinerary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the published agendas and calendar details for an active enrollment, excluding cancelled workshops and staff-only data
+         * @description Read the published agendas and calendar details for an active enrollment, excluding cancelled workshops and staff-only data. Scope: active enrolled learner. Read only. Rate limited. No pagination.
+         */
+        get: operations["learnerWorkshopItinerary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workshops/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List planned days and confirmed or cancelled workshops by cohort track in WAT
+         * @description List planned days and confirmed or cancelled workshops by cohort track in WAT. Scope: administrator, assigned lead or assigned mentor. Read only. Rate limited. No pagination.
+         */
+        get: operations["workshopCalendar"];
+        put?: never;
+        /**
+         * Schedule, revise or cancel a workshop for the selected cohort tracks. Use a unique session ID and expected revision. Overlap or stale writes return 409. Affected learners are notified.
+         * @description Schedule, revise or cancel a workshop for the selected cohort tracks. Use a unique session ID and expected revision. Overlap or stale writes return 409. Affected learners are notified.. Scope: administrator or lead managing all targeted tracks. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["scheduleWorkshop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{id}/reflection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create or edit your private reflection after a workshop ends. Use the current revision or zero on first save. Stale writes conflict. Attendance and grades are unchanged.
+         * @description Create or edit your private reflection after a workshop ends. Use the current revision or zero on first save. Stale writes conflict. Attendance and grades are unchanged.. Scope: active enrolled learner. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["saveWorkshopReflection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read own attendance by enrollment without private staff evidence
+         * @description Read own attendance by enrollment without private staff evidence. Scope: active enrolled learner. Read only. Rate limited. No pagination.
+         */
+        get: operations["attendanceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read up to 50 eligible peers by workshop and cohort track, using next as the exclusive enrollment cursor
+         * @description Read up to 50 eligible peers by workshop and cohort track, using next as the exclusive enrollment cursor. Scope: assigned mentor, assigned program lead or administrator. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
+         */
+        get: operations["attendanceRoster"];
+        put?: never;
+        /**
+         * Record a check-in or audited correction after session start. Expected row and session revisions required. Only leads and administrators approve equivalents with evidence.
+         * @description Record a check-in or audited correction after session start. Expected row and session revisions required. Only leads and administrators approve equivalents with evidence.. Scope: assigned mentor, assigned program lead or administrator. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["recordAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attendance/{id}/follow-up": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a summary to one participating track and optionally link an existing open practical assignment. Requires current workshop and summary revisions and notifies active learners.
+         * @description Publish a summary to one participating track and optionally link an existing open practical assignment. Requires current workshop and summary revisions and notifies active learners.. Scope: assigned mentor, assigned program lead or administrator. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["publishWorkshopFollowup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Count active enrollments and occupied tracks across authorized scopes. Progress, checks awaiting review and learners with blockers or overdue work use fresh rollups only. Compare measured with total before displaying aggregates.
+         * @description Count active enrollments and occupied tracks across authorized scopes. Progress, checks awaiting review and learners with blockers or overdue work use fresh rollups only. Compare measured with total before displaying aggregates.. Scope: admin, assigned mentor or lead. Read only. Rate limited. No pagination.
+         */
+        get: operations["staffTotals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cohorts/{id}/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read track metrics and learners by cursor
+         * @description Read track metrics and learners by cursor. Scope: assigned mentor, lead or admin. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
+         */
+        get: operations["cohortDashboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the newest redacted academic operations across tracks or by scope, topic and Lagos date. Use next as the after cursor.
+         * @description Read the newest redacted academic operations across tracks or by scope, topic and Lagos date. Use next as the after cursor.. Scope: admin. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
+         */
+        get: operations["academicHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check up to 100 local synthetic learners for support needs
+         * @description Check up to 100 local synthetic learners for support needs. Scope: assigned mentor, lead or admin. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["scanSupport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/support/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Acknowledge or resolve a local support case
+         * @description Acknowledge or resolve a local support case. Scope: assigned mentor, lead or admin. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["reviewSupport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/pauses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause local support monitoring until a future time or resume early with null, reason and current revision
+         * @description Pause local support monitoring until a future time or resume early with null, reason and current revision. Scope: admin or assigned lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["pauseSupport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/staff": {
         parameters: {
             query?: never;
@@ -1875,7 +2183,7 @@ export interface paths {
         put?: never;
         /**
          * List submission status without answers or grades
-         * @description List submission status without answers or grades. Scope: admin. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         * @description List submission status without answers or grades. Scope: admin. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. Send the last displayed attempt ID as after with the same filters, order and size. Page indices start at zero.
          */
         post: operations["reviewOversight"];
         delete?: never;
@@ -1893,7 +2201,7 @@ export interface paths {
         };
         /**
          * Read scoped roster
-         * @description Read scoped roster. Scope: admin, lead or assigned mentor. Read only. Rate limited. Pass next as after for the next 20 records.
+         * @description Read scoped roster. Scope: admin, lead or assigned mentor. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["listEnrollments"];
         put?: never;
@@ -1942,6 +2250,26 @@ export interface paths {
          * @description Export filtered roster with verified emails. Scope: admin or assigned lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
          */
         post: operations["exportRoster"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/enrollments/{id}/progress-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the latest 100 published activities and 100 held workshops plus active support indicators for one scoped enrollment. Excludes answers, marks, private notes and reflections.
+         * @description Read the latest 100 published activities and 100 held workshops plus active support indicators for one scoped enrollment. Excludes answers, marks, private notes and reflections.. Scope: admin, lead or assigned mentor. Read only. Rate limited. No pagination.
+         */
+        get: operations["getEnrollmentProgressEvidence"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2001,7 +2329,7 @@ export interface paths {
         };
         /**
          * List track version history
-         * @description List track version history. Scope: admin or assigned program lead. Read only. Rate limited. Pass next as after for the next 20 records.
+         * @description List track version history. Scope: admin or assigned program lead. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
          */
         get: operations["listVersions"];
         put?: never;
@@ -2134,6 +2462,214 @@ export interface paths {
          * @description Migrate an offering with approved credit mapping. Scope: assigned program lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
          */
         post: operations["commitMigration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/certificates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download active private simulated certificate PDF by enrollment and reference
+         * @description Download active private simulated certificate PDF by enrollment and reference. Scope: learner owner or assigned lead. Read only. Rate limited. No pagination.
+         */
+        get: operations["downloadCertificate"];
+        put?: never;
+        /**
+         * Issue, revoke or reissue a private simulated certificate for an enrollment
+         * @description Issue, revoke or reissue a private simulated certificate for an enrollment. Scope: assigned lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["changeCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/graduation-decisions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read synthetic graduation status and role-specific evidence
+         * @description Read synthetic graduation status and role-specific evidence. Scope: learner owner, assigned evaluator or lead. Read only. Rate limited. No pagination.
+         */
+        get: operations["graduationStatus"];
+        put?: never;
+        /**
+         * Confirm the current evidence snapshot and notify the learner
+         * @description Confirm the current evidence snapshot and notify the learner. Scope: assigned lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["confirmGraduation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/graduation-decisions/{id}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record private daily exercise and professionalism levels
+         * @description Record private daily exercise and professionalism levels. Scope: assigned evaluator. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["evaluateOutcome"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/academic-export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Audit and export up to 500 synthetic academic records
+         * @description Audit and export up to 500 synthetic academic records. Scope: admin or assigned lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["academicExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/talent-cases/{id}/reviewers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List local reviewers for a synthetic graduate
+         * @description List local reviewers for a synthetic graduate. Scope: assigned lead. Read only. Rate limited. Pass the last reviewer ID as after. Stop on a short page.
+         */
+        get: operations["availableReviewers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/talent-cases/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign an approved snapshot and freeze verified competencies with published evaluator feedback
+         * @description Assign an approved snapshot and freeze verified competencies with published evaluator feedback. Scope: assigned lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["assignCandidate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/talent-cases/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the assigned case’s frozen competency evidence and published evaluator feedback. No draft or private verification notes.
+         * @description Read the assigned case’s frozen competency evidence and published evaluator feedback. No draft or private verification notes.. Scope: assigned talent reviewer. Read only. Rate limited. No pagination.
+         */
+        get: operations["candidateTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/talent-cases/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search assigned synthetic cases by name, track and latest recommendation. Pass next as the exclusive after cursor.
+         * @description Search assigned synthetic cases by name, track and latest recommendation. Pass next as the exclusive after cursor.. Scope: assigned talent reviewer. Read only. Rate limited. Use next as after. Keep the same filters and size (10, 20 or 50) until next is null.
+         */
+        get: operations["candidatePage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/talent-cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read up to 100 explicitly assigned synthetic packets
+         * @description Read up to 100 explicitly assigned synthetic packets. Scope: assigned talent reviewer. Read only. Rate limited. No pagination.
+         */
+        get: operations["candidatePool"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/talent-cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm private panel recommendation without contacting candidate
+         * @description Confirm private panel recommendation without contacting candidate. Scope: assigned talent reviewer. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         */
+        post: operations["reviewCandidate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2331,7 +2867,7 @@ export interface paths {
         put?: never;
         /**
          * Filter assigned work
-         * @description Filter assigned work. Scope: assigned reviewer or lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. No pagination.
+         * @description Filter assigned work. Scope: assigned reviewer or lead. Changes require exact browser origin and explicit intent. Refresh state before retrying. Rate limited. Send the last displayed attempt ID as after with the same filters, order and size. Page indices start at zero.
          */
         post: operations["queue"];
         delete?: never;
@@ -2848,6 +3384,8 @@ export interface operations {
         parameters: {
             query: {
                 after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
                 kind: "invitations" | "grants";
             };
             header?: never;
@@ -5490,6 +6028,12 @@ export interface operations {
             query?: {
                 /** @description List own curriculum uploads instead of personal files. Defaults to false. Admin quarantine includes both. */
                 curriculum?: boolean;
+                view?: "review" | "own" | "ready";
+                scope?: string;
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
             };
             header?: never;
             path?: never;
@@ -5497,7 +6041,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List up to 100 personal files or admin quarantine items */
+            /** @description List personal files or admin quarantine items */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6698,6 +7242,8 @@ export interface operations {
                 status?: "active" | "archived" | "all";
                 q?: string;
                 after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
             };
             header?: never;
             path?: never;
@@ -7769,6 +8315,8 @@ export interface operations {
                 status?: "active" | "archived" | "all";
                 q?: string;
                 after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
             };
             header?: never;
             path?: never;
@@ -8839,6 +9387,9 @@ export interface operations {
         parameters: {
             query: {
                 after?: string;
+                archive?: "active" | "all";
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
                 program: string;
             };
             header?: never;
@@ -8847,13 +9398,64 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List project versions and eligible tracks and published rubrics */
+            /** @description List project versions and eligible tracks and published rubrics. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: uuid */
+                            definition: string;
+                            version: number;
+                            revision: number;
+                            /** @enum {string} */
+                            state: "draft" | "published" | "retired";
+                            body: {
+                                title: string;
+                                scenario: string;
+                                objectives: string;
+                                criteria: string;
+                                tracks: string[];
+                                milestones: string[];
+                                deliverables: {
+                                    /** @enum {string} */
+                                    type: "repository" | "deployment" | "design" | "text" | "pdf" | "image" | "source" | "rationale" | "qa" | "credits" | "disclosure";
+                                    instructions: string;
+                                    required: boolean;
+                                    /** @enum {string} */
+                                    owner: "individual" | "team";
+                                    dueRule: string;
+                                    /** Format: uuid */
+                                    track: string | null;
+                                }[];
+                                /** @enum {string} */
+                                ai: "assisted" | "guided" | "independent";
+                                /** Format: uuid */
+                                rubric: string;
+                            };
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                        tracks: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                        }[];
+                        rubrics: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            /** Format: uuid */
+                            track: string;
+                            cohort: string;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
+                        archived?: number;
                         items: {
                             /** Format: uuid */
                             id: string;
@@ -9772,10 +10374,10 @@ export interface operations {
             };
         };
     };
-    projectTargets: {
+    repositoryMetadata: {
         parameters: {
             query: {
-                program: string;
+                role: "lead" | "mentor";
             };
             header?: never;
             path: {
@@ -9785,7 +10387,208 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List up to 200 eligible learners and scoped mentors for a published version */
+            /** @description Compare frozen evidence with locally observed GitHub push metadata */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        position: number;
+                        observed: boolean;
+                    }[];
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    projectTargets: {
+        parameters: {
+            query: {
+                program: string;
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List eligible learners by cursor and scoped mentors for a published version */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -10905,7 +11708,12 @@ export interface operations {
     };
     projectPublications: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -10914,7 +11722,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List up to 20 unpublished mentor reviews in this cohort track */
+            /** @description List a cursor page of unpublished mentor reviews in this cohort track */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -11793,7 +12601,12 @@ export interface operations {
     };
     projectReviews: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -11802,7 +12615,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List up to 20 pending submissions with pinned criteria for the assigned cohort track */
+            /** @description List a cursor page of pending submissions with pinned criteria for the assigned cohort track */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -14036,16 +14849,431 @@ export interface operations {
             };
         };
     };
-    listDefences: {
+    assignedDefenceSessions: {
         parameters: {
-            query?: never;
+            query?: {
+                scope?: string;
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Read up to 100 submitted contributions with pinned rubric and shared work */
+            /** @description List scheduled team defences in assigned cohort tracks, including teams awaiting submission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        team: string;
+                        name: string;
+                        project: string;
+                        cohort: string;
+                        scopes: string[];
+                        /** Format: date-time */
+                        starts: string;
+                    }[];
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    scheduleTeamDefence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: number;
+                    /** Format: date-time */
+                    starts: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Schedule or reschedule a future team defence, or cancel with null. Requires the current schedule revision and a reason. Audits and notifies the team. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    listDefences: {
+        parameters: {
+            query?: {
+                scope?: string;
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read submitted contributions with pinned rubric and shared work. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -14071,6 +15299,47 @@ export interface operations {
                             defence: string;
                         };
                         teamScore: number | null;
+                        individualScore: number | null;
+                        defenceScore: number | null;
+                        capstone: number | null;
+                        rubric: {
+                            title: string;
+                            criteria: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                weight: number;
+                                anchors: string[];
+                            }[];
+                        };
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
+                        /** Format: uuid */
+                        id: string;
+                        team: string;
+                        name: string;
+                        title: string;
+                        shared: {
+                            work: string;
+                            /** Format: uri */
+                            link: string;
+                            disclosure: string;
+                        };
+                        personal: {
+                            work: string;
+                            /** Format: uri */
+                            link: string;
+                            disclosure: string;
+                            defence: string;
+                        };
+                        teamScore: number | null;
+                        /** Format: uuid */
+                        teamId?: string;
+                        /** Format: uuid */
+                        scope?: string;
+                        /** Format: date-time */
+                        submitted?: string;
+                        teamWeight?: number;
                         individualScore: number | null;
                         defenceScore: number | null;
                         capstone: number | null;
@@ -14465,20 +15734,63 @@ export interface operations {
     };
     manageTeams: {
         parameters: {
-            query?: never;
+            query?: {
+                q?: string;
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description List up to 100 teams in managed programs */
+            /** @description List a cursor page of teams in managed programs. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: uuid */
+                        cohort: string;
+                        /** Format: uuid */
+                        version: string;
+                        title: string;
+                        cohortName: string;
+                        revision: number;
+                        mentor: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                        members: {
+                            /** Format: uuid */
+                            enrollment: string;
+                            role: string;
+                            responsibility: string;
+                            name: string;
+                            track: string;
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        opens: string;
+                        /** Format: date-time */
+                        due: string;
+                        /** Format: date-time */
+                        closes: string;
+                        /** @enum {string} */
+                        status: "scheduled" | "open" | "closed";
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
+                        /** Format: date-time */
+                        defenceAt?: string | null;
+                        defenceRevision?: number;
                         /** Format: uuid */
                         id: string;
                         name: string;
@@ -15116,6 +16428,10 @@ export interface operations {
             query: {
                 version: string;
                 cohort: string;
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
             };
             header?: never;
             path?: never;
@@ -15123,7 +16439,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List up to 500 scoped learners by track and 100 assigned mentors */
+            /** @description List scoped learners by cursor and assigned mentors */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -15532,7 +16848,12 @@ export interface operations {
     };
     learnerTeams: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -15541,13 +16862,50 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read up to 100 teams for an owned enrollment */
+            /** @description Read a cursor page of teams for an owned enrollment. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: uuid */
+                        cohort: string;
+                        /** Format: uuid */
+                        version: string;
+                        title: string;
+                        cohortName: string;
+                        revision: number;
+                        mentor: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                        members: {
+                            /** Format: uuid */
+                            enrollment: string;
+                            role: string;
+                            responsibility: string;
+                            name: string;
+                            track: string;
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        opens: string;
+                        /** Format: date-time */
+                        due: string;
+                        /** Format: date-time */
+                        closes: string;
+                        /** @enum {string} */
+                        status: "scheduled" | "open" | "closed";
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
+                        /** Format: date-time */
+                        defenceAt?: string | null;
+                        defenceRevision?: number;
                         /** Format: uuid */
                         id: string;
                         name: string;
@@ -15757,20 +17115,62 @@ export interface operations {
     };
     mentorTeams: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Read up to 100 assigned teams */
+            /** @description Read a cursor page of assigned teams. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: uuid */
+                        cohort: string;
+                        /** Format: uuid */
+                        version: string;
+                        title: string;
+                        cohortName: string;
+                        revision: number;
+                        mentor: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                        members: {
+                            /** Format: uuid */
+                            enrollment: string;
+                            role: string;
+                            responsibility: string;
+                            name: string;
+                            track: string;
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        opens: string;
+                        /** Format: date-time */
+                        due: string;
+                        /** Format: date-time */
+                        closes: string;
+                        /** @enum {string} */
+                        status: "scheduled" | "open" | "closed";
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
+                        /** Format: date-time */
+                        defenceAt?: string | null;
+                        defenceRevision?: number;
                         /** Format: uuid */
                         id: string;
                         name: string;
@@ -15980,7 +17380,13 @@ export interface operations {
     };
     teamWorkspace: {
         parameters: {
-            query?: never;
+            query?: {
+                taskAfter?: string;
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -15989,13 +17395,87 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read the current brief, roster, shared tasks and 30 recent events */
+            /** @description Read the current brief, roster, shared tasks and recent events by cursor. Pass the last task ID as taskAfter for the next 50 tasks. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        /** Format: uuid */
+                        cohort: string;
+                        /** Format: uuid */
+                        version: string;
+                        title: string;
+                        cohortName: string;
+                        revision: number;
+                        mentor: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        };
+                        members: {
+                            /** Format: uuid */
+                            enrollment: string;
+                            role: string;
+                            responsibility: string;
+                            name: string;
+                            track: string;
+                            active: boolean;
+                        }[];
+                        /** Format: date-time */
+                        opens: string;
+                        /** Format: date-time */
+                        due: string;
+                        /** Format: date-time */
+                        closes: string;
+                        /** @enum {string} */
+                        status: "scheduled" | "open" | "closed";
+                        scenario: string;
+                        objectives: string;
+                        criteria: string;
+                        milestones: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                        }[];
+                        tasks: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            /** Format: uuid */
+                            owner: string;
+                            /** Format: uuid */
+                            milestone: string | null;
+                            /** Format: date-time */
+                            due: string;
+                            resource: string;
+                            revision: number;
+                            /** @enum {string} */
+                            status: "todo" | "doing" | "blocked" | "done";
+                            blocker: string;
+                            ownerName: string;
+                        }[];
+                        /** @enum {string} */
+                        viewer: "mentor" | "learner";
+                        peerTargets?: string[];
+                        events: {
+                            /** Format: uuid */
+                            id: string;
+                            actor: string;
+                            action: string;
+                            /** Format: date-time */
+                            at: string;
+                            title: string;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
+                        /** Format: date-time */
+                        defenceAt?: string | null;
+                        defenceRevision?: number;
                         /** Format: uuid */
                         id: string;
                         name: string;
@@ -16452,7 +17932,12 @@ export interface operations {
     };
     peerObservations: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path: {
                 id: string;
@@ -16461,7 +17946,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read up to 100 confidential observations with pending first */
+            /** @description Read confidential observations by cursor with pending first */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -18115,6 +19600,8 @@ export interface operations {
         parameters: {
             query: {
                 before?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
                 search?: string;
                 sort?: "recent" | "answered" | "open";
                 room: string;
@@ -18125,7 +19612,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Search up to 20 course or lesson threads before an exclusive question ID */
+            /** @description Search up to 50 course or lesson threads before an exclusive question ID */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -18535,6 +20022,8 @@ export interface operations {
         parameters: {
             query?: {
                 after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
             };
             header?: never;
             path: {
@@ -18544,7 +20033,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read up to 40 answers after an exclusive answer ID */
+            /** @description Read up to 50 answers after an exclusive answer ID */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -19165,14 +20654,19 @@ export interface operations {
     };
     moderationQueue: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description Review up to 100 scoped reports, pending first, without reporter identity */
+            /** @description Review scoped reports, pending first, without reporter identity */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -19780,7 +21274,12 @@ export interface operations {
     };
     chatFiles: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path: {
                 /** @description Channel ID returned by listChannels */
@@ -19790,7 +21289,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List up to 50 reviewed personal files usable in this room */
+            /** @description List reviewed personal files usable in this room */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -20378,7 +21877,12 @@ export interface operations {
     };
     communityAnnouncements: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Exclusive ID of the last displayed row in this scope. */
+                after?: string;
+                /** @description Fetch 1 to 51 records. Request one extra row to detect another page. */
+                take?: number;
+            };
             header?: never;
             path: {
                 /** @description Channel ID returned by listChannels */
@@ -20388,7 +21892,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read up to 50 shared notices for an authorized cohort track */
+            /** @description Read shared notices for an authorized cohort track */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -21692,6 +23196,8 @@ export interface operations {
             query?: {
                 filter?: "all" | "unread";
                 before?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
             };
             header?: never;
             path?: never;
@@ -21699,7 +23205,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Newest 20 summaries and preferences, exclusive recipient cursor */
+            /** @description Newest summaries and preferences, exclusive recipient cursor */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -22517,6 +24023,8 @@ export interface operations {
                 q?: string;
                 programId?: string;
                 after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
             };
             header?: never;
             path?: never;
@@ -24855,6 +26363,3121 @@ export interface operations {
             };
         };
     };
+    learnerWorkshopItinerary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the published agendas and calendar details for an active enrollment, excluding cancelled workshops and staff-only data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        title: string;
+                        facilitator: string;
+                        location: string;
+                        remote: boolean;
+                        agenda: string;
+                        /** Format: date-time */
+                        starts: string;
+                        /** Format: date-time */
+                        ends: string;
+                        /** Format: uuid */
+                        id: string;
+                        revision: number;
+                        summary: string;
+                        /** Format: uuid */
+                        assignment: string | null;
+                    }[];
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    workshopCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List planned days and confirmed or cancelled workshops by cohort track in WAT */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        topics?: {
+                            questions: number;
+                            blockers: number;
+                            incomplete: number;
+                            reviews: number;
+                        };
+                        /** Format: date */
+                        start: string;
+                        /** Format: date */
+                        end: string;
+                        planned: {
+                            day: number;
+                            label: string;
+                        }[];
+                        sessions: {
+                            title: string;
+                            facilitator: string;
+                            location: string;
+                            remote: boolean;
+                            agenda: string;
+                            /** Format: date-time */
+                            starts: string;
+                            /** Format: date-time */
+                            ends: string;
+                            /** Format: uuid */
+                            id: string;
+                            scopes: string[];
+                            trackNames?: string[];
+                            plannedDay: number | null;
+                            revision: number;
+                            cancelled: boolean;
+                            editable: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    scheduleWorkshop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    id: string;
+                    revision: number;
+                    reason: string;
+                    scopes: string[];
+                    plannedDay: number | null;
+                    session: {
+                        title: string;
+                        facilitator: string;
+                        location: string;
+                        remote: boolean;
+                        agenda: string;
+                        /** Format: date-time */
+                        starts: string;
+                        /** Format: date-time */
+                        ends: string;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Schedule, revise or cancel a workshop for the selected cohort tracks. Use a unique session ID and expected revision. Overlap or stale writes return 409. Affected learners are notified. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        topics?: {
+                            questions: number;
+                            blockers: number;
+                            incomplete: number;
+                            reviews: number;
+                        };
+                        /** Format: date */
+                        start: string;
+                        /** Format: date */
+                        end: string;
+                        planned: {
+                            day: number;
+                            label: string;
+                        }[];
+                        sessions: {
+                            title: string;
+                            facilitator: string;
+                            location: string;
+                            remote: boolean;
+                            agenda: string;
+                            /** Format: date-time */
+                            starts: string;
+                            /** Format: date-time */
+                            ends: string;
+                            /** Format: uuid */
+                            id: string;
+                            scopes: string[];
+                            trackNames?: string[];
+                            plannedDay: number | null;
+                            revision: number;
+                            cancelled: boolean;
+                            editable: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    saveWorkshopReflection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    workshop: string;
+                    body: string;
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Create or edit your private reflection after a workshop ends. Use the current revision or zero on first save. Stale writes conflict. Attendance and grades are unchanged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        body: string;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    attendanceHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read own attendance by enrollment without private staff evidence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        reflection: {
+                            body: string;
+                            revision: number;
+                        } | null;
+                        required: number | null;
+                        credited: boolean;
+                        canReflect: boolean;
+                        retrospective: string;
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        /** Format: date-time */
+                        starts: string;
+                        /** @enum {string} */
+                        status: "pending" | "present" | "absent" | "excused" | "proposed" | "equivalent";
+                        /** Format: date-time */
+                        checkedIn: string | null;
+                    }[];
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    attendanceRoster: {
+        parameters: {
+            query: {
+                after?: string;
+                q?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
+                scope: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read up to 50 eligible peers by workshop and cohort track, using next as the exclusive enrollment cursor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        followup: {
+                            summary: string;
+                            /** Format: uuid */
+                            assignment: string | null;
+                            revision: number;
+                        };
+                        assignments: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                        }[];
+                        canApprove: boolean;
+                        open: boolean;
+                        items: {
+                            ownProposal?: boolean;
+                            reflection?: {
+                                body: string;
+                                revision: number;
+                            } | null;
+                            retrospective: string;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            revision: number;
+                            /** @enum {string} */
+                            status: "pending" | "present" | "absent" | "excused" | "proposed" | "equivalent";
+                            /** Format: date-time */
+                            checkedIn: string | null;
+                            evidence: string;
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    recordAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    retrospective?: string;
+                    /** Format: uuid */
+                    scope: string;
+                    /** Format: uuid */
+                    enrollment: string;
+                    revision: number;
+                    sessionRevision: number;
+                    /** @enum {string} */
+                    status: "pending" | "present" | "absent" | "excused" | "proposed" | "equivalent";
+                    reason: string;
+                    evidence: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Record a check-in or audited correction after session start. Expected row and session revisions required. Only leads and administrators approve equivalents with evidence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ownProposal?: boolean;
+                        reflection?: {
+                            body: string;
+                            revision: number;
+                        } | null;
+                        retrospective: string;
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        revision: number;
+                        /** @enum {string} */
+                        status: "pending" | "present" | "absent" | "excused" | "proposed" | "equivalent";
+                        /** Format: date-time */
+                        checkedIn: string | null;
+                        evidence: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    publishWorkshopFollowup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    summary: string;
+                    /** Format: uuid */
+                    assignment: string | null;
+                    revision: number;
+                    /** Format: uuid */
+                    scope: string;
+                    sessionRevision: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Publish a summary to one participating track and optionally link an existing open practical assignment. Requires current workshop and summary revisions and notifies active learners. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        summary: string;
+                        /** Format: uuid */
+                        assignment: string | null;
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    staffTotals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Count active enrollments and occupied tracks across authorized scopes. Progress, checks awaiting review and learners with blockers or overdue work use fresh rollups only. Compare measured with total before displaying aggregates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        academy?: {
+                            learners: number;
+                            cohorts: number;
+                            pending: number;
+                            reviews: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                scope: string;
+                                name: string;
+                                track: string;
+                                summary?: {
+                                    total: number;
+                                    completed: number;
+                                    pendingReview?: number;
+                                    overdue: number;
+                                    blockers: number;
+                                };
+                            }[];
+                            support: {
+                                /** Format: uuid */
+                                id: string;
+                                /** Format: uuid */
+                                scope: string;
+                                name: string;
+                                track: string;
+                                summary?: {
+                                    total: number;
+                                    completed: number;
+                                    pendingReview?: number;
+                                    overdue: number;
+                                    blockers: number;
+                                };
+                            }[];
+                        };
+                        measured: number;
+                        average: number | null;
+                        checks: number;
+                        attention: number;
+                        total: number;
+                        tracks: number;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    cohortDashboard: {
+        parameters: {
+            query: {
+                after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
+                q?: string;
+                scope: string;
+                /** @description Restrict the report to one active enrollment within the authorized track. */
+                enrollment?: string;
+                /** @description Limit all metrics and learner rows to open support cases or current pauses. */
+                support?: "open" | "paused";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read track metrics and learners by cursor */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        asOf: string;
+                        active: number;
+                        measured: number;
+                        required: number;
+                        completed: number;
+                        present: number;
+                        held: number;
+                        pending: number;
+                        /** Format: date-time */
+                        oldest: string | null;
+                        support: number;
+                        assessment: number | null;
+                        assessed: number;
+                        activity: number[];
+                        items: {
+                            publishedOverall?: number | null;
+                            assessment?: number | null;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            total: number;
+                            completed: number;
+                            overdue: number;
+                            blockers: number;
+                            present: number;
+                            held: number;
+                            pending: number;
+                            /** Format: date-time */
+                            oldest: string | null;
+                            support: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "missed" | "inactive" | "failed";
+                                /** Format: date-time */
+                                evidence: string;
+                                /** @enum {string} */
+                                state: "open" | "acknowledged" | "resolved";
+                                plan: string;
+                                revision: number;
+                            }[];
+                            /** Format: date-time */
+                            paused: string | null;
+                            pauseRevision: number;
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                        canManage: boolean;
+                        localSupport: boolean;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    academicHistory: {
+        parameters: {
+            query?: {
+                after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
+                day?: string;
+                topic?: "workshop" | "attendance" | "graduation" | "certificate" | "export" | "support" | "ranking";
+                scope?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the newest redacted academic operations across tracks or by scope, topic and Lagos date. Use next as the after cursor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            actor: string;
+                            scopeName: string;
+                            action: string;
+                            reason: string;
+                            /** Format: date-time */
+                            at: string;
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    scanSupport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    scope: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Check up to 100 local synthetic learners for support needs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        asOf: string;
+                        active: number;
+                        measured: number;
+                        required: number;
+                        completed: number;
+                        present: number;
+                        held: number;
+                        pending: number;
+                        /** Format: date-time */
+                        oldest: string | null;
+                        support: number;
+                        assessment: number | null;
+                        assessed: number;
+                        activity: number[];
+                        items: {
+                            publishedOverall?: number | null;
+                            assessment?: number | null;
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            total: number;
+                            completed: number;
+                            overdue: number;
+                            blockers: number;
+                            present: number;
+                            held: number;
+                            pending: number;
+                            /** Format: date-time */
+                            oldest: string | null;
+                            support: {
+                                /** Format: uuid */
+                                id: string;
+                                /** @enum {string} */
+                                kind: "missed" | "inactive" | "failed";
+                                /** Format: date-time */
+                                evidence: string;
+                                /** @enum {string} */
+                                state: "open" | "acknowledged" | "resolved";
+                                plan: string;
+                                revision: number;
+                            }[];
+                            /** Format: date-time */
+                            paused: string | null;
+                            pauseRevision: number;
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                        canManage: boolean;
+                        localSupport: boolean;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    reviewSupport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    scope: string;
+                    revision: number;
+                    /** @enum {string} */
+                    state: "acknowledged" | "resolved";
+                    plan: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Acknowledge or resolve a local support case */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    pauseSupport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    scope: string;
+                    /** Format: date-time */
+                    until: string | null;
+                    reason: string;
+                    revision: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Pause local support monitoring until a future time or resume early with null, reason and current revision */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        revision: number;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
     getStaffScopes: {
         parameters: {
             query?: never;
@@ -24864,7 +29487,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read assigned cohort tracks */
+            /** @description Read assigned cohort tracks. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -24884,6 +29507,35 @@ export interface operations {
                             /** Format: uuid */
                             id: string;
                             cohort: string;
+                            label: string;
+                            /** Format: date */
+                            date: string;
+                        }[];
+                        scopes: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            /** Format: uuid */
+                            cohortId: string;
+                            canManage: boolean;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
+                        deadlines?: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            track: string;
+                            /** Format: date-time */
+                            due: string;
+                            task: boolean;
+                        }[];
+                        workshops?: {
+                            /** Format: uuid */
+                            id: string;
+                            cohort: string;
+                            /** Format: uuid */
+                            scope?: string;
                             label: string;
                             /** Format: date */
                             date: string;
@@ -25081,10 +29733,17 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    order?: "order" | "oldest" | "newest" | "byName";
+                    /** Format: uuid */
+                    after?: string;
+                    q?: string;
                     /** Format: uuid */
                     scope?: string;
                     /** @enum {string} */
                     filter: "all" | "pending" | "reviewed";
+                    /** @enum {string} */
+                    size?: "10" | "20" | "50";
                     page: number;
                 };
             };
@@ -25288,9 +29947,12 @@ export interface operations {
         parameters: {
             query?: {
                 state?: "active" | "suspended" | "completed" | "withdrawn" | "transferred";
+                attention?: "delayed" | "blocked" | "awaiting";
                 q?: string;
                 scope?: string;
                 after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
             };
             header?: never;
             path?: never;
@@ -25945,6 +30607,8 @@ export interface operations {
                     q?: string;
                     /** @enum {string} */
                     state?: "active" | "suspended" | "completed" | "withdrawn" | "transferred";
+                    /** @enum {string} */
+                    support?: "open" | "paused";
                 };
             };
         };
@@ -25957,6 +30621,218 @@ export interface operations {
                 content: {
                     "application/json": {
                         csv: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getEnrollmentProgressEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the latest 100 published activities and 100 held workshops plus active support indicators for one scoped enrollment. Excludes answers, marks, private notes and reflections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        work: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            /** @enum {string} */
+                            kind: "assignment" | "project" | "assessment";
+                            submitted: boolean;
+                        }[];
+                        sessions: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            /** Format: date-time */
+                            starts: string;
+                            /** @enum {string|null} */
+                            status: "pending" | "present" | "absent" | "excused" | "proposed" | "equivalent" | null;
+                            credited: boolean;
+                        }[];
+                        support: ("missed" | "inactive" | "failed")[];
                     };
                 };
             };
@@ -26772,6 +31648,8 @@ export interface operations {
         parameters: {
             query: {
                 after?: string;
+                /** @description Rows per page. Omit for the default batch. */
+                size?: "10" | "20" | "50";
                 kind: "curriculum" | "policy";
                 trackId: string;
             };
@@ -29112,6 +33990,2636 @@ export interface operations {
             };
         };
     };
+    downloadCertificate: {
+        parameters: {
+            query: {
+                ref: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Download active private simulated certificate PDF by enrollment and reference */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pdf: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    changeCertificate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {boolean} */
+                    confirm: true;
+                    /** Format: uuid */
+                    decision: string;
+                    /** @enum {string} */
+                    action: "issue" | "revoke" | "reissue";
+                    /** Format: uuid */
+                    previous: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Issue, revoke or reissue a private simulated certificate for an enrollment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    graduationStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read synthetic graduation status and role-specific evidence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        details?: {
+                            /** Format: uuid */
+                            scope: string;
+                            pass: number;
+                            minimumCompetency: number;
+                            defenceMinimum: number;
+                            workshops: number;
+                            credits: number;
+                            reviewValid: boolean;
+                            canPublish: boolean;
+                            skills: {
+                                skill: string;
+                                current: number;
+                                baseline: number | null;
+                            }[];
+                            sessions: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                status: string | null;
+                                credited: boolean;
+                            }[];
+                            assessments: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                score: number;
+                                feedback: string | null;
+                            }[];
+                            work: {
+                                /** Format: uuid */
+                                id: string;
+                                items: {
+                                    position: number;
+                                    value: string;
+                                    sha: string;
+                                }[];
+                                reflection: string | null;
+                                feedback: string | null;
+                            }[];
+                            decisions: {
+                                revision: number;
+                                /** Format: date-time */
+                                date: string;
+                                reason: string;
+                                score: number;
+                            }[];
+                        };
+                        evaluator: boolean;
+                        lead: boolean;
+                        daily: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                        }[];
+                        projects: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            score: number;
+                        }[];
+                        capstone: {
+                            /** Format: uuid */
+                            id: string;
+                            team: number;
+                            individual: number;
+                            defence: number;
+                        } | null;
+                        revision: number;
+                        marks: {
+                            daily: {
+                                /** Format: uuid */
+                                activity: string;
+                                level: number;
+                            }[];
+                            professionalism: number;
+                            evidence: string;
+                        } | null;
+                        /** Format: uuid */
+                        review: string | null;
+                        snapshot: string;
+                        grade: {
+                            assessments: number | null;
+                            overall: number | null;
+                            gates: ("overall" | "projects" | "capstone" | "defence" | "skills" | "attendance")[];
+                        } | null;
+                        /** Format: uuid */
+                        decision: string | null;
+                        decisionRevision: number;
+                        /** Format: date-time */
+                        date: string | null;
+                        published: number | null;
+                        /** Format: uuid */
+                        certificate: string | null;
+                        revoked: boolean;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    confirmGraduation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    /** @enum {boolean} */
+                    confirm: true;
+                    snapshot: string;
+                    revision: number;
+                    /** Format: uuid */
+                    review: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Confirm the current evidence snapshot and notify the learner */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    evaluateOutcome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: number;
+                    marks: {
+                        daily: {
+                            /** Format: uuid */
+                            activity: string;
+                            level: number;
+                        }[];
+                        professionalism: number;
+                        evidence: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Record private daily exercise and professionalism levels */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    academicExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    support?: "open" | "paused";
+                    /** Format: uuid */
+                    scope: string;
+                    q: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Audit and export up to 500 synthetic academic records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        csv: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    availableReviewers: {
+        parameters: {
+            query?: {
+                size?: "10" | "20" | "50";
+                after?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List local reviewers for a synthetic graduate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        assigned?: boolean;
+                    }[];
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    assignCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    reviewer: string;
+                    /** Format: uuid */
+                    decision: string;
+                    /** @enum {boolean} */
+                    confirm: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Assign an approved snapshot and freeze verified competencies with published evaluator feedback */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    candidateTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read the assigned case’s frozen competency evidence and published evaluator feedback. No draft or private verification notes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: date-time */
+                        capturedAt: string | null;
+                        priorRevision: number;
+                        entries: {
+                            skill: string;
+                            level: number;
+                            /** Format: date-time */
+                            verifiedAt: string;
+                            week: number | null;
+                            entry: boolean;
+                            title: string;
+                            feedback: string | null;
+                        }[];
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    candidatePage: {
+        parameters: {
+            query?: {
+                status?: "shortlist" | "hold" | "decline" | "offer-record" | "pendingResult";
+                q?: string;
+                size?: "10" | "20" | "50";
+                selected?: string;
+                after?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Search assigned synthetic cases by name, track and latest recommendation. Pass next as the exclusive after cursor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            track: string;
+                            overall: number;
+                            projects: {
+                                /** Format: uuid */
+                                id: string;
+                                title: string;
+                                score: number;
+                            }[];
+                            defence: number;
+                            skills: {
+                                skill: string;
+                                current: number;
+                                baseline: number | null;
+                            }[];
+                            history: {
+                                revision: number;
+                                review: {
+                                    /** @enum {string} */
+                                    decision: "shortlist" | "hold" | "decline" | "offer-record";
+                                    discipline: number;
+                                    thinking: number;
+                                    learning: number;
+                                    collaboration: number;
+                                    initiative: number;
+                                    professionalism: number;
+                                    rationale: string;
+                                };
+                                /** Format: date-time */
+                                date: string;
+                            }[];
+                        }[];
+                        /** Format: uuid */
+                        next: string | null;
+                        total: number;
+                        pending: number;
+                        shortlist: number;
+                    };
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    candidatePool: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read up to 100 explicitly assigned synthetic packets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        track: string;
+                        overall: number;
+                        projects: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            score: number;
+                        }[];
+                        defence: number;
+                        skills: {
+                            skill: string;
+                            current: number;
+                            baseline: number | null;
+                        }[];
+                        history: {
+                            revision: number;
+                            review: {
+                                /** @enum {string} */
+                                decision: "shortlist" | "hold" | "decline" | "offer-record";
+                                discipline: number;
+                                thinking: number;
+                                learning: number;
+                                collaboration: number;
+                                initiative: number;
+                                professionalism: number;
+                                rationale: string;
+                            };
+                            /** Format: date-time */
+                            date: string;
+                        }[];
+                    }[];
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
+    reviewCandidate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    revision: number;
+                    review: {
+                        /** @enum {string} */
+                        decision: "shortlist" | "hold" | "decline" | "offer-record";
+                        discipline: number;
+                        thinking: number;
+                        learning: number;
+                        collaboration: number;
+                        initiative: number;
+                        professionalism: number;
+                        rationale: string;
+                    };
+                    /** @enum {boolean} */
+                    confirm: true;
+                };
+            };
+        };
+        responses: {
+            /** @description Confirm private panel recommendation without contacting candidate */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        track: string;
+                        overall: number;
+                        projects: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            score: number;
+                        }[];
+                        defence: number;
+                        skills: {
+                            skill: string;
+                            current: number;
+                            baseline: number | null;
+                        }[];
+                        history: {
+                            revision: number;
+                            review: {
+                                /** @enum {string} */
+                                decision: "shortlist" | "hold" | "decline" | "offer-record";
+                                discipline: number;
+                                thinking: number;
+                                learning: number;
+                                collaboration: number;
+                                initiative: number;
+                                professionalism: number;
+                                rationale: string;
+                            };
+                            /** Format: date-time */
+                            date: string;
+                        }[];
+                    }[];
+                };
+            };
+            /** @description Safe API error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+            /** @description Safe API error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        code: "INVALID_INPUT" | "UNAUTHENTICATED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT" | "TOO_LARGE" | "RATE_LIMITED" | "UNAVAILABLE" | "INTERNAL_ERROR";
+                        message: string;
+                        requestId: string;
+                        fieldErrors?: {
+                            [key: string]: string[];
+                        };
+                    };
+                };
+            };
+        };
+    };
     academicTracks: {
         parameters: {
             query?: never;
@@ -31157,22 +38665,52 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
+                    /** @enum {string} */
+                    order?: "order" | "oldest" | "newest" | "byName";
+                    /** Format: uuid */
+                    after?: string;
+                    q?: string;
                     /** Format: uuid */
                     scope: string;
                     /** @enum {string} */
                     filter: "all" | "pending" | "reviewed";
+                    /** @enum {string} */
+                    size?: "10" | "20" | "50";
                     page: number;
                 };
             };
         };
         responses: {
-            /** @description Filter assigned work */
+            /** @description Filter assigned work. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        rows: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            name: string;
+                            /** Format: date-time */
+                            submitted: string;
+                            reviewed: boolean;
+                            revision: number;
+                            /** Format: uuid */
+                            assignee: string | null;
+                        }[];
+                        total: number;
+                        staff: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
+                        unverified?: number;
+                        assigned?: number;
+                        pending?: number;
                         rows: {
                             /** Format: uuid */
                             id: string;
@@ -31384,7 +38922,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Read immutable evidence in an authorized scope */
+            /** @description Read immutable evidence in an authorized scope. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -31401,6 +38939,85 @@ export interface operations {
                         revision: number;
                         /** Format: uuid */
                         assignee: string | null;
+                        answers: {
+                            [key: string]: string;
+                        };
+                        questions: {
+                            /** Format: uuid */
+                            id: string;
+                            /** @enum {string} */
+                            type: "single" | "multiple" | "short" | "long" | "coding" | "design" | "external" | "case" | "oral" | "practical" | "rubric";
+                            prompt: string;
+                            points: number;
+                            skill: string;
+                            choices: string[];
+                        }[];
+                        disclosure: string;
+                        earned: number;
+                        rubric: {
+                            /** Format: uuid */
+                            scope: string;
+                            /** Format: uuid */
+                            id: string;
+                            revision: number;
+                            /** Format: uuid */
+                            version: string;
+                            publish: boolean;
+                            body: {
+                                title: string;
+                                criteria: {
+                                    /** Format: uuid */
+                                    id: string;
+                                    title: string;
+                                    weight: number;
+                                    anchors: string[];
+                                }[];
+                            };
+                        } | null;
+                        draft: {
+                            marks: {
+                                /** Format: uuid */
+                                id: string;
+                                levels: number[];
+                            }[];
+                            feedback: string;
+                            reason: string;
+                        } | null;
+                        recommendation: {
+                            marks: {
+                                /** Format: uuid */
+                                id: string;
+                                levels: number[];
+                            }[];
+                            feedback: string;
+                            reason: string;
+                        } | null;
+                        retest: boolean;
+                        history: {
+                            revision: number;
+                            reason: string;
+                            score: number;
+                            feedback: string;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
+                        /** Format: uuid */
+                        id: string;
+                        title: string;
+                        name: string;
+                        /** Format: date-time */
+                        submitted: string;
+                        reviewed: boolean;
+                        revision: number;
+                        /** Format: uuid */
+                        assignee: string | null;
+                        previousAttempts?: {
+                            sequence: number;
+                            /** Format: date-time */
+                            submitted: string;
+                            score: number | null;
+                            feedback: string | null;
+                        }[];
                         answers: {
                             [key: string]: string;
                         };
@@ -32064,13 +39681,69 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Read released evidence and graduation gates */
+            /** @description Read released evidence and graduation gates. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        skills: string[];
+                        sources: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            skills: string[];
+                            baseline: boolean;
+                        }[];
+                        history: {
+                            /** Format: uuid */
+                            result: string;
+                            skill: string;
+                            level: number;
+                            notes: string;
+                            next: string;
+                            revision: number;
+                            /** Format: date-time */
+                            date: string;
+                            reviewer: string;
+                        }[];
+                        policy: {
+                            /** @enum {string} */
+                            kind: "policy";
+                            title: string;
+                            weights: {
+                                daily: number;
+                                assessments: number;
+                                weekly: number;
+                                capstone: number;
+                                defence: number;
+                                professionalism: number;
+                            };
+                            teamPercent: number;
+                            pass: number;
+                            defenceMinimum: number;
+                            minimumCompetency: number;
+                            workshops: number;
+                        } | null;
+                        grade: {
+                            assessments: number | null;
+                            overall: number | null;
+                            gates: ("overall" | "projects" | "capstone" | "defence" | "skills" | "attendance")[];
+                        } | null;
+                        snapshots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            date: string;
+                            assessments: number | null;
+                        }[];
+                    };
+                    "application/vnd.dexta.academy.expanded+json": {
+                        publishedOverall?: number | null;
                         /** Format: uuid */
                         id: string;
                         name: string;
@@ -32310,13 +39983,69 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List scoped competencies and released evidence */
+            /** @description List scoped competencies and released evidence. Send Accept: application/vnd.dexta.academy.expanded+json for the expanded fields. Standard JSON is the default. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        name: string;
+                        skills: string[];
+                        sources: {
+                            /** Format: uuid */
+                            id: string;
+                            title: string;
+                            skills: string[];
+                            baseline: boolean;
+                        }[];
+                        history: {
+                            /** Format: uuid */
+                            result: string;
+                            skill: string;
+                            level: number;
+                            notes: string;
+                            next: string;
+                            revision: number;
+                            /** Format: date-time */
+                            date: string;
+                            reviewer: string;
+                        }[];
+                        policy: {
+                            /** @enum {string} */
+                            kind: "policy";
+                            title: string;
+                            weights: {
+                                daily: number;
+                                assessments: number;
+                                weekly: number;
+                                capstone: number;
+                                defence: number;
+                                professionalism: number;
+                            };
+                            teamPercent: number;
+                            pass: number;
+                            defenceMinimum: number;
+                            minimumCompetency: number;
+                            workshops: number;
+                        } | null;
+                        grade: {
+                            assessments: number | null;
+                            overall: number | null;
+                            gates: ("overall" | "projects" | "capstone" | "defence" | "skills" | "attendance")[];
+                        } | null;
+                        snapshots: {
+                            /** Format: uuid */
+                            id: string;
+                            /** Format: date-time */
+                            date: string;
+                            assessments: number | null;
+                        }[];
+                    }[];
+                    "application/vnd.dexta.academy.expanded+json": {
+                        publishedOverall?: number | null;
                         /** Format: uuid */
                         id: string;
                         name: string;
@@ -33377,6 +41106,8 @@ export interface operations {
                     /** Format: uuid */
                     id: string;
                     window: string;
+                    /** @enum {string} */
+                    size?: "10" | "20" | "50";
                     page: number;
                 };
             };
@@ -33598,6 +41329,8 @@ export interface operations {
                     /** Format: uuid */
                     id: string;
                     window: string;
+                    /** @enum {string} */
+                    size?: "10" | "20" | "50";
                     page: number;
                 };
             };

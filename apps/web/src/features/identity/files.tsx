@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { z } from "zod";
 import { api } from "@/lib/api";
+import { useListWindow } from "../pagination";
 import { checked } from "./client";
 export function PrivateFiles({
 	scope,
@@ -14,6 +15,8 @@ export function PrivateFiles({
 	curriculum?: boolean;
 }) {
 	const { t } = useTranslation("identity");
+	const pager = useListWindow(scope);
+	const { after, take } = pager.query;
 	const [files, setFiles] = useState<z.infer<typeof fileList>["files"]>([]);
 	const [loading, load] = useState(true);
 	const [message, set] = useState("");
@@ -25,7 +28,15 @@ export function PrivateFiles({
 	const refresh = useCallback(async () => {
 		const result = checked(
 			await api.GET("/api/v1/files", {
-				params: { query: { curriculum: curriculum || undefined } },
+				params: {
+					query: {
+						curriculum: curriculum || undefined,
+						scope: admin ? undefined : scope,
+						view: admin ? "review" : "own",
+						after,
+						take,
+					},
+				},
 			}),
 		);
 		setFiles(
@@ -35,7 +46,7 @@ export function PrivateFiles({
 					admin ? Boolean(f.reviewKey) : f.scope === scope && !f.reviewKey,
 				),
 		);
-	}, [scope, admin, curriculum]);
+	}, [scope, admin, curriculum, after, take]);
 	useEffect(() => {
 		void refresh()
 			.catch(() => set(t("failure")))
@@ -169,7 +180,7 @@ export function PrivateFiles({
 				</button>
 			)}
 			{!loading && !message && !files.length && <p>{t("noFiles")}</p>}
-			{files.map((f) => {
+			{pager.rows(files)?.map((f) => {
 				const params = { path: { id: f.id } };
 				const state =
 					(
@@ -290,6 +301,7 @@ export function PrivateFiles({
 					</article>
 				);
 			})}
+			{pager.controls(files, busy)}
 		</section>
 	);
 }

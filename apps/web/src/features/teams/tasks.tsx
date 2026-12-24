@@ -8,6 +8,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { useLocalPage } from "../pagination";
 import { useWrite } from "./data";
 
 export function Tasks({
@@ -21,6 +22,7 @@ export function Tasks({
 }) {
 	const { t } = useTranslation("teams");
 	const [editing, edit] = useState<TeamTask | "new">();
+	const pager = useLocalPage(space.tasks, space.id);
 	const active = space.status === "open";
 	const complete = (list: TeamTask[]) =>
 		list.filter((x) => x.status === "done").length;
@@ -79,7 +81,7 @@ export function Tasks({
 							</tr>
 						</thead>
 						<tbody>
-							{space.tasks.map((x) => (
+							{pager.rows?.map((x) => (
 								<tr key={x.id}>
 									<td>
 										<strong>{x.title}</strong>
@@ -122,6 +124,7 @@ export function Tasks({
 						</tbody>
 					</table>
 				)}
+				{pager.controls}
 			</section>
 			{editing && (
 				<TaskDialog

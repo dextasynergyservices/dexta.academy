@@ -4,6 +4,21 @@ import { teamSummary } from "./teams.js";
 
 const id = z.uuid(),
 	text = z.string().trim().min(3).max(3000);
+export const defenceAppointment = z.strictObject({
+	revision: z.number().int().nonnegative(),
+	starts: z.iso.datetime().nullable(),
+	reason: z.string().trim().min(3).max(500),
+});
+export const defenceSessions = z.array(
+	z.strictObject({
+		team: id,
+		name: z.string(),
+		project: z.string(),
+		cohort: z.string(),
+		scopes: z.array(id),
+		starts: z.iso.datetime(),
+	}),
+);
 const artifact = z.strictObject({
 	work: text,
 	link: z
@@ -73,6 +88,10 @@ export const defenceQueue = z.array(
 		shared: artifact,
 		personal,
 		teamScore: z.number().nullable(),
+		teamId: id.optional(),
+		scope: id.optional(),
+		submitted: z.iso.datetime().optional(),
+		teamWeight: z.number().int().min(0).max(100).optional(),
 		individualScore: z.number().nullable(),
 		defenceScore: z.number().nullable(),
 		capstone: z.number().nullable(),

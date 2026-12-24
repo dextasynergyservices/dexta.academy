@@ -10,6 +10,7 @@ import {
 import type { Request } from "express";
 import type { z } from "zod";
 import { record } from "../../database.js";
+import type { ListWindow } from "../../list-window.js";
 import { requestId } from "../../operation.js";
 import type { Actor } from "../identity/identity.module.js";
 import { Channels } from "./channels.js";
@@ -116,12 +117,12 @@ export class Moderation {
 			return { id: result.id, room: room.id };
 		});
 	}
-	queue(req: Request) {
+	queue(req: Request, page: ListWindow = {}) {
 		return this.access.run(req, async (tx, user) => {
 			const rows = (
 				await tx.query(
-					`select r.id,case when r.message_id is null then 'post' else 'message' end kind,r.category,r.reason,r.content,h.name room,r.created_at,r.status,r.revision,coalesce(b.restricted,false) muted ${permitted} order by (r.status='pending') desc,b.restricted desc nulls last,r.created_at desc,r.id limit 100`,
-					scopes(user),
+					`select r.id,case when r.message_id is null then 'post' else 'message' end kind,r.category,r.reason,r.content,h.name room,r.created_at,r.status,r.revision,coalesce(b.restricted,false) muted ${permitted} and ($5::uuid is null or (r.status='pending',coalesce(b.restricted,false),r.created_at,r.id) < (select r.status='pending',coalesce(b.restricted,false),r.created_at,r.id ${permitted} and r.id=$5)) order by (r.status='pending') desc,coalesce(b.restricted,false) desc,r.created_at desc,r.id desc limit $6`,
+					[...scopes(user), page.after ?? null, page.take ?? 100],
 				)
 			).rows;
 			return c.reportQueue.parse(

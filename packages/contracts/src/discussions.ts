@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { channelId, sendChat } from "./chat.js";
+import { pageSize } from "./pagination.js";
 
 const id = z.uuid(),
 	revision = z.number().int().positive(),
@@ -8,6 +9,7 @@ export const roomInput = z.strictObject({ room: channelId });
 export const threadQuery = roomInput.extend({
 	search: z.string().trim().max(100).optional(),
 	sort: z.enum(["recent", "answered", "open"]).optional(),
+	size: pageSize.optional(),
 	before: id.optional(),
 });
 export const askQuestion = roomInput.extend({ id, body });

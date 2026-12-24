@@ -9,7 +9,9 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { useListWindow } from "../pagination";
 import { People, useRead } from "./data";
+import { ScheduleDialog, TeamAppointment } from "./defence-schedule";
 import { Observations } from "./observations";
 import { Pairing } from "./pairing";
 import { Tasks } from "./tasks";
@@ -27,42 +29,38 @@ export default function Teams({
 	enrollment?: string;
 }) {
 	const { t } = useTranslation("teams");
+	const [term, search] = useState("");
+	const pager = useListWindow(JSON.stringify([enrollment, mentor, term]));
 	const list = useRead(
-		enrollment || (mentor ? "mentor" : "manage"),
+		pager.key,
 		(signal) =>
 			enrollment
 				? api.GET("/api/v1/learning/{id}/teams", {
-						params: { path: { id: enrollment } },
+						params: { path: { id: enrollment }, query: pager.query },
 						signal,
 					})
 				: mentor
-					? api.GET("/api/v1/teams/assigned", { signal })
-					: api.GET("/api/v1/teams", { signal }),
+					? api.GET("/api/v1/teams/assigned", {
+							signal,
+							params: { query: pager.query },
+						})
+					: api.GET("/api/v1/teams", {
+							signal,
+							params: { query: { ...pager.query, q: term } },
+						}),
 		teamList,
 	);
 	const [editing, set] = useState<TeamSummary | "new" | undefined>(() =>
 		location.hash.startsWith("#learner=") ? "new" : undefined,
 	);
+	const [appointment, book] = useState<TeamSummary>();
 	const [selected, pick] = useState(initial ?? "");
 	const { t: learning } = useTranslation("learning");
 	const [saved, notify] = useState(false);
-	const current = selected
-		? list.data?.find((x) => x.id === selected)
-		: list.data?.[0];
+	const current =
+		pager.rows(list.data)?.find((x) => x.id === selected) ?? list.data?.[0];
 	const manage = !mentor && !enrollment;
-	const [term, search] = useState("");
-	const matches = list.data?.filter((team) =>
-		[
-			team.name,
-			team.title,
-			team.mentor.name,
-			team.cohortName,
-			...team.members.map((m) => m.name),
-		]
-			.join(" ")
-			.toLocaleLowerCase()
-			.includes(term.trim().toLocaleLowerCase()),
-	);
+	const matches = pager.rows(list.data);
 	return (
 		<section className="tm flow">
 			{!enrollment && (
@@ -93,9 +91,10 @@ export default function Teams({
 			{manage ? (
 				<>
 					<div className="team-find">
-						{!!list.data?.length && (
+						{(term || !!list.data?.length) && (
 							<input
 								type="search"
+								maxLength={100}
 								value={term}
 								onChange={(e) => search(e.target.value)}
 								aria-label={t("findTeam")}
@@ -119,6 +118,13 @@ export default function Teams({
 									</p>
 								</div>
 								<People team={x} />
+								<TeamAppointment
+									team={x}
+									edit={() => {
+										notify(false);
+										book(x);
+									}}
+								/>
 								<small>
 									{t("mentor")} · {x.mentor.name}
 								</small>
@@ -140,14 +146,14 @@ export default function Teams({
 			) : (
 				current && (
 					<>
-						{list.data && list.data.length > 1 && (
+						{matches && matches.length > 1 && (
 							<label>
 								{t("team")}
 								<select
 									value={current.id}
 									onChange={(e) => pick(e.target.value)}
 								>
-									{list.data.map((x) => (
+									{matches.map((x) => (
 										<option key={x.id} value={x.id}>
 											{x.name} · {x.title}
 										</option>
@@ -158,6 +164,21 @@ export default function Teams({
 						<Space id={current.id} key={current.id} />
 					</>
 				)
+			)}
+			{pager.controls(list.data)}
+			{manage && appointment && (
+				<ScheduleDialog
+					team={appointment}
+					close={() => {
+						book(undefined);
+						list.reload();
+					}}
+					saved={() => {
+						book(undefined);
+						notify(true);
+						list.reload();
+					}}
+				/>
 			)}
 			{manage && editing && (
 				<Pairing
@@ -179,14 +200,31 @@ export default function Teams({
 function Space({ id }: { id: string }) {
 	const { t: chat } = useTranslation("community");
 	const { t, i18n } = useTranslation("teams");
+	const history = useListWindow(id);
 	const {
 		data: x,
 		state,
 		reload,
 	} = useRead(
-		id,
-		(signal) =>
-			api.GET("/api/v1/teams/{id}", { params: { path: { id } }, signal }),
+		history.key,
+		async (signal) => {
+			const tasks: ReturnType<typeof teamSpace.parse>["tasks"] = [];
+			let taskAfter: string | undefined;
+			for (;;) {
+				const result = await api.GET("/api/v1/teams/{id}", {
+					params: { path: { id }, query: { ...history.query, taskAfter } },
+					signal,
+				});
+				if (!result.data) return result;
+				const part = teamSpace.parse(result.data);
+				tasks.push(...part.tasks);
+				if (part.tasks.length < 50)
+					return { response: result.response, data: { ...part, tasks } };
+				const next = part.tasks.at(-1)?.id;
+				if (next === taskAfter) throw Error();
+				taskAfter = next;
+			}
+		},
 		teamSpace,
 	);
 	const [saved, notify] = useState(false);
@@ -224,6 +262,7 @@ function Space({ id }: { id: string }) {
 						{t("refresh")}
 					</button>
 				</div>
+				<TeamAppointment team={x} />
 				<div className="team-summary">
 					<div>
 						<strong>
@@ -337,7 +376,7 @@ function Space({ id }: { id: string }) {
 			<section tabIndex={-1} id={`${id}history`} className="panel flow">
 				<h2>{t("history")}</h2>
 				{!x.events.length && <p>{t("noActivity")}</p>}
-				{x.events.map((e) => (
+				{history.rows(x.events)?.map((e) => (
 					<div className="tm-bar" key={e.id}>
 						<span>
 							<strong>{e.actor}</strong> · {eventText(e.action, t)} · {e.title}
@@ -345,6 +384,7 @@ function Space({ id }: { id: string }) {
 						<small>{date(e.at)} WAT</small>
 					</div>
 				))}
+				{history.controls(x.events)}
 			</section>
 		</>
 	);

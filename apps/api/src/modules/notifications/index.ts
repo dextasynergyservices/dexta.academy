@@ -65,6 +65,13 @@ export function projectFeedback(tx: Transaction, id: string, final = false) {
 		[id, final],
 	);
 }
+export function graduationEvent(tx: Transaction, id: string) {
+	return publish(
+		tx,
+		`select e.user_id recipient,e.scope_id,'learner' role,'result' kind,'v1:graduation:'||d.id event_key,null::text room,null::uuid source from graduation_decisions d join enrollments e on e.id=d.enrollment_id where d.id=$1`,
+		[id],
+	);
+}
 export function publishedResult(tx: Transaction, id: string) {
 	return publish(
 		tx,
@@ -72,11 +79,11 @@ export function publishedResult(tx: Transaction, id: string) {
 		[id],
 	);
 }
-export function teamChanged(tx: Transaction, id: string) {
+export function teamChanged(tx: Transaction, id: string, defence = false) {
 	return publish(
 		tx,
-		`select v.recipient,e.scope_id,v.role,'team' kind,'v1:team:'||t.id||':'||t.revision event_key,'team:'||t.id room,null::uuid source from teams t join team_members m on m.team_id=t.id and m.ended_at is null join enrollments e on e.id=m.enrollment_id cross join lateral (values(e.user_id,'learner'),(t.mentor_id,'mentor')) v(recipient,role) where t.id=$1`,
-		[id],
+		`select v.recipient,e.scope_id,v.role,'team' kind,case when $2::boolean then 'v1:defence:'||t.id||':'||t.defence_revision else 'v1:team:'||t.id||':'||t.revision end event_key,'team:'||t.id room,null::uuid source from teams t join team_members m on m.team_id=t.id and m.ended_at is null join enrollments e on e.id=m.enrollment_id cross join lateral (values(e.user_id,'learner'),(t.mentor_id,'mentor')) v(recipient,role) where t.id=$1`,
+		[id, defence],
 	);
 }
 export async function conversationEvent(

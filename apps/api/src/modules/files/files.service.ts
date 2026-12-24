@@ -9,6 +9,7 @@ import {
 import type { Request } from "express";
 import type { z } from "zod";
 import { DatabaseService, record, token } from "../../database.js";
+import type { ListWindow } from "../../list-window.js";
 import {
 	AuthorizationService as Access,
 	SessionService,
@@ -32,7 +33,14 @@ export class FilesService {
 			)
 		);
 	}
-	async list(req: Request, curriculum = false) {
+	async list(
+		req: Request,
+		curriculum = false,
+		page: ListWindow & {
+			scope?: string;
+			view?: "own" | "review" | "ready";
+		} = {},
+	) {
 		const actor = await this.sessions.current(req);
 		const admin = Access.permits(actor, "", "review");
 		const scopes = actor.grants
@@ -42,8 +50,19 @@ export class FilesService {
 			)
 			.map((g) => g.scope);
 		const { rows } = await this.storage.db.pool.query(
-			`select id,scope_id as scope,bytes,checksum,mime,state,attached_at is not null as attached,case when $3 and owner_id<>$1 and state='quarantine' then object_key end as "reviewKey" from stored_objects where (owner_id=$1 and curriculum=$4 and (scope_id=any($2::uuid[]) or ($3 and curriculum))) or ($3 and state='quarantine' and owner_id<>$1) order by created_at desc limit 100`,
-			[actor.id, scopes, admin, curriculum],
+			`select id,scope_id as scope,bytes,checksum,mime,state,attached_at is not null as attached,case when $3 and owner_id<>$1 and state='quarantine' then object_key end as "reviewKey" from stored_objects where ((owner_id=$1 and curriculum=$4 and (scope_id=any($2::uuid[]) or ($3 and curriculum))) or ($3 and state='quarantine' and owner_id<>$1)) and ($5::uuid is null or (created_at,id)<(select created_at,id from stored_objects where id=$5))
+ and ($6::uuid is null or scope_id=$6) and ($7::text is null or ($7='review' and owner_id<>$1) or ($7='own' and owner_id=$1) or ($7='ready' and owner_id=$1 and state='ready'))
+ order by created_at desc,id desc limit $8`,
+			[
+				actor.id,
+				scopes,
+				admin,
+				curriculum,
+				page.after ?? null,
+				page.scope ?? null,
+				page.view ?? null,
+				page.take ?? 100,
+			],
 		);
 		return {
 			files: rows.map(({ reviewKey, ...file }) =>

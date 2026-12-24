@@ -6,11 +6,14 @@ import {
 	type Review,
 	reviewQueue,
 } from "@dexta/pkg-contracts";
+import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, FileText } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { CursorPager, usePageSize } from "../pagination";
+
 import { Catalogue } from "./builder";
 import { Scope } from "./common";
 import { ProjectReviews } from "./project-reviews";
@@ -26,6 +29,10 @@ export default function Reviews({
 }) {
 	return (
 		<Scope
+			initialScope={
+				new URLSearchParams(location.hash.slice(1)).get("scope") ?? ""
+			}
+			compact={compact}
 			queueRole={
 				compact ? undefined : lead ? "lead" : evaluator ? "evaluator" : "mentor"
 			}
@@ -53,22 +60,35 @@ function Queue({
 	compact: boolean;
 }) {
 	const { t } = useTranslation("assessments");
+	const params = new URLSearchParams(location.hash.slice(1));
+	const navigate = useNavigate();
+	const deepLink =
+		(evaluator || (!mentor && !compact && s.lead)) &&
+		params.get("scope") === s.scope;
 	const [filter, set] = useState<"all" | "pending" | "reviewed">(
-		compact ? "pending" : "all",
+		compact || (deepLink && params.get("filter") === "pending")
+			? "pending"
+			: deepLink && params.get("filter") === "reviewed"
+				? "reviewed"
+				: "all",
 	);
-	const [page, go] = useState(0);
+	const [size, resize] = usePageSize();
+	const [history, move] = useState<string[]>([]);
+	const page = history.length,
+		after = history.at(-1);
 	const [data, list] = useState<ReturnType<typeof reviewQueue.parse>>();
 	const [item, open] = useState<Review>();
-	const view = useQueueView(data?.rows ?? []);
+	const view = useQueueView(data?.rows ?? [], () => move([]));
+	const { q, order } = view;
 	const [tick, bump] = useState(0);
 	const [error, fail] = useState(false);
 	useEffect(() => {
 		let live = true;
-		list(undefined);
+		if (!q) list(undefined);
 		fail(false);
 		api
 			.POST("/api/v1/reviews/queue", {
-				body: { scope: s.scope, filter, page },
+				body: { scope: s.scope, filter, page, after, size, q, order },
 				cache: tick ? "reload" : "no-store",
 			})
 			.then((r) => {
@@ -80,25 +100,50 @@ function Queue({
 		return () => {
 			live = false;
 		};
-	}, [s.scope, page, filter, tick]);
-	async function inspect(id: string) {
-		try {
-			const r = await api.POST("/api/v1/reviews/{id}/evidence", {
-				params: { path: { id } },
-				body: { id: s.scope },
-				cache: "no-store",
-			});
-			open(evidence.parse(r.data));
-			fail(false);
-			window.scrollTo({ top: 0 });
-		} catch {
-			fail(true);
+	}, [s.scope, page, after, size, q, order, filter, tick]);
+	const requested = deepLink ? params.get("attempt") : null;
+	const [target, select] = useState<string | null>(
+		requested && /^[a-f0-9-]{36}$/i.test(requested) ? requested : null,
+	);
+	useEffect(() => {
+		if (!target) return;
+		let live = true;
+		async function inspect(id: string) {
+			try {
+				const r = await api.POST("/api/v1/reviews/{id}/evidence", {
+					params: { path: { id } },
+					body: { id: s.scope },
+					cache: "no-store",
+				});
+				if (!live) return;
+				open(evidence.parse(r.data));
+				fail(false);
+				window.scrollTo({ top: 0 });
+			} catch {
+				if (live) {
+					fail(true);
+					select(null);
+				}
+			}
 		}
-	}
+		void inspect(target);
+		return () => {
+			live = false;
+		};
+	}, [target, s.scope]);
 	const refresh = () => {
+		if (deepLink && params.has("attempt"))
+			void navigate({ hash: `scope=${s.scope}`, replace: true });
+		select(null);
 		open(undefined);
 		bump((n) => n + 1);
 	};
+	if (target && !item)
+		return (
+			<div role="status" className="panel skeleton">
+				{t("loading")}
+			</div>
+		);
 	if (item) return <Editor item={item} s={s} back={refresh} />;
 	return (
 		<>
@@ -107,7 +152,7 @@ function Queue({
 				<QueueHeader
 					filter={filter}
 					change={(f) => {
-						go(0);
+						move([]);
 						view.reset();
 						set(f);
 					}}
@@ -121,8 +166,32 @@ function Queue({
 			{!data && !error && <p>{t("loading")}</p>}
 			{data && (
 				<>
-					{evaluator && !compact && view.controls}
-					<div className="dashboard-list review-rows">
+					{evaluator &&
+						data.assigned !== undefined &&
+						data.pending !== undefined && (
+							<div className="evaluation-summary">
+								{(
+									[
+										["assignedCount", data.assigned],
+										["pendingResult", data.pending],
+										["published", data.assigned - data.pending],
+									] as const
+								).map(([key, count]) => (
+									<div key={key}>
+										<strong>{count}</strong>
+										<small>{t(key)}</small>
+									</div>
+								))}
+							</div>
+						)}
+					{!compact && view.controls}
+					<div
+						className={
+							evaluator
+								? "dashboard-list review-rows evaluator-rows"
+								: "dashboard-list review-rows"
+						}
+					>
 						{!evaluator && !compact && filter !== "reviewed" ? (
 							<ProjectReviews
 								lead={!mentor}
@@ -135,9 +204,13 @@ function Queue({
 							(evaluator || compact || filter === "reviewed") && (
 								<p>{t("clear")}</p>
 							)}
-						{view.visible.slice(0, compact ? 3 : 20).map((x) => (
+						{view.visible.slice(0, compact ? 3 : Number(size)).map((x) => (
 							<div key={x.id}>
-								<ReviewRow item={x} inspect={() => void inspect(x.id)} />
+								<ReviewRow
+									item={x}
+									overview={evaluator}
+									inspect={() => select(x.id)}
+								/>
 								{!compact && !x.assignee && !!data.staff.length && (
 									<details className="assign-review">
 										<summary>{t("assign")}</summary>
@@ -178,23 +251,18 @@ function Queue({
 							</div>
 						))}
 					</div>
-					{!compact && data.total > 20 && (
-						<div className="tools">
-							<button
-								type="button"
-								disabled={!page}
-								onClick={() => go(page - 1)}
-							>
-								{t("back")}
-							</button>
-							<button
-								type="button"
-								disabled={(page + 1) * 20 >= data.total}
-								onClick={() => go(page + 1)}
-							>
-								{t("next")}
-							</button>
-						</div>
+					{!compact && (
+						<CursorPager
+							history={history}
+							move={move}
+							size={size}
+							resize={resize}
+							next={
+								(page + 1) * Number(size) < data.total
+									? data.rows.at(-1)?.id
+									: null
+							}
+						/>
 					)}
 				</>
 			)}
@@ -248,7 +316,9 @@ function Editor({
 	const [feedback, write] = useState(
 		x.draft?.feedback ?? x.recommendation?.feedback ?? "",
 	);
-	const [reason, set] = useState("");
+	const [reason, set] = useState(
+		x.draft?.reason ?? x.recommendation?.reason ?? "",
+	);
 	const [error, fail] = useState(false);
 	const [busy, wait] = useState(false);
 	const [dialog, show] = useState<"publish" | "proof">();
@@ -308,7 +378,7 @@ function Editor({
 			<div className="between">
 				<h1>{t("evaluate")}</h1>
 				<span className="list-pill">
-					{t(x.reviewed ? "reviewed" : "waiting")}
+					{t(x.reviewed ? "published" : "waiting")}
 				</span>
 			</div>
 			<p>
@@ -326,6 +396,28 @@ function Editor({
 							{t("view")}
 						</button>
 					</article>
+					<h3>{t("history")}</h3>
+					{x.previousAttempts?.map((h) => (
+						<article className="panel flow" key={h.sequence}>
+							<strong>
+								{t("pastAttempt", { number: h.sequence })} ·{" "}
+								{h.score === null
+									? t("pendingResult")
+									: `${h.score.toFixed(2)}%`}
+							</strong>
+							<small>
+								{new Date(h.submitted).toLocaleString(undefined, {
+									timeZone: "Africa/Lagos",
+								})}{" "}
+								WAT
+							</small>
+							<p>{h.feedback}</p>
+						</article>
+					))}
+					{!x.history.length && !x.previousAttempts?.length && (
+						<p>{t("noScore")}</p>
+					)}
+					{!!x.history.length && <strong>{t("resultRevisions")}</strong>}
 					{x.history.map((h) => (
 						<p key={h.revision}>
 							v{h.revision} · {h.score.toFixed(2)}% · {h.feedback} · {h.reason}

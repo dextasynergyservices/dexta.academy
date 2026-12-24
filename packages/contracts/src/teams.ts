@@ -81,6 +81,8 @@ export const teamTask = createTask.extend({
 	ownerName: z.string(),
 });
 export const teamSummary = z.strictObject({
+	defenceAt: z.iso.datetime().nullable().optional(),
+	defenceRevision: z.number().int().nonnegative().optional(),
 	id,
 	name: label,
 	cohort: id,

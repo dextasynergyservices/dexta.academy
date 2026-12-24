@@ -41,8 +41,9 @@ export class CohortsService {
 	}
 	list(req: Request, filter: z.infer<typeof c.cohortFilter>) {
 		return this.run(req, async (tx, a) => {
+			const size = Number(filter.size ?? 20);
 			const { rows } = await tx.query(
-				`select ${fields} from cohorts where ($1 or program_id=any($2::uuid[])) and ($3::uuid is null or program_id=$3) and ($4::uuid is null or id>$4) and ($5::text is null or state=$5) and strpos(lower(name),lower($6))>0 order by id limit 21`,
+				`select ${fields} from cohorts where ($1 or program_id=any($2::uuid[])) and ($3::uuid is null or program_id=$3) and ($4::uuid is null or id>$4) and ($5::text is null or state=$5) and strpos(lower(name),lower($6))>0 order by id limit $7`,
 				[
 					a.admin,
 					a.programs,
@@ -50,11 +51,12 @@ export class CohortsService {
 					filter.after ?? null,
 					filter.state ?? null,
 					filter.q ?? "",
+					size + 1,
 				],
 			);
 			return c.cohortPage.parse({
-				items: rows.slice(0, 20),
-				next: rows.length > 20 ? rows[19].id : null,
+				items: rows.slice(0, size),
+				next: rows.length > size ? rows[size - 1].id : null,
 			});
 		});
 	}
@@ -140,6 +142,23 @@ from cohort_tracks o join tracks t on t.id=o.track_id join programs p on p.id=t.
 			if (!program) throw new ConflictException();
 			const choices = await this.choices(tx, a, program);
 			if (before) {
+				if (
+					(before.start !== data.start ||
+						before.end !== data.end ||
+						JSON.stringify(before.calendar) !==
+							JSON.stringify(
+								[...data.calendar].sort(
+									(a, b) => a.day - b.day || a.label.localeCompare(b.label),
+								),
+							)) &&
+					(
+						await tx.query(
+							"select 1 from workshops where cohort_id=$1 limit 1",
+							[before.id],
+						)
+					).rowCount
+				)
+					throw new ConflictException();
 				const { rows } = await tx.query(
 					"select scope_id,count(*)::int as seats from enrollments where cohort_id=$1 and state in ('active','suspended','completed') group by scope_id",
 					[before.id],

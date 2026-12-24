@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pageSize } from "./pagination.js";
 export const roleName = z.enum([
 	"learner",
 	"mentor",
@@ -89,6 +90,7 @@ export const fileList = z.object({
 });
 export const directoryQuery = z.strictObject({
 	kind: z.enum(["invitations", "grants"]),
+	size: pageSize.optional(),
 	after: z.uuid().optional(),
 });
 export const directory = z.strictObject({

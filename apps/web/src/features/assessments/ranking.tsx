@@ -2,7 +2,17 @@ import { boardSettings, ranking, staffList } from "@dexta/pkg-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
-export default function Reports() {
+import { Pagination, usePageSize } from "../pagination";
+import { ScopePicker } from "../shell/track-picker";
+import { History, TrackReport } from "./track-report";
+import "./style.css";
+export default function Reports({
+	role,
+	audit = false,
+}: {
+	role: "mentor" | "admin" | "lead";
+	audit?: boolean;
+}) {
 	const { t } = useTranslation("assessments");
 	const [tracks, set] =
 		useState<ReturnType<typeof staffList.parse>["scopes"]>();
@@ -15,7 +25,11 @@ export default function Reports() {
 			.GET("/api/v1/staff", { cache: "no-store" })
 			.then((r) => {
 				if (live)
-					set(staffList.parse(r.data).scopes.filter((x) => x.canManage));
+					set(
+						staffList
+							.parse(r.data)
+							.scopes.filter((x) => audit || role === "mentor" || x.canManage),
+					);
 			})
 			.catch(() => {
 				if (live) fail(true);
@@ -23,32 +37,64 @@ export default function Reports() {
 		return () => {
 			live = false;
 		};
-	}, []);
-	const scope = tracks?.find((x) => x.id === id)?.id ?? tracks?.[0]?.id;
+	}, [role, audit]);
+	const scope = audit
+		? id
+		: (tracks?.find((x) => x.id === id)?.id ?? tracks?.[0]?.id ?? "");
 	return (
 		<section className="flow academic">
-			<h1>{t("reports")}</h1>
-			{!scope ? (
+			{tracks && (scope || audit) && (
+				<ScopePicker
+					all={audit ? t("allAuditScopes") : undefined}
+					label={t("track")}
+					value={scope}
+					options={tracks}
+					choose={choose}
+				/>
+			)}
+			<h1>
+				{t(
+					audit
+						? "historyTitle"
+						: role === "mentor"
+							? "supportTitle"
+							: "reports",
+				)}
+			</h1>
+			{!tracks || (!scope && !audit) ? (
 				<p role="status">{t(error ? "error" : tracks ? "none" : "loading")}</p>
 			) : (
 				<>
-					<label className="track-label">
-						{t("track")}
-						<select value={scope} onChange={(e) => choose(e.target.value)}>
-							{tracks?.map((x) => (
-								<option value={x.id} key={x.id}>
-									{x.name}
-								</option>
-							))}
-						</select>
-					</label>
-					<Settings
-						key={scope}
-						scope={scope}
-						changed={() => refresh((n) => n + 1)}
-					/>
-					<h2>{t("leaderPreview")}</h2>
-					<Ranking staff id={scope} key={scope + revision} />
+					{audit ? (
+						<History key={scope} scope={scope} reset={() => choose("")} />
+					) : (
+						tracks
+							?.filter((x) => x.id === scope)
+							.map((x) => (
+								<TrackReport
+									key={scope}
+									role={role}
+									scope={scope}
+									cohort={x.cohortId}
+								/>
+							))
+					)}
+					{!audit && role !== "mentor" && (
+						<section className="panel flow board-panel">
+							<div className="board-heading">
+								<div>
+									<h2>{t("leaderPreview")}</h2>
+									<small>{tracks?.find((x) => x.id === scope)?.name}</small>
+								</div>
+							</div>
+							<Settings
+								key={`settings-${scope}`}
+								scope={scope}
+								changed={() => refresh((n) => n + 1)}
+							/>
+							<Ranking staff id={scope} key={scope + revision} />
+						</section>
+					)}
 				</>
 			)}
 		</section>
@@ -58,13 +104,21 @@ function Settings({ scope, changed }: { scope: string; changed: () => void }) {
 	const { t } = useTranslation("assessments");
 	const [data, set] = useState<ReturnType<typeof boardSettings.parse>>();
 	const [reason, edit] = useState("");
-	const [status, state] = useState<"error" | "saved" | "conflict">();
+	const [status, state] = useState<
+		"error" | "saved" | "conflict" | "pending"
+	>();
+	const [attempt, retry] = useState(0);
+	const pending = status === "pending";
+	function update(next: NonNullable<typeof data>) {
+		set(next);
+		state(undefined);
+	}
 	useEffect(() => {
 		let live = true;
 		api
 			.GET("/api/v1/academic-tracks/{id}/leaderboard", {
 				params: { path: { id: scope } },
-				cache: "no-store",
+				cache: attempt ? "reload" : "no-store",
 			})
 			.then((r) => {
 				if (live) set(boardSettings.parse(r.data));
@@ -75,73 +129,115 @@ function Settings({ scope, changed }: { scope: string; changed: () => void }) {
 		return () => {
 			live = false;
 		};
-	}, [scope]);
+	}, [scope, attempt]);
 	async function save() {
-		if (!data) return;
+		if (!data || pending) return;
+		state("pending");
 		const { enabled, included, revision } = data;
 		try {
 			const r = await api.POST("/api/v1/leaderboard/settings", {
 				body: { scope, revision, enabled, included, reason },
 			});
+			if (r.response.status === 409) return state("conflict");
 			if (!r.data) throw Error();
 			set({ ...data, revision: revision + 1 });
 			edit("");
 			state("saved");
 			changed();
 		} catch {
-			state("conflict");
+			state("error");
 		}
 	}
+	const reload = (
+		<button
+			type="button"
+			onClick={() => {
+				state(undefined);
+				set(undefined);
+				retry((n) => n + 1);
+				changed();
+			}}
+		>
+			{t("retry")}
+		</button>
+	);
+	if (!data)
+		return status === "error" ? (
+			<div role="alert">
+				{t("error")} {reload}
+			</div>
+		) : (
+			<p role="status">{t("loading")}</p>
+		);
+	if (!data.choices.length && !data.enabled)
+		return <p>{t("noBoardChoices")}</p>;
 	return (
-		<details>
-			<summary>{t("board")}</summary>
-			<section className="panel flow">
-				{data && (
-					<>
-						<p>{t("minimum")}</p>
-						<label className="option">
+		<details className="board-settings">
+			<summary>{t("boardSettings")}</summary>
+			<fieldset className="flow" disabled={pending || status === "conflict"}>
+				<p>{t("minimum")}</p>
+				<label className="option">
+					<input
+						type="checkbox"
+						checked={data.enabled}
+						onChange={(e) => update({ ...data, enabled: e.target.checked })}
+					/>
+					{t("enable")}
+				</label>
+				<p>{t("boardSelection")}</p>
+				<div className="columns">
+					{data.choices.map((x) => (
+						<label key={x.id} className="option">
 							<input
 								type="checkbox"
-								checked={data.enabled}
-								onChange={(e) => set({ ...data, enabled: e.target.checked })}
+								checked={data.included.includes(x.id)}
+								onChange={(e) =>
+									update({
+										...data,
+										included: e.target.checked
+											? [...data.included, x.id]
+											: data.included.filter((id) => id !== x.id),
+									})
+								}
 							/>
-							{t("enable")}
-						</label>
-						{data.choices.map((x) => (
-							<label key={x.id} className="option">
-								<input
-									type="checkbox"
-									checked={data.included.includes(x.id)}
-									onChange={(e) =>
-										set({
-											...data,
-											included: e.target.checked
-												? [...data.included, x.id]
-												: data.included.filter((id) => id !== x.id),
-										})
-									}
-								/>
+							<span>
 								{x.title} · {t("week")} {x.week}
-							</label>
-						))}
-						<label>
-							{t("policyReason")}
-							<input value={reason} onChange={(e) => edit(e.target.value)} />
+							</span>
 						</label>
-						<button
-							type="button"
-							onClick={save}
-							disabled={
-								reason.trim().length < 3 ||
-								(data.enabled && !data.included.length)
-							}
-						>
-							{t("apply")}
-						</button>
-					</>
+					))}
+				</div>
+				{data.enabled && !data.included.length && (
+					<p role="status">{t("selectCheck")}</p>
 				)}
-				{status && <p role="status">{t(status)}</p>}
-			</section>
+				<label>
+					{t("policyReason")}
+					<input
+						maxLength={500}
+						placeholder={t("reasonHint")}
+						value={reason}
+						onChange={(e) => {
+							edit(e.target.value);
+							state(undefined);
+						}}
+					/>
+				</label>
+				<button
+					type="button"
+					onClick={save}
+					disabled={
+						reason.trim().length < 3 || (data.enabled && !data.included.length)
+					}
+				>
+					{pending ? t("loading") : t("apply")}
+				</button>
+			</fieldset>
+			{status === "conflict" ? (
+				<div role="alert">
+					{t("boardConflict")} {reload}
+				</div>
+			) : (
+				status && status !== "pending" && <p role="status">{t(status)}</p>
+			)}
 		</details>
 	);
 }
@@ -156,6 +252,7 @@ export function Ranking({
 }) {
 	const { t } = useTranslation("assessments");
 	const [filter, select] = useState("all");
+	const [size, resize] = usePageSize();
 	const [page, go] = useState(0);
 	const [tick, refresh] = useState(0);
 	const [data, set] = useState<ReturnType<typeof ranking.parse>>();
@@ -166,7 +263,7 @@ export function Ranking({
 		fail(false);
 		api
 			.POST(staff ? "/api/v1/leaderboard/report" : "/api/v1/leaderboard", {
-				body: { id, window: filter, page },
+				body: { id, window: filter, size, page },
 				cache: tick ? "reload" : "no-store",
 			})
 			.then((r) => {
@@ -178,7 +275,7 @@ export function Ranking({
 		return () => {
 			live = false;
 		};
-	}, [id, page, filter, tick, staff]);
+	}, [id, size, page, filter, tick, staff]);
 	async function hide(hidden: boolean) {
 		try {
 			const r = await api.POST("/api/v1/leaderboard/privacy", {
@@ -236,64 +333,81 @@ export function Ranking({
 			)}
 			{data.enabled && (
 				<>
-					<label>
-						{t("board")}
-						<select
-							value={filter}
-							onChange={(e) => {
-								go(0);
-								select(e.target.value);
-							}}
-						>
-							<option value="all">{t("cumulative")}</option>
-							{Array.from(new Set(data.choices.map((x) => x.week))).map((w) => (
-								<option key={w} value={`week-${w}`}>
-									{t("week")} {w}
-								</option>
-							))}
-							{data.choices.map((x) => (
-								<option key={x.id} value={x.id}>
-									{x.title}
-								</option>
-							))}
-						</select>
-					</label>
-					<div className="dashboard-list">
-						{!data.count && <p>{t("minimum")}</p>}
+					<div className="board-heading">
+						<label>
+							{t(staff ? "boardWindow" : "board")}
+							<select
+								value={filter}
+								onChange={(e) => {
+									go(0);
+									select(e.target.value);
+								}}
+							>
+								<option value="all">{t("cumulative")}</option>
+								{Array.from(new Set(data.choices.map((x) => x.week))).map(
+									(w) => (
+										<option key={w} value={`week-${w}`}>
+											{t("week")} {w}
+										</option>
+									),
+								)}
+								{data.choices.map((x) => (
+									<option key={x.id} value={x.id}>
+										{x.title}
+									</option>
+								))}
+							</select>
+						</label>
+						{staff && (
+							<button
+								type="button"
+								onClick={() => {
+									go(0);
+									refresh((n) => n + 1);
+								}}
+							>
+								{t("refreshBoard")}
+							</button>
+						)}
+					</div>
+					{staff && <small>{t("boardEligibility")}</small>}
+					<div className="dashboard-list board-results">
+						{!data.count && <p role="status">{t("minimum")}</p>}
 						{data.rows.map((x) => (
 							<div className="dashboard-item" key={x.alias}>
 								<strong>#{x.rank}</strong>
-								<span className="tools">
-									<span className="desk-avatar">{x.alias.slice(0, 2)}</span>
+								<span className="board-person">
+									<span aria-hidden="true" className="desk-avatar">
+										{x.alias.slice(0, 2)}
+									</span>
 									<span>
 										{x.alias}
-										<small>{t("assessments")}</small>
+										<small>{t("boardScore")}</small>
 									</span>
 								</span>
 								<strong>{x.score}%</strong>
 							</div>
 						))}
 					</div>
-					{data.count > 20 && (
-						<div className="tools">
-							<button
-								type="button"
-								disabled={!page}
-								onClick={() => go(page - 1)}
-							>
-								{t("back")}
-							</button>
-							<button
-								type="button"
-								disabled={(page + 1) * 20 >= data.count}
-								onClick={() => go(page + 1)}
-							>
-								{t("next")}
-							</button>
-						</div>
+					{data.count > 0 && (
+						<Pagination
+							index={page}
+							size={size}
+							resize={(v) => {
+								resize(v);
+								go(0);
+							}}
+							previous={() => go(page - 1)}
+							next={() => go(page + 1)}
+							more={(page + 1) * Number(size) < data.count}
+						/>
 					)}
 					<small>
-						{t("asOf")} · {new Date(data.asOf).toLocaleString()}
+						{t("asOf")} ·{" "}
+						{new Date(data.asOf).toLocaleString(undefined, {
+							timeZone: "Africa/Lagos",
+							timeZoneName: "short",
+						})}
 					</small>
 				</>
 			)}

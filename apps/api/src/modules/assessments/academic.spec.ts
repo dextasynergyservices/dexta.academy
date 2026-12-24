@@ -49,6 +49,26 @@ it("keeps fractional points and every readiness gate", () => {
 		}),
 	).toEqual([]);
 });
+it("blocks each missing graduation requirement even with an 81.55 overall", () => {
+	const complete = { projects: 3, capstone: true, defence: 70, attendance: 3 };
+	for (const gate of [
+		"projects",
+		"capstone",
+		"defence",
+		"attendance",
+	] as const) {
+		expect(
+			readiness(p, 81.55, [3, 4], { ...complete, [gate]: undefined }),
+		).toEqual([gate]);
+	}
+	for (const levels of [[], [0, 4], [2, 3]])
+		expect(readiness(p, 81.55, levels, complete)).toEqual(["skills"]);
+	expect(readiness(p, null, [3, 4], complete)).toEqual(["overall"]);
+	expect(readiness(p, 74.999, [3, 4], complete)).toEqual(["overall"]);
+	expect(readiness(p, 81.55, [3, 4], { ...complete, defence: 59.999 })).toEqual(
+		["defence"],
+	);
+});
 it("ranks unrounded common points using competition ties", () => {
 	const list = ranks(
 		[90000, 89001, 89001, 89000].map((earned, i) => ({
@@ -93,6 +113,19 @@ it("suppresses four peers, separates private ranks and pages only safe fields", 
 			hidden: i === 0,
 		})),
 	);
+	for (const size of [10, 20, 50]) {
+		const pages = Array.from({ length: Math.ceil(21 / size) }, (_, index) =>
+			visibleRanks(entries, "0", index, size),
+		);
+		expect(pages.flatMap((x) => x.rows)).toEqual(
+			visibleRanks(entries, "0", 0, 50).rows,
+		);
+		expect(
+			pages.every(
+				(x) => x.count === 21 && x.own?.rank === 1 && x.rows.length <= size,
+			),
+		).toBe(true);
+	}
 	const suppressed = visibleRanks(entries.slice(0, 5), "0", 0);
 	expect(suppressed.rows).toEqual([]);
 	expect(suppressed.count).toBe(0);

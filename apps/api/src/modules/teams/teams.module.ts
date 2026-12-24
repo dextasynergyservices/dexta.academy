@@ -14,10 +14,13 @@ import {
 } from "@nestjs/common";
 import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
+import { z } from "zod";
+import { ListParameters, listWindow } from "../../list-window.js";
 import { input, operation } from "../../operation.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { TeamAccess } from "./access.js";
 import { DefenceService } from "./defence.service.js";
+import { DefenceSchedule } from "./defence-schedule.js";
 import { DeliveryService } from "./delivery.service.js";
 import { Observations } from "./observations.js";
 import { RosterService } from "./roster.service.js";
@@ -34,6 +37,7 @@ class TeamsController {
 		@Inject(RosterService) private readonly roster: RosterService,
 		@Inject(TasksService) private readonly tasks: TasksService,
 		@Inject(DeliveryService) private readonly delivery: DeliveryService,
+		@Inject(DefenceSchedule) private readonly schedule: DefenceSchedule,
 		@Inject(DefenceService) private readonly defence: DefenceService,
 	) {}
 	@Get("teams/:id/submission")
@@ -65,18 +69,57 @@ class TeamsController {
 	) {
 		return this.delivery.run(req, id, input(c.deliveryAction, body));
 	}
+	@ListParameters()
+	@ApiQuery({ name: "scope", type: String, required: false })
+	@Get("defence-sessions")
+	@operation(
+		"assignedDefenceSessions",
+		"List scheduled team defences in assigned cohort tracks, including teams awaiting submission",
+		"assigned evaluator",
+		c.defenceSessions,
+		undefined,
+		false,
+		true,
+	)
+	appointments(@Query() query: Record<string, unknown>, @Req() req: Request) {
+		return this.schedule.list(req, {
+			...listWindow(query),
+			scope: input(z.uuid().optional(), query.scope),
+		});
+	}
+	@Patch("teams/:id/defence")
+	@operation(
+		"scheduleTeamDefence",
+		"Schedule or reschedule a future team defence, or cancel with null. Requires the current schedule revision and a reason. Audits and notifies the team.",
+		manage,
+		c.teamId,
+		c.defenceAppointment,
+		true,
+	)
+	scheduleTeam(
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+		@Body() body: unknown,
+	) {
+		return this.schedule.save(req, id, input(c.defenceAppointment, body));
+	}
+	@ListParameters()
+	@ApiQuery({ name: "scope", type: String, required: false })
 	@Get("defences")
 	@operation(
 		"listDefences",
-		"Read up to 100 submitted contributions with pinned rubric and shared work",
+		"Read submitted contributions with pinned rubric and shared work",
 		"assigned evaluator",
 		c.defenceQueue,
 		undefined,
 		false,
 		true,
 	)
-	cases(@Req() req: Request) {
-		return this.defence.run(req);
+	cases(@Query() query: Record<string, unknown>, @Req() req: Request) {
+		return this.defence.run(req, undefined, {
+			...listWindow(query),
+			scope: input(z.uuid().optional(), query.scope),
+		});
 	}
 	@Post("defences/:id")
 	@operation(
@@ -94,19 +137,24 @@ class TeamsController {
 	) {
 		return this.defence.run(req, { id, marks: input(c.markDefence, body) });
 	}
+	@ListParameters()
+	@ApiQuery({ name: "q", type: String, required: false })
 	@Get("teams")
 	@operation(
 		"manageTeams",
-		"List up to 100 teams in managed programs",
+		"List a cursor page of teams in managed programs",
 		manage,
 		c.teamList,
 		undefined,
 		false,
 		true,
 	)
-	list(@Req() req: Request) {
+	list(@Query() query: Record<string, unknown>, @Req() req: Request) {
 		return this.access.run(req, (tx, user) =>
-			this.access.list(tx, user, "staff"),
+			this.access.list(tx, user, "staff", undefined, undefined, {
+				...listWindow(query),
+				q: input(z.string().trim().max(100).optional(), query.q),
+			}),
 		);
 	}
 	@Get("teams/plan")
@@ -122,12 +170,13 @@ class TeamsController {
 	plan(@Req() req: Request) {
 		return this.roster.plan(req);
 	}
+	@ListParameters()
 	@Get("teams/options")
 	@ApiQuery({ name: "cohort", type: String, format: "uuid" })
 	@ApiQuery({ name: "version", type: String, format: "uuid" })
 	@operation(
 		"teamCandidates",
-		"List up to 500 scoped learners by track and 100 assigned mentors",
+		"List scoped learners by cursor and assigned mentors",
 		manage,
 		c.teamCandidates,
 		undefined,
@@ -135,7 +184,14 @@ class TeamsController {
 		true,
 	)
 	options(@Req() req: Request, @Query() query: unknown) {
-		return this.roster.options(req, input(c.teamOptions, query));
+		const { after, take, ...params } = input(
+			c.teamOptions.extend({
+				after: z.uuid().optional(),
+				take: z.coerce.number().int().min(1).max(51).optional(),
+			}),
+			query,
+		);
+		return this.roster.options(req, params, { after, take });
 	}
 	@Post("teams")
 	@operation(
@@ -165,48 +221,75 @@ class TeamsController {
 	) {
 		return this.roster.save(req, id, input(c.editTeam, body));
 	}
+	@ListParameters()
 	@Get("learning/:id/teams")
 	@operation(
 		"learnerTeams",
-		"Read up to 100 teams for an owned enrollment",
+		"Read a cursor page of teams for an owned enrollment",
 		"active enrolled learner",
 		c.teamList,
 		undefined,
 		true,
 		true,
 	)
-	learner(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
+	learner(
+		@Query() query: Record<string, unknown>,
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+	) {
 		return this.access.run(req, (tx, user) =>
-			this.access.list(tx, user, "learner", id),
+			this.access.list(tx, user, "learner", id, undefined, listWindow(query)),
 		);
 	}
+	@ListParameters()
 	@Get("teams/assigned")
 	@operation(
 		"mentorTeams",
-		"Read up to 100 assigned teams",
+		"Read a cursor page of assigned teams",
 		"assigned mentor",
 		c.teamList,
 		undefined,
 		false,
 		true,
 	)
-	mentor(@Req() req: Request) {
+	mentor(@Query() query: Record<string, unknown>, @Req() req: Request) {
 		return this.access.run(req, (tx, user) =>
-			this.access.list(tx, user, "mentor"),
+			this.access.list(
+				tx,
+				user,
+				"mentor",
+				undefined,
+				undefined,
+				listWindow(query),
+			),
 		);
 	}
+	@ListParameters()
+	@ApiQuery({
+		name: "taskAfter",
+		type: String,
+		format: "uuid",
+		required: false,
+	})
 	@Get("teams/:id")
 	@operation(
 		"teamWorkspace",
-		"Read the current brief, roster, shared tasks and 30 recent events",
+		"Read the current brief, roster, shared tasks and recent events by cursor. Pass the last task ID as taskAfter for the next 50 tasks",
 		participate,
 		c.teamSpace,
 		undefined,
 		true,
 		true,
 	)
-	workspace(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
-		return this.tasks.space(req, id);
+	workspace(
+		@Query() query: Record<string, unknown>,
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+	) {
+		return this.tasks.space(req, id, {
+			...listWindow(query),
+			taskAfter: input(z.uuid().optional(), query.taskAfter),
+		});
 	}
 	@Post("teams/:id/tasks")
 	@operation(
@@ -240,18 +323,23 @@ class TeamsController {
 	) {
 		return this.peers.send(req, id, input(c.observePeer, body));
 	}
+	@ListParameters()
 	@Get("teams/:id/observations")
 	@operation(
 		"peerObservations",
-		"Read up to 100 confidential observations with pending first",
+		"Read confidential observations by cursor with pending first",
 		"assigned team mentor",
 		c.peerQueue,
 		undefined,
 		true,
 		true,
 	)
-	observations(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
-		return this.peers.review(req, id);
+	observations(
+		@Query() query: unknown,
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+	) {
+		return this.peers.review(req, id, undefined, listWindow(query));
 	}
 	@Post("teams/:id/observations/decision")
 	@operation(
@@ -294,6 +382,7 @@ class TeamsController {
 		RosterService,
 		TasksService,
 		DeliveryService,
+		DefenceSchedule,
 		DefenceService,
 	],
 	controllers: [TeamsController],

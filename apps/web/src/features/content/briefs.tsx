@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { askDiscard } from "@/components/ui/discard";
 import { api } from "@/lib/api";
+import { CursorPager, usePageSize } from "../pagination";
 import "./briefs.css";
 
 import { Assign } from "./assign";
@@ -20,11 +21,10 @@ export function Briefs({ program }: { program: string }) {
 	const { t } = useTranslation("content");
 	const [archived, showArchived] = useState(false);
 	const [page, setPage] = useState<ProjectPage>();
-	const archiveCount =
-		page?.items.filter((item) => item.state === "retired").length ?? 0;
-	const items =
-		page?.items.filter((item) => archived || item.state !== "retired") ?? [];
-	const [query, cursor] = useState<{ after?: string }>({});
+	const archiveCount = page?.archived ?? 0;
+	const items = page?.items ?? [];
+	const [size, resize] = usePageSize();
+	const [history, move] = useState<string[]>([]);
 	const [editing, edit] = useState<Editing>();
 	const [discard, deleting] = useState(false);
 	const [reason, explain] = useState("");
@@ -65,7 +65,14 @@ export function Briefs({ program }: { program: string }) {
 		setPage(undefined);
 		api
 			.GET("/api/v1/projects", {
-				params: { query: { program, ...query } },
+				params: {
+					query: {
+						program,
+						archive: archived ? "all" : "active",
+						size,
+						after: history.at(-1),
+					},
+				},
 				signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]),
 			})
 			.then((r) => {
@@ -77,7 +84,7 @@ export function Briefs({ program }: { program: string }) {
 				if (!ctrl.signal.aborted) problem();
 			});
 		return () => ctrl.abort();
-	}, [program, query, problem]);
+	}, [program, archived, size, history, problem]);
 	function open(next?: Editing) {
 		edit(next);
 		mark(false);
@@ -136,7 +143,7 @@ export function Briefs({ program }: { program: string }) {
 				if (!r.data) return problem(r.response.status);
 				confirm(undefined);
 				open();
-				cursor({});
+				move([]);
 				notify("discarded");
 				return;
 			}
@@ -192,7 +199,7 @@ export function Briefs({ program }: { program: string }) {
 			{!pending && issue}
 			{!page ? (
 				error ? (
-					<button type="button" onClick={() => cursor({ ...query })}>
+					<button type="button" onClick={() => move([...history])}>
 						{t("briefRetry")}
 					</button>
 				) : (
@@ -294,7 +301,10 @@ export function Briefs({ program }: { program: string }) {
 							<input
 								type="checkbox"
 								checked={archived}
-								onChange={(e) => showArchived(e.target.checked)}
+								onChange={(e) => {
+									move([]);
+									showArchived(e.target.checked);
+								}}
 							/>
 							{t("showBriefArchive", { count: archiveCount })}
 						</label>
@@ -329,21 +339,13 @@ export function Briefs({ program }: { program: string }) {
 							))}
 						</div>
 					)}
-					<div className="cat-actions">
-						{query.after && (
-							<button type="button" onClick={() => cursor({})}>
-								{t("briefFirst")}
-							</button>
-						)}
-						{page.next && (
-							<button
-								type="button"
-								onClick={() => cursor({ after: page.next ?? undefined })}
-							>
-								{t("briefNext")}
-							</button>
-						)}
-					</div>
+					<CursorPager
+						history={history}
+						move={move}
+						size={size}
+						resize={resize}
+						next={page.next}
+					/>
 				</>
 			)}
 			{notice && <p role="status">{t(notice)}</p>}

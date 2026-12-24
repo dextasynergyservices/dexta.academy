@@ -9,6 +9,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { record } from "../../database.js";
+import { localOperations } from "../../local-operations.js";
 import { requestId } from "../../operation.js";
 import { Attempts } from "./Attempts.js";
 import { Authoring } from "./Authoring.js";
@@ -44,7 +45,12 @@ export class Profiles {
 		const args = [scope, version];
 		const people = (
 			await tx.query(
-				`select e.id,u.name,m.body as policy,o.policy_id from enrollments e join "user" u on u.id=e.user_id join cohort_tracks o on o.id=e.scope_id join content_manifests m on m.id=o.policy_id where e.scope_id=$1 and o.curriculum_id=$2 and e.state='active' and ($3::uuid is null or e.id=$3) order by u.name,e.id`,
+				`select e.id,u.name,m.body as policy,o.policy_id,coalesce(att.total,0) as attendance
+from enrollments e join "user" u on u.id=e.user_id join cohort_tracks o on o.id=e.scope_id join content_manifests m on m.id=o.policy_id
+left join (select a.enrollment_id,count(*)::int as total from workshop_attendance a join workshops w on w.id=a.workshop_id
+join workshop_tracks t on t.workshop_id=w.id where t.scope_id=$1 and not w.cancelled and w.starts_at<=now()
+and a.status in ('present','equivalent') and a.confirmed_by is not null group by a.enrollment_id) att on att.enrollment_id=e.id
+where e.scope_id=$1 and o.curriculum_id=$2 and e.state='active' and ($3::uuid is null or e.id=$3) order by u.name,e.id`,
 				[...args, id ?? null],
 			)
 		).rows;
@@ -118,6 +124,7 @@ export class Profiles {
 								(v) => v.skill === k && sources.some((y) => y.id === v.result),
 							)?.level ?? 0,
 					),
+					{ attendance: person.attendance },
 				);
 				return {
 					id: person.id,
@@ -149,7 +156,21 @@ export class Profiles {
 		return this.auth.run(
 			req,
 			id,
-			(tx, s) => this.profiles(tx, id, s.version, s.lead),
+			async (tx, s) => {
+				const profiles = await this.profiles(tx, id, s.version, s.lead);
+				if (!s.lead || !localOperations()) return profiles;
+				const { rows } = await tx.query(
+					`select distinct on(d.enrollment_id) d.enrollment_id,(d.snapshot->'grade'->>'overall')::float8 score from graduation_decisions d join enrollments e on e.id=d.enrollment_id join "user" u on u.id=e.user_id where e.scope_id=$1 and e.state='active' and u.email like '%@example.invalid' order by d.enrollment_id,d.revision desc`,
+					[id],
+				);
+				const scores = new Map(rows.map((x) => [x.enrollment_id, x.score]));
+				return c.matrix.parse(
+					profiles.map((x) => ({
+						...x,
+						publishedOverall: scores.get(x.id) ?? null,
+					})),
+				);
+			},
 			true,
 		);
 	}

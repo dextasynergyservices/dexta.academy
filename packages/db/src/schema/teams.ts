@@ -51,11 +51,17 @@ export const teams = pgTable(
 			.notNull()
 			.references(() => user.id),
 		revision: integer().notNull().default(1),
+		defence_at: timestamp({ withTimezone: true }),
+		defence_revision: integer().notNull().default(0),
 	},
 	(t) => [
 		uniqueIndex("team_release_key").on(t.id, t.release_id),
 		uniqueIndex("team_name").on(t.release_id, sql`lower(${t.name})`),
 		index("team_mentor").on(t.mentor_id),
+		index("team_defence_schedule")
+			.on(t.defence_at, t.id)
+			.where(sql`${t.defence_at} is not null`),
+		check("team_defence_revision", sql`${t.defence_revision} >= 0`),
 	],
 );
 const team = () =>

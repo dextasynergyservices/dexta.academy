@@ -3,6 +3,7 @@ import * as c from "@dexta/pkg-contracts";
 import type { Transaction } from "@dexta/pkg-db";
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { DatabaseService } from "../../database.js";
+import { optionRows } from "../../option-rows.js";
 import { type Actor, SessionService } from "../identity/identity.module.js";
 import { LearningService } from "../learning/learning.module.js";
 
@@ -52,7 +53,8 @@ export class Channels {
 			rooms.set(id, { id, kind, title, context, writable });
 		};
 		if (!scope && (!kind || kind === "dm")) {
-			const pairs = await tx.query(
+			const pairs = await optionRows(
+				tx,
 				`select distinct 'dm:'||e.id||':'||sa.user_id as room,case when e.user_id=$1 then mentor.name else learner.name end title,h.name context,
 			exists(select 1 from direct_blocks b where b.channel_id='dm:'||e.id||':'||sa.user_id and b.user_id=$1 and b.blocked) blocked
 			from enrollments e join cohort_tracks o on o.id=e.scope_id and o.cohort_id=e.cohort_id join cohorts h on h.id=e.cohort_id
@@ -64,10 +66,11 @@ export class Channels {
 			where e.state='active' and h.state='active' and e.user_id<>sa.user_id and ($4::uuid is null or e.id=$4)
 			and ((e.user_id=$1 and o.id=any($2::uuid[])) or (sa.user_id=$1 and (o.id=any($3::uuid[]) or h.program_id=any($3::uuid[]))))
 			and not exists(select 1 from direct_blocks b where b.channel_id='dm:'||e.id||':'||sa.user_id and b.user_id<>$1 and b.blocked)
-			order by title,room limit 200`,
+			`,
 				[...args.slice(0, 3), resource ?? null],
+				"room",
 			);
-			for (const row of pairs.rows)
+			for (const row of pairs.sort((a, b) => a.title.localeCompare(b.title)))
 				rooms.set(row.room, {
 					id: row.room,
 					kind: "dm",
@@ -78,23 +81,22 @@ export class Channels {
 				});
 		}
 		if (kind !== "team" && kind !== "dm") {
-			const tracks = (
-				await tx.query(
-					`select o.id,h.id cohort,h.name,t.name track,e.id enrollment,o.curriculum_id version
+			const tracks = await optionRows(
+				tx,
+				`select o.id,h.id cohort,h.name,t.name track,e.id enrollment,o.curriculum_id version
  from cohort_tracks o join cohorts h on h.id=o.cohort_id join tracks t on t.id=o.track_id
  left join enrollments e on e.scope_id=o.id and e.user_id=$1 and e.state='active' and e.cohort_id=h.id and o.id=any($2::uuid[])
  where h.state='active' and ($5::uuid is null or o.id=$5) and ($6::uuid is null or h.id=$6) and (e.id is not null or h.program_id=any($4::uuid[]) or
  ((h.program_id=any($3::uuid[]) or o.id=any($3::uuid[])) and exists(select 1 from staff_assignments where user_id=$1 and scope_id=o.id and role='mentor')))
- order by h.start_date desc,o.id limit 200 for share of h,o`,
-					[
-						...args,
-						kind === "track" || kind === "announcements"
-							? resource
-							: (scope ?? null),
-						kind === "cohort" ? resource : null,
-					],
-				)
-			).rows;
+ for share of h,o`,
+				[
+					...args,
+					kind === "track" || kind === "announcements"
+						? resource
+						: (scope ?? null),
+					kind === "cohort" ? resource : null,
+				],
+			);
 			for (const row of tracks) {
 				if (!scope) {
 					add("track", row.id, row.track, row.name);
@@ -137,17 +139,16 @@ export class Channels {
 			}
 		}
 		if (!scope && (!kind || kind === "team")) {
-			const teams = (
-				await tx.query(
-					`select t.id,t.name,v.body->>'title' project,clock_timestamp()<r.closes_at writable
+			const teams = await optionRows(
+				tx,
+				`select t.id,t.name,v.body->>'title' project,clock_timestamp()<r.closes_at writable
  from teams t join team_releases r on r.id=t.release_id join cohorts h on h.id=r.cohort_id join project_versions v on v.id=r.version_id
  where h.state='active' and ($4::uuid is null or t.id=$4) and r.opens_at<=clock_timestamp() and (
  exists(select 1 from team_members m join enrollments e on e.id=m.enrollment_id where m.team_id=t.id and m.ended_at is null and e.user_id=$1 and e.state='active' and e.scope_id=any($2::uuid[]) and e.cohort_id=h.id)
  or (t.mentor_id=$1 and exists(select 1 from staff_assignments sa join cohort_tracks o on o.id=sa.scope_id where o.cohort_id=h.id and sa.user_id=$1 and sa.role='mentor' and (h.program_id=any($3::uuid[]) or o.id=any($3::uuid[])))))
- order by r.due_at desc,t.id limit 100 for share of t`,
-					[...args.slice(0, 3), resource ?? null],
-				)
-			).rows;
+ for share of t`,
+				[...args.slice(0, 3), resource ?? null],
+			);
 			for (const row of teams)
 				add("team", row.id, row.name, row.project, row.writable);
 		}

@@ -14,6 +14,8 @@ import {
 } from "@nestjs/common";
 import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
+import { z } from "zod";
+import { ListParameters, listWindow } from "../../list-window.js";
 import { input, operation } from "../../operation.js";
 import { IdentityModule } from "../identity/identity.module.js";
 import { FilesService } from "./files.service.js";
@@ -23,6 +25,9 @@ import { R2 } from "./r2.js";
 @Controller("files")
 class FilesController {
 	constructor(@Inject(FilesService) private readonly files: FilesService) {}
+	@ListParameters()
+	@ApiQuery({ name: "scope", type: String, required: false })
+	@ApiQuery({ name: "view", enum: ["review", "own", "ready"], required: false })
 	@Get()
 	@ApiQuery({
 		name: "curriculum",
@@ -33,7 +38,7 @@ class FilesController {
 	})
 	@operation(
 		"listFiles",
-		"List up to 100 personal files or admin quarantine items",
+		"List personal files or admin quarantine items",
 		"owner or admin",
 		c.fileList,
 		undefined,
@@ -41,11 +46,16 @@ class FilesController {
 		true,
 	)
 	list(
+		@Query() query: Record<string, unknown>,
 		@Req() req: Request,
 		@Query("curriculum", new ParseBoolPipe({ optional: true }))
 		curriculum?: boolean,
 	) {
-		return this.files.list(req, curriculum);
+		return this.files.list(req, curriculum, {
+			...listWindow(query),
+			scope: input(z.uuid().optional(), query.scope),
+			view: input(z.enum(["review", "own", "ready"]).optional(), query.view),
+		});
 	}
 	@Post("initiate")
 	@operation(

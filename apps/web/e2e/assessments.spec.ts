@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { preview } from "vite";
 
+test.use({ actionTimeout: 20000 });
+
 test("assessment responses, pending receipt and scoped review fit the workspace", async ({
 	page,
 }) => {
@@ -284,7 +286,13 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 					total: 1,
 				});
 			if (path === "reviews/queue")
-				return json({ rows: [row], total: 1, staff: [] });
+				return json({
+					rows: [row],
+					total: 1,
+					assigned: 4,
+					pending: 1,
+					staff: [],
+				});
 			if (path.endsWith("/evidence"))
 				return json({
 					...row,
@@ -296,6 +304,14 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 					recommendation: null,
 					retest: false,
 					answers: { [q]: "1" },
+					previousAttempts: [
+						{
+							sequence: 1,
+							submitted: now,
+							score: 60,
+							feedback: "Explain the failing case",
+						},
+					],
 					history: [],
 				});
 			return json([]);
@@ -425,6 +441,11 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 				page.getByRole("button", { name: /Sample Learner/ }),
 			).toBeVisible();
 			if (role === "evaluator") {
+				await expect(page.locator(".evaluation-summary strong")).toHaveText([
+					"4",
+					"1",
+					"3",
+				]);
 				const search = page.getByRole("searchbox", {
 					name: /Search this page/,
 				});
@@ -447,6 +468,7 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 				});
 			}
 			await page.getByRole("button", { name: /Sample Learner/ }).click();
+			await expect(page.getByText("Explain the failing case")).toBeVisible();
 			await expect(
 				page.getByText("Reproducing and isolating the error"),
 			).toBeVisible();
@@ -455,7 +477,12 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 			await expect(page.getByRole("dialog")).toBeVisible();
 			await page.keyboard.press("Escape");
 			await page.goto(`${base}/admin/${role}/competencies`);
+			await page.getByRole("button", { name: "Verify", exact: true }).click();
+			await expect(page.getByRole("dialog")).toContainText("Sample Learner");
+			await page.keyboard.press("Escape");
 			await page.getByRole("button", { name: /Sample Learner/ }).click();
+			await expect(page.getByRole("dialog")).toHaveCount(0);
+			await page.getByRole("button", { name: "Verify competency" }).click();
 			await expect(
 				page
 					.getByRole("dialog")
@@ -497,6 +524,28 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 				page.getByRole("heading", { name: "Leaderboard preview" }),
 			).toBeVisible();
 			await expect(page.getByText("Your ranking")).toHaveCount(0);
+			await page.getByText("Leaderboard settings", { exact: true }).click();
+			const enabled = page.getByLabel("Enable rankings for this track");
+			await expect(enabled).toBeChecked();
+			await page.getByLabel("Reason for the policy change").fill("Practice");
+			const choice = page
+				.locator(".board-settings input[type=checkbox]")
+				.last();
+			await choice.uncheck();
+			await expect(
+				page.getByText("Select at least one assessment to enable rankings."),
+			).toBeVisible();
+			await expect(
+				page.getByRole("button", { name: "Save settings" }),
+			).toBeDisabled();
+			await choice.check();
+			await expect(
+				page.getByRole("button", { name: "Save settings" }),
+			).toBeEnabled();
+			await page.getByLabel("Published results").selectOption("week-1");
+			await expect(
+				page.getByText("Aliases only.", { exact: false }).last(),
+			).toBeVisible();
 			await check(`${role}-reports`);
 		}
 		for (role of ["talent", "admin"]) {

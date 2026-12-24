@@ -56,6 +56,8 @@ for (const theme of ["light", "dark"])
 				let submitted = false,
 					graded = false;
 				const summary = {
+					defenceAt: null as string | null,
+					defenceRevision: 0,
 					id,
 					name: "Team 04",
 					cohort: id,
@@ -157,11 +159,37 @@ for (const theme of ["light", "dark"])
 							],
 						});
 					}
+					if (path === `teams/${id}/defence`) {
+						expect(req.method()).toBe("PATCH");
+						const body = req.postDataJSON();
+						expect(body.revision).toBe(summary.defenceRevision);
+						expect(body.reason).toBe("Demo session");
+						summary.defenceAt = body.starts;
+						summary.defenceRevision++;
+						return json({ id });
+					}
+					if (path === "defence-sessions")
+						return json(
+							summary.defenceAt
+								? [
+										{
+											team: id,
+											name: summary.name,
+											project: title,
+											cohort,
+											scopes: [id],
+											starts: summary.defenceAt,
+										},
+									]
+								: [],
+						);
 					if (path === "defences")
 						return json([
 							{
 								id,
 								title,
+								teamId: id,
+								scope: id,
 								team: summary.name,
 								name: learners[0].name,
 								shared,
@@ -272,8 +300,28 @@ for (const theme of ["light", "dark"])
 				await layout("lead-team-pair");
 				await d.getByRole("button", { name: "Save team assignment" }).click();
 				await expect(page.getByText("Changes saved")).toBeVisible();
+				await page.getByRole("button", { name: "Schedule defence" }).click();
+				await d.getByLabel("Date and time (WAT)").fill("2099-12-20T11:30");
+				await d
+					.getByLabel("Reason for this schedule change")
+					.fill("Demo session");
+				await layout("lead-defence-schedule");
+				await d.getByRole("button", { name: "Save schedule" }).click();
+				await expect(
+					page.getByRole("button", { name: "Reschedule defence" }),
+				).toBeVisible();
+				expect(summary.defenceAt).toBe("2099-12-20T10:30:00.000Z");
 				role = "admin";
 				await page.goto(`${base}/admin/admin/teams`);
+				await page.getByRole("button", { name: "Reschedule defence" }).click();
+				await d.getByLabel("Date and time (WAT)").fill("2099-12-20T12:30");
+				await d
+					.getByLabel("Reason for this schedule change")
+					.fill("Demo session");
+				await d.getByRole("button", { name: "Save schedule" }).click();
+				await expect(
+					page.locator("time[datetime='2099-12-20T11:30:00.000Z']"),
+				).toBeVisible();
 				await page.getByRole("button", { name: "Manage team" }).click();
 				await d.getByLabel("Alex Morgan").uncheck();
 				await expect(d.getByLabel("Explain why")).toBeVisible();
@@ -332,6 +380,14 @@ for (const theme of ["light", "dark"])
 				expect(status).toBe("doing");
 				role = "evaluator";
 				await page.goto(`${base}/admin/evaluator/defence`);
+				await expect(
+					page.getByRole("heading", { name: "Scheduled sessions" }),
+				).toBeVisible();
+				await expect(
+					page.getByRole("button", { name: "Reschedule defence" }),
+				).toHaveCount(0);
+				await page.getByRole("button", { name: "View submissions" }).click();
+				await layout("evaluator-sessions");
 				await page
 					.getByRole("button", { name: "Evaluate", exact: true })
 					.click();
@@ -347,6 +403,11 @@ for (const theme of ["light", "dark"])
 				await d.getByRole("checkbox").check();
 				await d.getByRole("button", { name: "Record evaluation" }).click();
 				await expect(page.getByText("90", { exact: true })).toBeVisible();
+				await page
+					.getByRole("button", { name: "View defence evidence" })
+					.click();
+				await expect(d.getByText(/Private explanation/)).toBeVisible();
+				await expect(d.locator("select")).toHaveCount(0);
 			} finally {
 				await server.close();
 			}

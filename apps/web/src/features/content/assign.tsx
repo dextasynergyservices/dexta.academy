@@ -37,18 +37,35 @@ export function Assign({
 		select("");
 		preview(undefined);
 		ack(false);
-		api
-			.GET("/api/v1/projects/{id}/targets", {
-				params,
-				...request,
-				signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]),
-			})
-			.then((r) => {
-				if (!ctrl.signal.aborted) list(targets.parse(r.data));
-			})
-			.catch(() => {
-				if (!ctrl.signal.aborted) fail("briefError");
-			});
+		async function recipients() {
+			const all: ReturnType<typeof targets.parse> = [];
+			let after: string | undefined;
+			do {
+				const result = await api.GET("/api/v1/projects/{id}/targets", {
+					...request,
+					params: { ...params, query: { program, after, take: 50 } },
+					signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)]),
+				});
+				if (ctrl.signal.aborted) return;
+				const batch = targets.parse(result.data);
+				all.push(...batch);
+				if (batch.length < 50) break;
+				const next = batch.at(-1)?.id;
+				if (next === after) throw Error();
+				after = next;
+			} while (after);
+			list(
+				all.sort(
+					(a, b) =>
+						a.cohort.localeCompare(b.cohort) ||
+						a.track.localeCompare(b.track) ||
+						a.name.localeCompare(b.name),
+				),
+			);
+		}
+		void recipients().catch(() => {
+			if (!ctrl.signal.aborted) fail("briefError");
+		});
 		return () => ctrl.abort();
 	}, [visible, program, version.id, request]);
 	async function commit() {

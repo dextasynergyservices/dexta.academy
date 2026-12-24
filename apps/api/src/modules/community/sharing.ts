@@ -7,6 +7,7 @@ import {
 	Injectable,
 	NotFoundException,
 } from "@nestjs/common";
+import type { ListWindow } from "../../list-window.js";
 import { FilesService } from "../files/files.module.js";
 import { Channels } from "./channels.js";
 import { visibleMessage } from "./visibility.js";
@@ -40,20 +41,26 @@ export class Sharing {
 			).rows.map((x) => x.scope_id);
 		return [];
 	}
-	async available(tx: Transaction, id: string, owner: string, file?: string) {
+	async available(
+		tx: Transaction,
+		id: string,
+		owner: string,
+		file?: string,
+		page: ListWindow = {},
+	) {
 		const scopes = await this.scopes(tx, id, owner);
 		return (
 			await tx.query(
-				`select id,scope_id,mime,bytes,created_at from stored_objects where owner_id=$1 and scope_id=any($2::uuid[]) and ($3::uuid is null or id=$3) and not curriculum and reviewed_at is not null and state='ready' and mime in ('application/pdf','image/png','image/jpeg','image/webp') order by created_at desc,id limit 50`,
-				[owner, scopes, file ?? null],
+				`select id,scope_id,mime,bytes,created_at from stored_objects where owner_id=$1 and scope_id=any($2::uuid[]) and ($3::uuid is null or id=$3) and not curriculum and reviewed_at is not null and state='ready' and mime in ('application/pdf','image/png','image/jpeg','image/webp') and ($4::uuid is null or (created_at,id)<(select created_at,id from stored_objects where id=$4)) order by created_at desc,id desc limit $5`,
+				[owner, scopes, file ?? null, page.after ?? null, page.take ?? 50],
 			)
 		).rows;
 	}
-	list(req: IncomingMessage, id: string) {
+	list(req: IncomingMessage, id: string, page: ListWindow = {}) {
 		return this.access.run(req, async (tx, user) => {
 			await this.access.authorize(tx, user, id);
 			return c.chatFiles.parse(
-				(await this.available(tx, id, user.id)).map((x) => ({
+				(await this.available(tx, id, user.id, undefined, page)).map((x) => ({
 					id: x.id,
 					mime: x.mime,
 					bytes: x.bytes,
@@ -120,14 +127,14 @@ export class Sharing {
 			return { blocked };
 		});
 	}
-	notices(req: IncomingMessage, id: string) {
+	notices(req: IncomingMessage, id: string, page: ListWindow = {}) {
 		return this.access.run(req, async (tx, user) => {
 			if ((await this.access.authorize(tx, user, id)).kind !== "announcements")
 				throw new ForbiddenException();
 			const rows = (
 				await tx.query(
-					"select id,kind,created_at from learning_notices where scope_id=$1 and enrollment_id is null order by created_at desc,id limit 50",
-					[id.split(":")[1]],
+					"select id,kind,created_at from learning_notices where scope_id=$1 and enrollment_id is null and ($2::uuid is null or (created_at,id)<(select created_at,id from learning_notices where id=$2)) order by created_at desc,id desc limit $3",
+					[id.split(":")[1], page.after ?? null, page.take ?? 50],
 				)
 			).rows;
 			return c.announcements.parse(

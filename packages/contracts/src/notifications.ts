@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { channelId } from "./chat.js";
+import { pageSize } from "./pagination.js";
 
 const id = z.uuid();
 export const alertKind = z.enum([
@@ -21,6 +22,7 @@ export const alertPreferences = z.strictObject({
 	digest: z.boolean(),
 });
 export const inboxQuery = z.strictObject({
+	size: pageSize.optional(),
 	before: id.optional(),
 	filter: z.enum(["all", "unread"]).optional(),
 });

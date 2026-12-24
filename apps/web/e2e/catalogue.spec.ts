@@ -259,6 +259,78 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 						],
 					},
 				});
+			if (path.endsWith("/dashboard")) {
+				const date = new Date().toISOString();
+				return r.fulfill({
+					json: {
+						asOf: date,
+						active: 1,
+						measured: 1,
+						required: 2,
+						completed: 1,
+						present: 1,
+						held: 1,
+						pending: 0,
+						oldest: null,
+						support: 1,
+						assessment: null,
+						assessed: 0,
+						activity: [0, 0, 0, 0, 0, 1, 0],
+						localSupport: true,
+						canManage: false,
+						next: null,
+						items: [
+							{
+								id,
+								name: "Example learner",
+								total: 2,
+								completed: 1,
+								overdue: 0,
+								blockers: 1,
+								present: 1,
+								held: 1,
+								pending: 0,
+								oldest: null,
+								paused: null,
+								pauseRevision: 0,
+								support: [
+									{
+										id,
+										kind: "missed",
+										evidence: date,
+										state: "open",
+										plan: "Review brief",
+										revision: 1,
+									},
+								],
+							},
+						],
+					},
+				});
+			}
+			if (path.endsWith("/progress-evidence"))
+				return r.fulfill({
+					json: {
+						work: [
+							{
+								id: "00000000-0000-4000-8000-000000000001",
+								title: "Community brief",
+								kind: "project",
+								submitted: true,
+							},
+						],
+						sessions: [
+							{
+								id: "00000000-0000-4000-8000-000000000002",
+								title: "Design workshop",
+								starts: "2026-06-12T09:00:00+00:00",
+								status: "equivalent",
+								credited: true,
+							},
+						],
+						support: ["missed"],
+					},
+				});
 			if (path.endsWith("/project-totals"))
 				return r.fulfill({ json: { total: 2, reviewed: 1 } });
 			if (path.endsWith("/enrollments") || path.endsWith(`/enrollments/${id}`))
@@ -439,8 +511,8 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 		await page.reload();
 		await expect(page.getByText("Testing")).toBeVisible();
 		await page.getByRole("link", { name: "Manage curriculum" }).click();
-		await expect(page.getByRole("combobox", { name: "Track" })).toHaveValue(
-			trackId,
+		await expect(page.getByRole("button", { name: /^Track ·/ })).toContainText(
+			"Engineering",
 		);
 		await page.goBack();
 		await page.getByRole("button", { name: "Edit", exact: true }).click();
@@ -470,9 +542,12 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 		}
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto("http://127.0.0.1:5202/admin/admin/learners");
-		await expect(page.getByLabel("Cohort and track")).toBeHidden();
+		await page.getByRole("button", { name: /^Cohort and track/ }).click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: /Engineering/ })
+			.click();
 		await page.getByRole("button", { name: "Filters" }).click();
-		await page.getByLabel("Cohort and track").selectOption(id);
 		await checkLayout(page, "admin-roster");
 		const download = page.waitForEvent("download");
 		await page.getByRole("button", { name: "Export CSV" }).click();
@@ -549,7 +624,7 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 				.getByRole("button", { name: "Actions for Example learner" })
 				.click();
 			const actions = page.getByRole(width < 768 ? "dialog" : "menu");
-			await expect(actions.getByText("Record mentor note")).toBeVisible();
+			await expect(actions.getByText("Support plan")).toBeVisible();
 			await expect(actions.getByText("Review competencies")).toBeVisible();
 			await page.screenshot({
 				path: `../../docs/evidence/v15/mentor-menu-${width}.png`,
@@ -567,7 +642,9 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 			});
 		}
 		await page.getByText("Example learner", { exact: true }).click();
-		await expect(page.getByText(/Reported blockers/)).toBeVisible();
+		await expect(
+			page.getByText("Reported blockers", { exact: true }),
+		).toBeVisible();
 		await expect(page.getByRole("button", { name: "Export CSV" })).toHaveCount(
 			0,
 		);
@@ -581,10 +658,34 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 			.getByRole("button", { name: "Actions for Example learner" })
 			.click();
 		await page.getByRole("button", { name: "View learner profile" }).click();
+		await page.getByRole("link", { name: "View progress" }).click();
+		await expect(page.getByText(/Approved equivalent/)).toBeVisible();
+		await expect(page.getByText("Missed deliverables")).toBeVisible();
+		await expect(
+			page.getByRole("link", { name: /Competency history/ }),
+		).toHaveAttribute("href", /competencies#learner=/);
+		await checkLayout(page, "mentor-evidence");
+		const request = page.waitForRequest((req) =>
+			req.url().includes("/dashboard?"),
+		);
+		await page.getByRole("button", { name: "Support plan" }).click();
+		expect(
+			new URL((await request).url()).searchParams.get("enrollment"),
+		).toEqual(id);
+		const support = page.getByRole("dialog");
+		await support.getByText("Two missed assignments").click();
+		await expect(support.getByLabel("Follow-up plan")).toHaveValue(
+			"Review brief",
+		);
+		await expect(support.getByText("Pause support checks")).toHaveCount(0);
+		await page.keyboard.press("Escape");
+		await expect(support).toBeHidden();
 		await expect(
 			page.getByRole("heading", { name: "Example learner" }),
 		).toBeVisible();
-		await expect(page.getByText(/Reported blockers/)).toBeVisible();
+		await expect(
+			page.getByText(/Reported blockers · 1 · Overdue · 0/),
+		).toBeVisible();
 		await page
 			.getByRole("link", { name: /My learners/i })
 			.last()
@@ -597,6 +698,10 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 				.getByRole("button", { name: "Actions for Example learner" })
 				.click();
 			await page.getByRole("menuitem", { name: "View progress" }).click();
+			await expect(page.getByText("Community brief")).toBeVisible();
+			await expect(
+				page.getByRole("heading", { name: "Academic evidence" }),
+			).toBeVisible();
 			await expect(
 				page.getByRole("heading", { name: "Learning record" }),
 			).toBeVisible();
@@ -606,16 +711,26 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 		}
 		role = "admin";
 		await page.goto("http://127.0.0.1:5202/admin/admin/content");
-		await page.getByRole("combobox", { name: "Program" }).selectOption(id);
-		await page.getByRole("combobox", { name: "Track" }).selectOption(trackId);
+		await expect(
+			page.getByRole("button", { name: /^Program ·/ }),
+		).toContainText("DEXTA Academy");
+		const tracks = page.getByRole("button", { name: /^Track ·/ });
+		await expect(tracks).toContainText("Engineering");
 		await expect(
 			page.getByRole("button", { name: /Web foundations/ }),
 		).toBeVisible();
 		await checkLayout(page, "admin-content");
-		const tracks = page.getByRole("combobox", { name: "Track" });
-		await tracks.selectOption({ label: "Product Design" });
+		await tracks.click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: /Product Design/ })
+			.click();
 		await expect(page.getByText("No versions yet")).toBeVisible();
-		await tracks.selectOption(trackId);
+		await tracks.click();
+		await page
+			.getByRole("dialog")
+			.getByRole("button", { name: /Engineering/ })
+			.click();
 		await expect(
 			page.getByRole("button", { name: /Web foundations/ }),
 		).toBeVisible();
