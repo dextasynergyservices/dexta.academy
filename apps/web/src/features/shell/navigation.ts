@@ -56,6 +56,7 @@ export const menus = {
 		"teams",
 		"community",
 		"workshops",
+		"reports",
 		"settings",
 	],
 	evaluator: ["overview", "reviews", "competencies", "defence", "settings"],

@@ -11,7 +11,9 @@ import {
 import type { Request } from "express";
 import type { z } from "zod";
 import { DatabaseService, record } from "../../database.js";
+import type { ListWindow } from "../../list-window.js";
 import { requestId } from "../../operation.js";
+import { optionRows } from "../../option-rows.js";
 import { SessionService } from "../identity/identity.module.js";
 import { ReleasesService } from "../releases/releases.module.js";
 
@@ -55,26 +57,36 @@ export class ProjectsService {
 	}
 	list(req: Request, q: z.infer<typeof c.projectFilter>) {
 		return this.run(req, q.program, async (tx) => {
+			const size = Number(q.size ?? 20);
 			const { rows } = await tx.query(
 				"select " +
 					columns +
 					from +
-					" and ($2::uuid is null or v.id>$2) order by v.id limit 21",
-				[q.program, q.after ?? null],
+					" and ($2::uuid is null or v.id>$2) and ($4 or v.state<>'retired') order by v.id limit $3",
+				[q.program, q.after ?? null, size + 1, q.archive !== "active"],
 			);
-			const tracks = await tx.query(
-				"select id,name as title from tracks where program_id=$1 and archived_at is null order by name,id limit 100",
+			const tracks = await optionRows(
+				tx,
+				"select id,name as title from tracks where program_id=$1 and archived_at is null",
 				[q.program],
 			);
-			const rubrics = await tx.query(
-				`select r.id,r.body->>'title' as title,o.track_id as track,h.name as cohort from rubric_versions r join cohort_tracks o on o.id=r.scope_id join cohorts h on h.id=o.cohort_id where r.published and h.program_id=$1 order by r.updated_at desc,r.id limit 100`,
+			const rubrics = await optionRows(
+				tx,
+				`select r.id,r.body->>'title' as title,o.track_id as track,h.name as cohort from rubric_versions r join cohort_tracks o on o.id=r.scope_id join cohorts h on h.id=o.cohort_id where r.published and h.program_id=$1`,
 				[q.program],
 			);
+			const archived = (
+				await tx.query(
+					`select count(*)::int total ${from} and v.state='retired'`,
+					[q.program],
+				)
+			).rows[0].total;
 			return c.projectPage.parse({
-				items: rows.slice(0, 20),
-				next: rows.length > 20 ? rows[19].id : null,
-				tracks: tracks.rows,
-				rubrics: rubrics.rows,
+				archived,
+				items: rows.slice(0, size),
+				next: rows.length > size ? rows[size - 1].id : null,
+				tracks: tracks.sort((a, b) => a.title.localeCompare(b.title)),
+				rubrics: rubrics.sort((a, b) => a.title.localeCompare(b.title)),
 			});
 		});
 	}
@@ -100,7 +112,12 @@ export class ProjectsService {
 		if (!row) throw new NotFoundException();
 		return c.projectVersion.parse(row);
 	}
-	targets(req: Request, program: string, version: string) {
+	targets(
+		req: Request,
+		program: string,
+		version: string,
+		page: ListWindow = {},
+	) {
 		return this.run(req, program, async (tx) => {
 			const v = await this.get(tx, program, version);
 			if (v.state !== "published") throw new ConflictException();
@@ -111,8 +128,8 @@ export class ProjectsService {
 			from enrollments e join "user" u on u.id=e.user_id join cohort_tracks o on o.id=e.scope_id join tracks t on t.id=o.track_id join cohorts h on h.id=o.cohort_id and e.cohort_id=h.id
 			where h.program_id=$1 and o.track_id=any($2::uuid[]) and t.archived_at is null and h.state in ('scheduled','active') and e.state='active' and o.curriculum_id is not null
 			and not exists(select 1 from project_assignments a where a.version_id=$3 and a.enrollment_id=e.id)
-			order by h.start_date desc,t.name,u.name,e.id limit 200`,
-				[program, v.body.tracks, version],
+			and ($4::uuid is null or e.id>$4) order by e.id limit $5`,
+				[program, v.body.tracks, version, page.after ?? null, page.take ?? 200],
 			);
 			return c.targets.parse(rows);
 		});

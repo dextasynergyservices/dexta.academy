@@ -1,3 +1,4 @@
+import { OperationsController } from "./operations.controller.js";
 import { Module } from "@nestjs/common";
 import { APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
@@ -7,6 +8,7 @@ import { config } from "./config.js";
 import { DatabaseModule } from "./database.module.js";
 import { AssessmentsModule } from "./modules/assessments/assessments.module.js";
 import { CohortsModule } from "./modules/cohorts/cohorts.module.js";
+import { WorkshopsModule } from "./modules/workshops/workshops.module.js";
 import { CommunityModule } from "./modules/community/community.module.js";
 import { ContentModule } from "./modules/content/content.module.js";
 import { EnrollmentsModule } from "./modules/enrollments/enrollments.module.js";
@@ -85,12 +87,14 @@ const env = config(process.env);
 		CommunityModule,
 		NotificationsModule,
 		CohortsModule,
+		WorkshopsModule,
 		EnrollmentsModule,
 		ContentModule,
 		ReleasesModule,
 		AssessmentsModule,
 		LearningModule,
 	],
+	controllers: [OperationsController],
 	providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}

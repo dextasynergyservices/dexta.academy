@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { askDiscard } from "@/components/ui/discard";
 import { api } from "@/lib/api";
+import { useListWindow } from "../pagination";
 
 export function useAssignments(enrollment: string) {
 	const [data, set] = useState<{ enrollment: string; items: ProjectWork[] }>();
@@ -91,6 +92,8 @@ export function ProjectEvidence({
 	>();
 	const [busy, wait] = useState(false);
 	const [checked, check] = useState(false);
+	const pager = useListWindow(scope);
+	const { after, take } = pager.query;
 	const [files, list] = useState<ReturnType<typeof fileList.parse>["files"]>();
 	const [fileError, fileFail] = useState(false);
 	const needFiles = specs.some((s) => s.type === "pdf" || s.type === "image");
@@ -103,6 +106,7 @@ export function ProjectEvidence({
 		const ctrl = new AbortController();
 		api
 			.GET("/api/v1/files", {
+				params: { query: { scope, view: "ready", after, take } },
 				cache: "no-store",
 				signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(10000)]),
 			})
@@ -120,7 +124,7 @@ export function ProjectEvidence({
 				if (!ctrl.signal.aborted) fileFail(true);
 			});
 		return () => ctrl.abort();
-	}, [scope, needFiles, editable]);
+	}, [scope, needFiles, editable, after, take]);
 	function change(next: Evidence) {
 		update(next);
 		mark(true);
@@ -308,11 +312,13 @@ export function ProjectEvidence({
 						<fieldset className="flow" disabled={!editable || busy || confirm}>
 							{specs.map((s, k) => {
 								const field = evidence.items[k];
-								const choices = files?.filter((f) =>
-									s.type === "pdf"
-										? f.mime === "application/pdf"
-										: f.mime.startsWith("image/"),
-								);
+								const choices = pager
+									.rows(files)
+									?.filter((f) =>
+										s.type === "pdf"
+											? f.mime === "application/pdf"
+											: f.mime.startsWith("image/"),
+									);
 								return (
 									<div
 										className="flow work-item"
@@ -343,6 +349,7 @@ export function ProjectEvidence({
 															</option>
 														))}
 													</select>
+													{pager.controls(files)}
 													{!choices.length && <small>{t("readyHint")}</small>}
 												</>
 											) : ["pdf", "image"].includes(s.type) ? (

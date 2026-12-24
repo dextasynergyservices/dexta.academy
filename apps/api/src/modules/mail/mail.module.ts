@@ -154,12 +154,13 @@ export class MailService {
 		if (error || !data) throw new Error("Delivery unavailable");
 		return data.id;
 	}
-	async dispatch() {
+	async dispatch(syntheticOnly = false) {
 		const { pool } = this.storage.db;
 		const {
 			rows: [row],
 		} = await pool.query(
-			`update email_outbox set attempts=attempts+1,next_at=now()+interval '5 minutes' where id=(select id from email_outbox where status='pending' and next_at<=now() and attempts<8 order by next_at for update skip locked limit 1) returning *`,
+			`update email_outbox set attempts=attempts+1,next_at=now()+interval '5 minutes' where id=(select id from email_outbox where status='pending' and next_at<=now() and attempts<8 and (not $1::boolean or recipient like '%@example.invalid') order by next_at for update skip locked limit 1) returning *`,
+			[syntheticOnly],
 		);
 		if (!row) return false;
 		try {
@@ -225,18 +226,40 @@ export class MailService {
 		} catch {
 			throw new UnauthorizedException();
 		}
-		if (event.type !== "email.bounced" && event.type !== "email.complained")
+		if (
+			event.type !== "email.bounced" &&
+			event.type !== "email.complained" &&
+			event.type !== "email.failed" &&
+			event.type !== "email.delivered" &&
+			event.type !== "email.suppressed"
+		)
 			return;
 		const providerId = event.data.email_id;
+		if (
+			!providerId ||
+			typeof providerId !== "string" ||
+			providerId.length > 200
+		)
+			throw new UnauthorizedException();
 		await this.storage.db.transaction(async (tx) => {
 			const added = await tx.query(
 				"insert into email_deliveries(event_id,provider_id,kind) values($1,$2,$3) on conflict do nothing",
 				[headers.id, providerId, event.type],
 			);
-			if (added.rowCount)
+			if (added.rowCount && event.type === "email.failed")
 				await tx.query(
-					"insert into email_suppressions(email) select recipient from email_outbox where provider_id=$1 union select lower(unnest($2::text[])) on conflict do nothing",
-					[providerId, event.data.to ?? []],
+					"update email_outbox set status='failed' where provider_id=$1 and status='sent'",
+					[providerId],
+				);
+			if (
+				added.rowCount &&
+				["email.bounced", "email.complained", "email.suppressed"].includes(
+					event.type,
+				)
+			)
+				await tx.query(
+					"insert into email_suppressions(email) select lower(recipient) from email_outbox where provider_id=$1 on conflict do nothing",
+					[providerId],
 				);
 		});
 	}

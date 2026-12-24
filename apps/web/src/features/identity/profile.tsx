@@ -1,4 +1,5 @@
 import { workspaceActivity } from "@dexta/pkg-contracts";
+import { Link } from "@tanstack/react-router";
 import { BookOpen, Briefcase, Clock3, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -233,6 +234,12 @@ export function ProfileSettings({
 		<div className="pf-grid">
 			<div>{settings}</div>
 			<div className="pf-side">
+				{role === "admin" && (
+					<nav className="academy-links" aria-label={t("settingsAudit")}>
+						<Link to={address("admin", "access")}>{t("access")}</Link>
+						<Link to={address("admin", "audit")}>{t("audit")}</Link>
+					</nav>
+				)}
 				{management && <Activity />}
 				{account}
 			</div>

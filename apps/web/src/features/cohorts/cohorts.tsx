@@ -11,6 +11,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { CursorPager, usePageSize } from "../pagination";
 import { Loading, Problem } from "../shell/states";
 import Migration from "./migration";
 import { Schedule } from "./schedule";
@@ -38,6 +39,7 @@ function List({ lead }: { lead: boolean }) {
 	const { t } = useTranslation("cohorts");
 	const [search, set] = useState("");
 	const [state, filter] = useState<CohortDetail["state"]>();
+	const [size, resize] = usePageSize();
 	const [pages, move] = useState<string[]>([]);
 	const [results, load] = useState<ReturnType<
 		typeof cohortPage.parse
@@ -48,7 +50,7 @@ function List({ lead }: { lead: boolean }) {
 		const timer = setTimeout(async () => {
 			try {
 				const result = await api.GET("/api/v1/cohorts", {
-					params: { query: { q: search, state, after } },
+					params: { query: { q: search, state, size, after } },
 					signal: ctrl.signal,
 				});
 				if (!ctrl.signal.aborted) load(cohortPage.parse(result.data));
@@ -60,7 +62,7 @@ function List({ lead }: { lead: boolean }) {
 			clearTimeout(timer);
 			ctrl.abort();
 		};
-	}, [search, state, after]);
+	}, [search, state, size, after]);
 	return (
 		<section className="flow catalogue">
 			<div className="cat-head">
@@ -143,21 +145,13 @@ function List({ lead }: { lead: boolean }) {
 						))}
 						{!results.items.length && <p className="cat-empty">{t("empty")}</p>}
 					</div>
-					<div className="cat-actions">
-						{after && (
-							<button type="button" onClick={() => move(pages.slice(0, -1))}>
-								{t("previous")}
-							</button>
-						)}
-						{results.next && (
-							<button
-								type="button"
-								onClick={() => results.next && move([...pages, results.next])}
-							>
-								{t("next")}
-							</button>
-						)}
-					</div>
+					<CursorPager
+						history={pages}
+						move={move}
+						size={size}
+						resize={resize}
+						next={results.next}
+					/>
 				</>
 			)}
 		</section>

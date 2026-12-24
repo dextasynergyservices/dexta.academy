@@ -10,17 +10,23 @@ import {
 import type { Request } from "express";
 import type { z } from "zod";
 import { DatabaseService, record } from "../../database.js";
+import { csvField } from "../../local-operations.js";
 import { requestId } from "../../operation.js";
+import { supportFilter } from "../../report-source.js";
+import { reviewRows } from "../../review-page.js";
 import { SessionService } from "../identity/identity.module.js";
 import { creditOptions } from "./credits.js";
 import { reserveEnrollment } from "./index.js";
-import { summaries } from "./summary.js";
+import {
+	academyTotals,
+	dashboard,
+	detectLocalSupport,
+	resolveSupport,
+} from "./reporting.js";
+import { attentionFilter, summaries } from "./summary.js";
 
-export function csvField(value: string) {
-	const clean = value.replace(/[\r\n\t]/g, " ");
-	const prefix = /^[\s\u200b]*[=+@\-＝＋＠－]/u.test(clean) ? "'" : "";
-	return `"${prefix}${clean.replaceAll('"', '""')}"`;
-}
+export { csvField };
+
 type Permissions = {
 	admin: boolean;
 	lead: string[];
@@ -61,6 +67,70 @@ export class EnrollmentsService {
 			return work(tx, a);
 		});
 	}
+	private async access(tx: Transaction, a: Permissions, id: string) {
+		const {
+			rows: [track],
+		} = await tx.query(
+			`select c.id,${manage} as manager from ${joins} where ${view} and o.id=$5`,
+			[...args(a), id],
+		);
+		if (!track) throw new NotFoundException();
+		return track;
+	}
+	report(req: Request, id: string, q: c.ReportQuery) {
+		return this.run(req, async (tx, a) => {
+			const track = await this.access(tx, a, q.scope);
+			if (track.id !== id) throw new NotFoundException();
+			return dashboard(tx, q, track.manager);
+		});
+	}
+	scan(req: Request, d: z.infer<typeof c.supportScope>) {
+		return this.run(req, async (tx, a) => {
+			const track = await this.access(tx, a, d.scope);
+			await detectLocalSupport(tx, d.scope);
+			return dashboard(tx, d, track.manager);
+		});
+	}
+	support(
+		req: Request,
+		id: string,
+		d: z.infer<typeof c.supportChange> | z.infer<typeof c.supportPause>,
+	) {
+		return this.run(req, async (tx, a) => {
+			const track = await this.access(tx, a, d.scope);
+			return resolveSupport(tx, a.actor, requestId(req), id, d, track.manager);
+		});
+	}
+	audit(req: Request, q: z.infer<typeof c.auditFilter>) {
+		return this.run(req, async (tx, a) => {
+			if (!a.admin) throw new ForbiddenException();
+			if (q.scope) await this.access(tx, a, q.scope);
+			const size = Number(q.size ?? 20);
+			const { rows } = await tx.query(
+				`select e.id,u.name actor,c.name||' · '||t.name as "scopeName",e.action,e.created_at,e.reason
+from academic_audit_history e join "user" u on u.id=e.actor_id join cohort_tracks o on o.id=e.scope_id join cohorts c on c.id=o.cohort_id join tracks t on t.id=o.track_id
+where ($1::uuid is null or e.scope_id=$1)
+and ($2::uuid is null or (e.created_at,e.id)<(select created_at,id from academic_audit_history where id=$2 and ($1::uuid is null or scope_id=$1)))
+and ($3::text is null or split_part(replace(e.action,'-','.'),'.',1)=$3)
+and ($4::date is null or (e.created_at >= ($4::date::timestamp at time zone 'Africa/Lagos') and e.created_at < (($4::date+1)::timestamp at time zone 'Africa/Lagos')))
+order by e.created_at desc,e.id desc limit $5`,
+				[
+					q.scope ?? null,
+					q.after ?? null,
+					q.topic ?? null,
+					q.day ?? null,
+					size + 1,
+				],
+			);
+			return c.auditPage.parse({
+				items: rows.slice(0, size).map(({ created_at, ...r }) => ({
+					...r,
+					at: created_at.toISOString(),
+				})),
+				next: rows.length > size ? rows[size - 1].id : null,
+			});
+		});
+	}
 	oversight(req: Request, d: z.infer<typeof c.oversightPage>) {
 		return this.run(req, async (tx, a) => {
 			if (!a.admin) throw new ForbiddenException();
@@ -72,20 +142,13 @@ export class EnrollmentsService {
  where ($1::uuid is null or o.id=$1) and h.state in ('active','scheduled') and e.state='active' and e.user_id<>$2 and x.submitted_at is not null`;
 			const filtered = `from (select x.id,e.id as enrollment,u.name,v.body->>'title' as title,x.submitted_at,exists(select 1 from assessment_results r where r.attempt_id=x.id) as reviewed ${from}) q where $3='all' or reviewed=($3='reviewed')`;
 			const args = [d.scope ?? null, a.actor, d.filter];
-			const { rows } = await tx.query(
-				`select * ${filtered} order by reviewed,submitted_at,id limit 20 offset $4`,
-				[...args, d.page * 20],
-			);
-			const count = await tx.query(
-				`select count(*)::int as total ${filtered}`,
-				args,
-			);
+			const { rows, total } = await reviewRows(tx, filtered, args, d);
 			return c.reviewOversight.parse({
 				rows: rows.map(({ submitted_at, ...r }) => ({
 					...r,
 					submitted: submitted_at.toISOString(),
 				})),
-				total: count.rows[0].total,
+				total,
 			});
 		});
 	}
@@ -96,12 +159,19 @@ export class EnrollmentsService {
 				args(a),
 			);
 			const { rows: workshops } = await tx.query(
-				`select w.id,c.name as cohort,w.label,(c.start_date+w.day::int-1)::text as date
+				`select w.id,c.name as cohort,w.label,(c.start_date+w.day::int-1)::text as date,selected.scope
 from cohort_calendar w join cohorts c on c.id=w.cohort_id
+join lateral(select o.id as scope from cohort_tracks o where o.cohort_id=c.id and ${view}
+and not exists(select 1 from workshops s join workshop_tracks t on t.workshop_id=s.id where t.scope_id=o.id and s.planned_day=w.day) order by o.id limit 1) selected on true
 where w.workshop and c.state in ('scheduled','active')
 and c.start_date+w.day::int-1 >= (now() at time zone 'Africa/Lagos')::date
-and exists(select 1 from cohort_tracks o where o.cohort_id=c.id and ${view})
-order by date,w.id limit 30`,
+union all
+select w.id,c.name,w.title||' · '||to_char(w.starts_at at time zone c.timezone,'HH24:MI')||' WAT · '||w.location,
+(w.starts_at at time zone c.timezone)::date::text,selected.scope
+from workshops w join cohorts c on c.id=w.cohort_id
+join lateral(select o.id as scope from workshop_tracks t join cohort_tracks o on o.id=t.scope_id where t.workshop_id=w.id and ${view} order by o.id limit 1) selected on true
+where not w.cancelled and w.ends_at>now() and c.state in ('scheduled','active')
+order by date,id limit 30`,
 				args(a),
 			);
 			const deadlines = a.mentor.length
@@ -123,6 +193,34 @@ order by r.due_at,p.id limit 30`,
 			return c.staffList.parse({ scopes: rows, workshops, deadlines });
 		});
 	}
+	evidence(req: Request, id: string) {
+		return this.run(req, async (tx, a) => {
+			const { rows } = await tx.query(
+				`select
+ array(select json_build_object('id',p.id,'title',coalesce(v.body->>'title',b.body->>'title'),
+  'kind',case when pa.id is not null then 'project' when v.body->>'kind'='practical' then 'assignment' else 'assessment' end,
+  'submitted',case when pa.id is not null then exists(select 1 from project_submissions s where s.assignment_id=pa.id and s.submitted_at is not null)
+    else exists(select 1 from assessment_attempts x where x.assessment_id=v.id and x.enrollment_id=e.id and x.submitted_at is not null) end)
+  from release_plans p join activity_releases r on r.id=p.id and r.published
+  left join assessment_versions v on v.id=p.id and v.published and v.scope_id=o.id and v.version_id=o.curriculum_id
+  left join project_assignments pa on pa.id=p.id and pa.enrollment_id=e.id
+  left join project_versions b on b.id=pa.version_id
+  where p.scope_id=o.id and p.version_id=o.curriculum_id and (pa.id is not null or v.id is not null)
+  order by r.opens_at desc,p.id) as work,
+ array(select json_build_object('id',w.id,'title',w.title,'starts',w.starts_at,'status',a.status,
+   'credited',a.confirmed_by is not null and a.status in ('present','equivalent'))
+  from workshop_tracks wt join workshops w on w.id=wt.workshop_id and w.cohort_id=o.cohort_id
+  left join workshop_attendance a on a.workshop_id=w.id and a.enrollment_id=e.id
+  where wt.scope_id=o.id and not w.cancelled and w.starts_at<=now() order by w.starts_at desc,w.id) as sessions,
+ array(select distinct sc.trigger_kind from support_cases sc where sc.enrollment_id=e.id and sc.state<>'resolved'
+  and not exists(select 1 from support_pauses sp where sp.enrollment_id=e.id and sp.until>now()) order by sc.trigger_kind) as support
+ from ${joins} join enrollments e on e.scope_id=o.id where ${view} and e.id=$5`,
+				[...args(a), id],
+			);
+			if (!rows.length) throw new NotFoundException();
+			return c.progressEvidence.parse(rows[0]);
+		});
+	}
 	projects(req: Request, id: string) {
 		return this.run(req, async (tx, a) => {
 			const { rows } = await tx.query(
@@ -137,15 +235,36 @@ where ${view} and e.id=$5 group by e.id`,
 			return c.projectTotals.parse(rows[0]);
 		});
 	}
+	totals(req: Request) {
+		return this.run(req, async (tx, a) =>
+			a.admin
+				? academyTotals(tx)
+				: c.staffTotals.parse(
+						(
+							await tx.query(
+								`select count(*)::int total,count(distinct o.id)::int tracks,count(m.enrollment_id)::int measured,
+ avg(100.0*(m.metrics->>'completed')::int/nullif((m.metrics->>'total')::int,0))::float8 average,
+ coalesce(sum((m.metrics->>'pendingReview')::int),0)::int checks,
+ count(*) filter(where (m.metrics->>'overdue')::int>0 or (m.metrics->>'blockers')::int>0)::int attention
+from ${joins} join enrollments e on e.scope_id=o.id
+left join learner_metrics m on m.enrollment_id=e.id and m.scope_id=o.id and m.stale_after>now()
+where ${view} and e.state='active'`,
+								args(a),
+							)
+						).rows[0],
+					),
+		);
+	}
 	list(req: Request, query: z.infer<typeof c.rosterQuery>, id?: string) {
 		return this.run(req, async (tx, a) => {
+			const size = Number(query.size ?? 20);
 			const { rows } = await tx.query(
 				`select e.id,e.scope_id as scope,u.name,c.name as cohort,t.name as track,e.state,e.revision,(now() at time zone 'Africa/Lagos')::date-c.start_date+1 as day,c.end_date-c.start_date+1 as days,
 ${manage} and c.state in ('scheduled','active') and e.user_id<>$4 as "canManage",
 ${manage} and (c.state='active' or (c.state='scheduled' and c.start_date>(now() at time zone 'Africa/Lagos')::date)) and e.state='active' as "canTransfer"
 from ${joins} join enrollments e on e.scope_id=o.id join "user" u on u.id=e.user_id
 where ${view} and ($5::uuid is null or o.id=$5) and ($6::text is null or e.state=$6) and ($7::uuid is null or e.id>$7)
-and ($8::uuid is null or e.id=$8) and strpos(lower(u.name),lower($9))>0 order by e.id limit 21`,
+and ($8::uuid is null or e.id=$8) and strpos(lower(u.name),lower($9))>0 and exists(select 1 from (select e.id) candidate where ${attentionFilter}) order by e.id limit $10`,
 				[
 					...args(a),
 					query.scope ?? null,
@@ -153,10 +272,12 @@ and ($8::uuid is null or e.id=$8) and strpos(lower(u.name),lower($9))>0 order by
 					query.after ?? null,
 					id ?? null,
 					query.q ?? "",
+					size + 1,
+					query.attention ?? null,
 				],
 			);
 			if (id && !rows.length) throw new NotFoundException();
-			const page = rows.slice(0, 20);
+			const page = rows.slice(0, size);
 			const totals = await summaries(
 				tx,
 				page.map((r) => r.id),
@@ -165,14 +286,14 @@ and ($8::uuid is null or e.id=$8) and strpos(lower(u.name),lower($9))>0 order by
 				!id && query.state === "active" && (a.admin || a.lead.length)
 					? (
 							await tx.query(
-								`with days as (select (now() at time zone 'Africa/Lagos')::date - n as day from generate_series(0,6) n)
+								`with members as (select e.id,o.curriculum_id from ${joins} join enrollments e on e.scope_id=o.id join "user" u on u.id=e.user_id where ${view} and ($5::uuid is null or o.id=$5) and e.state='active' and strpos(lower(u.name),lower($6))>0),
+ days as (select (now() at time zone 'Africa/Lagos')::date - n as day from generate_series(0,6) n)
 select d.day::text as date, count(p.confirmed_at)::int as confirmed
-from days d left join resource_progress p on p.enrollment_id=any($1::uuid[])
-and exists(select 1 from enrollments e join cohort_tracks o on o.id=e.scope_id where e.id=p.enrollment_id and o.curriculum_id=p.version_id)
+from days d left join resource_progress p on exists(select 1 from members e where e.id=p.enrollment_id and e.curriculum_id=p.version_id)
 and p.confirmed_at >= (d.day::timestamp at time zone 'Africa/Lagos')
 and p.confirmed_at < ((d.day+1)::timestamp at time zone 'Africa/Lagos')
 group by d.day order by d.day`,
-								[page.map((row) => row.id)],
+								[...args(a), query.scope ?? null, query.q ?? ""],
 							)
 						).rows
 					: undefined;
@@ -188,7 +309,7 @@ group by d.day order by d.day`,
 						pendingReview: 0,
 					},
 				})),
-				next: rows.length > 20 ? rows[19].id : null,
+				next: rows.length > size ? rows[size - 1].id : null,
 			});
 		});
 	}
@@ -202,8 +323,13 @@ group by d.day order by d.day`,
 			const { rows } = await tx.query(
 				`select u.name,case when u.email_verified then u.email else '' end as email,c.name as cohort,t.name as track,e.state
 from ${joins} join enrollments e on e.scope_id=o.id join "user" u on u.id=e.user_id
-where o.id=$1 and ($2::text is null or e.state=$2) and strpos(lower(u.name),lower($3))>0 order by e.id`,
-				[query.scope, query.state ?? null, query.q ?? ""],
+where o.id=$1 and ($2::text is null or e.state=$2) and strpos(lower(u.name),lower($3))>0 and ${supportFilter} order by e.id`,
+				[
+					query.scope,
+					query.state ?? null,
+					query.q ?? "",
+					query.support ?? null,
+				],
 			);
 			await record(
 				tx,

@@ -2,6 +2,7 @@ import { peerQueue, type TeamSpace } from "@dexta/pkg-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { useListWindow } from "../pagination";
 import { useRead, useWrite } from "./data";
 import "../assessments/project-decision.css";
 
@@ -98,9 +99,14 @@ function Observe({ space }: { space: TeamSpace }) {
 function Moderate({ space }: { space: TeamSpace }) {
 	const { t } = useTranslation("decisions");
 	const params = { path: { id: space.id } };
+	const pager = useListWindow(space.id);
 	const queue = useRead(
-		space.id,
-		(signal) => api.GET("/api/v1/teams/{id}/observations", { params, signal }),
+		pager.key,
+		(signal) =>
+			api.GET("/api/v1/teams/{id}/observations", {
+				params: { ...params, query: pager.query },
+				signal,
+			}),
 		peerQueue,
 	);
 	const write = useWrite(queue.reload);
@@ -109,7 +115,7 @@ function Moderate({ space }: { space: TeamSpace }) {
 			{queue.state}
 			{write.error}
 			{queue.data?.length === 0 && <p>{t("noPeers")}</p>}
-			{queue.data?.map((item) => (
+			{pager.rows(queue.data)?.map((item) => (
 				<article key={item.id} className="flow">
 					<strong>
 						{space.members.find((m) => m.enrollment === item.subject)?.name ??
@@ -162,6 +168,7 @@ function Moderate({ space }: { space: TeamSpace }) {
 					)}
 				</article>
 			))}
+			{pager.controls(queue.data, write.busy)}
 		</>
 	);
 }

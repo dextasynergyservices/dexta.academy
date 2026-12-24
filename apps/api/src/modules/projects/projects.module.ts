@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
+import { ListParameters, listWindow } from "../../list-window.js";
 import { input, operation } from "../../operation.js";
 import { FilesModule } from "../files/files.module.js";
 import { IdentityModule } from "../identity/identity.module.js";
@@ -30,6 +31,13 @@ class ProjectsController {
 	) {}
 	@Get()
 	@ApiQuery({ name: "program", format: "uuid", type: String })
+	@ApiQuery({
+		name: "size",
+		enum: ["10", "20", "50"],
+		required: false,
+		description: "Rows per page. Omit for the default batch.",
+	})
+	@ApiQuery({ name: "archive", enum: ["active", "all"], required: false })
 	@ApiQuery({ name: "after", format: "uuid", type: String, required: false })
 	@operation(
 		"listProjects",
@@ -95,11 +103,30 @@ class AssignmentsController {
 		@Inject(WorkService) private readonly work: WorkService,
 		@Inject(ProjectReviewService) private readonly review: ProjectReviewService,
 	) {}
+	@Get("submissions/:id/repository")
+	@ApiQuery({ name: "role", enum: ["lead", "mentor"] })
+	@operation(
+		"repositoryMetadata",
+		"Compare frozen evidence with locally observed GitHub push metadata",
+		"assigned mentor or lead",
+		c.repositoryStatus,
+		undefined,
+		true,
+		true,
+	)
+	metadata(
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+		@Query("role") role: string,
+	) {
+		return this.review.metadata(req, id, role === "lead");
+	}
+	@ListParameters()
 	@Get("projects/:id/targets")
 	@ApiQuery({ name: "program", type: String, format: "uuid" })
 	@operation(
 		"projectTargets",
-		"List up to 200 eligible learners and scoped mentors for a published version",
+		"List eligible learners by cursor and scoped mentors for a published version",
 		grant,
 		c.targets,
 		undefined,
@@ -107,11 +134,12 @@ class AssignmentsController {
 		true,
 	)
 	targets(
+		@Query() query: unknown,
 		@Req() req: Request,
 		@Param("id", ParseUUIDPipe) id: string,
 		@Query("program", ParseUUIDPipe) program: string,
 	) {
-		return this.projects.targets(req, program, id);
+		return this.projects.targets(req, program, id, listWindow(query));
 	}
 	@Post("assignments")
 	@operation(
@@ -169,18 +197,23 @@ class AssignmentsController {
 	) {
 		return this.work.submit(req, id, input(c.submitEvidence, body).revision);
 	}
+	@ListParameters()
 	@Get("project-publications/:id")
 	@operation(
 		"projectPublications",
-		"List up to 20 unpublished mentor reviews in this cohort track",
+		"List a cursor page of unpublished mentor reviews in this cohort track",
 		"assigned program lead",
 		c.reviewWork,
 		undefined,
 		true,
 		true,
 	)
-	publications(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
-		return this.review.list(req, id, true);
+	publications(
+		@Query() query: Record<string, unknown>,
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+	) {
+		return this.review.list(req, id, true, listWindow(query));
 	}
 	@Post("submissions/:id/recommend")
 	@operation(
@@ -230,18 +263,23 @@ class AssignmentsController {
 	) {
 		return this.review.download(req, id, input(c.projectFile, body).file, true);
 	}
+	@ListParameters()
 	@Get("project-reviews/:id")
 	@operation(
 		"projectReviews",
-		"List up to 20 pending submissions with pinned criteria for the assigned cohort track",
+		"List a cursor page of pending submissions with pinned criteria for the assigned cohort track",
 		"assigned mentor",
 		c.reviewWork,
 		undefined,
 		true,
 		true,
 	)
-	reviews(@Req() req: Request, @Param("id", ParseUUIDPipe) id: string) {
-		return this.review.list(req, id);
+	reviews(
+		@Query() query: Record<string, unknown>,
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+	) {
+		return this.review.list(req, id, false, listWindow(query));
 	}
 	@Post("submissions/:id/changes")
 	@operation(

@@ -2,12 +2,15 @@ import { createHmac, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
+import { expandedJson } from "@dexta/pkg-contracts";
+import * as Sentry from "@sentry/nestjs";
 import request from "supertest";
 import { vi } from "vitest";
 import { WebSocket } from "ws";
 import { origin } from "../src/auth.js";
 import { createApp } from "../src/bootstrap.js";
 import { DatabaseService, hash, token } from "../src/database.js";
+import * as outcomeModule from "../src/modules/assessments/outcome-evidence.js";
 import { FilesService } from "../src/modules/files/files.service.js";
 import { R2 } from "../src/modules/files/r2.js";
 import { SessionService } from "../src/modules/identity/session.service.js";
@@ -15,6 +18,12 @@ import { Turnstile } from "../src/modules/identity/turnstile.js";
 import { MailService } from "../src/modules/mail/mail.module.js";
 import { Delivery } from "../src/modules/notifications/delivery.js";
 import { scheduleEvent } from "../src/modules/notifications/index.js";
+
+vi.mock("@sentry/nestjs", async (importOriginal) => ({
+	...(await importOriginal<typeof Sentry>()),
+	isInitialized: vi.fn(() => false),
+	captureException: vi.fn(() => "synthetic"),
+}));
 
 const local = process.env.DATABASE_URL && new URL(process.env.DATABASE_URL);
 const isolated =
@@ -33,9 +42,9 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 		const fixture = "00000000-0000-4000-8000-000000000006";
 		const user = "00000000-0000-4000-8000-000000000015";
 		const current = vi.spyOn(app.get(SessionService), "current");
-		const as = (role: string, scope: string) =>
+		const as = (role: string, scope: string, actor = user) =>
 			current.mockResolvedValue({
-				id: user,
+				id: actor,
 				staffAuthorized: true,
 				grants: [{ scope, role }],
 			} as Awaited<ReturnType<SessionService["current"]>>);
@@ -108,6 +117,21 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			await action("activate", 1).expect(409);
 			await action("schedule", 1).expect(200);
 			await action("activate", 2).expect(409);
+			as("admin", fixture);
+			const noEnrollments = await agent
+				.get(`/api/v1/cohorts/${cohort.id}/dashboard`)
+				.query({ scope: cohort.offerings[0].scope, q: "" })
+				.expect(200);
+			expect(noEnrollments.body).toMatchObject({
+				active: 0,
+				measured: 0,
+				held: 0,
+				required: 0,
+				assessment: null,
+				pending: 0,
+				items: [],
+			});
+			as("lead", fixture);
 			const reservation = {
 				scope: cohort.offerings[0].scope,
 				userId: "00000000-0000-4000-8000-000000000011",
@@ -126,6 +150,87 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					.send({ action, revision, reason: "Test roster" });
 			await change("suspend", 1).expect(200);
 			await change("reinstate", 2).expect(200);
+			{
+				const endpoint = `workshops/${reservation.scope}`;
+				const workshop = {
+					id: randomUUID(),
+					scopes: [reservation.scope, cohort.offerings[1].scope],
+					plannedDay: 7,
+					revision: 0,
+					reason: "Confirm planned session",
+					session: {
+						title: "Synthetic lab",
+						facilitator: "Demo facilitator",
+						remote: false,
+						location: "Studio",
+						agenda: "Group practice",
+						starts: "2027-02-03T09:00:00.000Z",
+						ends: "2027-02-03T10:00:00.000Z",
+					},
+				};
+				const raced = await Promise.all([
+					post(endpoint).send(workshop),
+					post(endpoint).send({
+						...workshop,
+						id: randomUUID(),
+						plannedDay: null,
+					}),
+				]);
+				expect(raced.map((r) => r.status).sort()).toEqual([200, 409]);
+				const live = raced.find((r) => r.status === 200)?.body.sessions[0];
+				const revision = {
+					...workshop,
+					id: live.id,
+					plannedDay: live.plannedDay,
+					revision: 1,
+				};
+				await post(endpoint).send(workshop).expect(409);
+				as("mentor", reservation.scope);
+				const read = await agent.get(`/api/v1/${endpoint}`).expect(200);
+				expect(read.body.sessions[0]).toMatchObject({
+					editable: false,
+					scopes: [reservation.scope],
+				});
+				await post(endpoint).send(revision).expect(403);
+				as("mentor", cohort.offerings[2].scope);
+				await agent.get(`/api/v1/${endpoint}`).expect(404);
+				as("lead", fixture);
+				await post(endpoint)
+					.send({ ...revision, reason: " " })
+					.expect(422);
+				await post(endpoint)
+					.send({
+						...revision,
+						session: {
+							...workshop.session,
+							starts: "2027-02-02T23:30:00.000Z",
+						},
+					})
+					.expect(200);
+				await post(endpoint)
+					.send({ ...revision, session: null })
+					.expect(409);
+				const cancelled = await post(endpoint)
+					.send({ ...revision, revision: 2, session: null })
+					.expect(200);
+				expect(cancelled.body.sessions[0].cancelled).toBe(true);
+				as("admin", fixture);
+				const practice = { ...workshop, id: randomUUID(), plannedDay: null };
+				await post(endpoint).send(practice).expect(200);
+				await post(endpoint)
+					.send({
+						...practice,
+						revision: 1,
+						session: {
+							...practice.session,
+							starts: "2027-02-03T09:10:00.000Z",
+						},
+					})
+					.expect(200);
+				await post(endpoint)
+					.send({ ...practice, revision: 2, session: null })
+					.expect(200);
+			}
 			as("mentor", cohort.offerings[1].scope);
 			const staff = (await agent.get("/api/v1/staff").expect(200)).body;
 			expect(
@@ -140,10 +245,16 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			as("mentor", cohort.offerings[1].scope);
 			await agent.get(`/api/v1/enrollments/${enrollment}`).expect(404);
 			await agent
+				.get(`/api/v1/enrollments/${enrollment}/progress-evidence`)
+				.expect(404);
+			await agent
 				.get(`/api/v1/enrollments/${enrollment}/project-totals`)
 				.expect(404);
 			as("mentor", reservation.scope);
 			await agent.get(`/api/v1/enrollments/${enrollment}`).expect(200);
+			await agent
+				.get(`/api/v1/enrollments/${enrollment}/progress-evidence`)
+				.expect(200, { work: [], sessions: [], support: [] });
 			await agent
 				.get(`/api/v1/enrollments/${enrollment}/project-totals`)
 				.expect(200, { total: 0, reviewed: 0 });
@@ -361,6 +472,652 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				} as Awaited<ReturnType<SessionService["current"]>>);
 			const path = async () =>
 				(await agent.get(`/api/v1/learning/${enrollmentId}`).expect(200)).body;
+			{
+				// Keep all four past workshops inside the synthetic 30-day window.
+				await db.query(
+					"update cohorts set start_date=(now() at time zone timezone)::date-28,end_date=(now() at time zone timezone)::date+1 where id=$1",
+					[pinned.id],
+				);
+				const sessionId = randomUUID();
+				await db.query(
+					"insert into workshops(id,cohort_id,title,starts_at,ends_at,facilitator,location,remote,agenda) values($1,$2,'Demo attendance',now()-interval '1 hour',now(),'Demo mentor','Studio',false,'Practice')",
+					[sessionId, pinned.id],
+				);
+				await db.query(
+					"insert into workshop_tracks(workshop_id,scope_id) values($1,$2)",
+					[sessionId, scope],
+				);
+				const endpoint = `attendance/${sessionId}`;
+				const item = {
+					scope,
+					enrollment: enrollmentId,
+					revision: 0,
+					sessionRevision: 1,
+					status: "pending",
+					evidence: "",
+					reason: "Staff check-in",
+				};
+				as("mentor", scope);
+				await agent.get(`/api/v1/${endpoint}?scope=${scope}`).expect(200);
+				const check = await post(endpoint).send(item).expect(200);
+				expect(check.body.checkedIn).toBeTruthy();
+				await post(endpoint).send(item).expect(409);
+				await post(endpoint)
+					.send({ ...item, status: "excused", revision: 1, reason: "" })
+					.expect(422);
+				await post(endpoint)
+					.send({ ...item, status: "excused", revision: 1 })
+					.expect(200);
+				const approval = {
+					...item,
+					revision: 2,
+					status: "equivalent",
+					evidence: "Private demonstration reference",
+					retrospective: "Your personal feedback",
+				};
+				await post(endpoint).send(approval).expect(403);
+				await post(endpoint)
+					.send({ ...approval, status: "proposed" })
+					.expect(200);
+				as("lead", fixture);
+				await post(endpoint)
+					.send({ ...approval, revision: 3 })
+					.expect(403);
+				as("admin", fixture);
+				await post(endpoint)
+					.send({ ...approval, revision: 3 })
+					.expect(403);
+				as("lead", fixture, "00000000-0000-4000-8000-000000000014");
+				await post(endpoint)
+					.send({ ...approval, revision: 3 })
+					.expect(200);
+				const summary = {
+					scope,
+					summary: "Practice together",
+					reason: "Demo recap",
+					revision: 0,
+					assignment: null,
+					sessionRevision: 1,
+				};
+				await post(`${endpoint}/follow-up`)
+					.send({ ...summary, assignment: randomUUID() })
+					.expect(422);
+				await post(`${endpoint}/follow-up`).send(summary).expect(200);
+				await post(`${endpoint}/follow-up`).send(summary).expect(409);
+				const evidence = await agent
+					.get(`/api/v1/enrollments/${enrollmentId}/progress-evidence`)
+					.expect(200);
+				expect(evidence.body.sessions).toContainEqual({
+					id: sessionId,
+					title: expect.any(String),
+					starts: expect.any(String),
+					status: "equivalent",
+					credited: true,
+				});
+				learner();
+				const history = await agent
+					.get(`/api/v1/attendance/${enrollmentId}/history`)
+					.expect(200);
+				expect(history.body[0].status).toBe("equivalent");
+				expect(history.body[0].retrospective).toBe(approval.retrospective);
+				expect(history.body[0]).toMatchObject({
+					credited: true,
+					reflection: null,
+					canReflect: true,
+				});
+				const reflectionPath = `attendance/${enrollmentId}/reflection`;
+				const note = {
+					workshop: sessionId,
+					revision: 0,
+					body: "I practised navigation.",
+				};
+				await post(reflectionPath)
+					.send({ ...note, status: "present" })
+					.expect(422);
+				await post(reflectionPath)
+					.send({ ...note, workshop: randomUUID() })
+					.expect(404);
+				await post(reflectionPath).send(note).expect(200);
+				await post(reflectionPath).send(note).expect(409);
+				const revisedNote = {
+					...note,
+					body: "I tested the keyboard flow.",
+					revision: 1,
+				};
+				await post(reflectionPath).send(revisedNote).expect(200);
+				const privateHistory = `/api/v1/attendance/${enrollmentId}/history`;
+				expect(
+					(await agent.get(privateHistory).expect(200)).body[0],
+				).toMatchObject({
+					status: "equivalent",
+					retrospective: approval.retrospective,
+					reflection: { body: revisedNote.body, revision: 2 },
+				});
+				as("learner", scope);
+				await agent.get(privateHistory).expect(404);
+				await post(reflectionPath).send(revisedNote).expect(404);
+				for (const role of ["talent", "evaluator"]) {
+					as(role, scope);
+					await agent.get(`/api/v1/${endpoint}?scope=${scope}`).expect(404);
+				}
+				for (const [role, grant] of [
+					["mentor", scope],
+					["lead", fixture],
+					["admin", fixture],
+				]) {
+					as(role, grant);
+					const roster = (
+						await agent.get(`/api/v1/${endpoint}?scope=${scope}`).expect(200)
+					).body;
+					expect(roster.items).toContainEqual(
+						expect.objectContaining({
+							id: enrollmentId,
+							revision: 4,
+							reflection: { body: revisedNote.body, revision: 2 },
+						}),
+					);
+					await post(reflectionPath).send(revisedNote).expect(404);
+				}
+				learner();
+				const itinerary = `/api/v1/workshops/${enrollmentId}/itinerary`;
+				const published = await agent.get(itinerary).expect(200);
+				expect(published.body[0].summary).toBe(summary.summary);
+				expect(JSON.stringify(published.body)).not.toContain(revisedNote.body);
+				expect(JSON.stringify(published.body)).not.toContain(
+					approval.retrospective,
+				);
+				expect(published.body[0]).toMatchObject({
+					id: sessionId,
+					agenda: "Practice",
+				});
+				expect(JSON.stringify(published.body)).not.toContain(approval.evidence);
+				await agent
+					.get(`/api/v1/workshops/${randomUUID()}/itinerary`)
+					.expect(404);
+				expect(JSON.stringify(history.body)).not.toContain(approval.evidence);
+				await post(endpoint)
+					.send({ ...approval, revision: 4 })
+					.expect(403);
+				const gate = async () =>
+					(
+						await agent
+							.get(`/api/v1/learning/${enrollmentId}/academic-profile`)
+							.expect(200)
+					).body.grade.gates;
+				expect(await gate()).toContain("attendance");
+				const extra = [randomUUID(), randomUUID(), randomUUID()];
+				as("mentor", scope);
+				for (const [i, workshopId] of extra.entries()) {
+					await db.query(
+						"insert into workshops(id,cohort_id,title,starts_at,ends_at,facilitator,location,remote,agenda) values($1,$2,'Practice',now()-($3::int*interval '7 days'),now()-($3::int*interval '7 days')+interval '1 hour','Demo mentor','Studio',false,'Group work')",
+						[workshopId, pinned.id, i + 1],
+					);
+					await db.query(
+						"insert into workshop_tracks(workshop_id,scope_id) values($1,$2)",
+						[workshopId, scope],
+					);
+					await post(`attendance/${workshopId}`)
+						.send({ ...item, status: i === 2 ? "excused" : "present" })
+						.expect(200);
+				}
+				learner();
+				expect(await gate()).not.toContain("attendance");
+				{
+					const endpoint = `graduation-decisions/${enrollmentId}`;
+					const status = async () =>
+						(await agent.get(`/api/v1/${endpoint}`).expect(200)).body;
+					const cert = `certificates/${enrollmentId}`;
+					const reason = "Local evidence test",
+						confirm = true;
+					expect((await status()).grade).toBeNull();
+					await agent.get("/api/v1/talent-cases").expect(403);
+					as("mentor", scope);
+					await agent.get(`/api/v1/${endpoint}`).expect(403);
+					await post(endpoint)
+						.send({
+							revision: 0,
+							review: randomUUID(),
+							snapshot: "0".repeat(64),
+							reason,
+							confirm,
+						})
+						.expect(403);
+					await post("staff/academic-export")
+						.send({ scope, q: "" })
+						.expect(403);
+					as("lead", fixture);
+					expect((await status()).grade.gates).toContain("overall");
+					await post(endpoint)
+						.send({
+							revision: 0,
+							review: randomUUID(),
+							snapshot: "0".repeat(64),
+							reason,
+							confirm,
+						})
+						.expect(409);
+					await post(cert)
+						.send({
+							decision: randomUUID(),
+							action: "issue",
+							previous: null,
+							reason,
+							confirm,
+						})
+						.expect(409);
+					// Isolate the publication transaction using a synthetic complete evidence packet.
+					const reviewer = "00000000-0000-4000-8000-000000000013";
+					await db.query(
+						"insert into staff_assignments(scope_id,user_id,role) values($1,$2,'evaluator') on conflict do nothing",
+						[scope, reviewer],
+					);
+					const original = outcomeModule.outcomeEvidence;
+					const fixtureReview = vi
+						.spyOn(outcomeModule, "outcomeEvidence")
+						.mockImplementation(async (...args) => {
+							const item = await original(...args);
+							return {
+								...item,
+								valid: true,
+								snapshot: {
+									...item.snapshot,
+									daily: [
+										{ id: activityId, title: "Synthetic daily activity" },
+									],
+									submissions: [{ id: activityId, assessment_id: activityId }],
+									grade: {
+										assessments: 75,
+										overall: item.review?.revision === 2 ? 82.8 : 81.55,
+										gates: [],
+									},
+									capstone: {
+										id: randomUUID(),
+										team: 80,
+										individual: 90,
+										defence: 70,
+									},
+								},
+							};
+						});
+					as("evaluator", scope, reviewer);
+					const rubricReview = {
+						revision: 0,
+						marks: {
+							daily: [{ activity: activityId, level: 3 }],
+							professionalism: 4,
+							evidence: "Private assessment note",
+						},
+					};
+					await post(`${endpoint}/reviews`).send(rubricReview).expect(200);
+					await post(`${endpoint}/reviews`).send(rubricReview).expect(409);
+					const evaluatorStatus = await status();
+					expect(evaluatorStatus).toMatchObject({
+						lead: false,
+						evaluator: true,
+						marks: rubricReview.marks,
+					});
+					const review = evaluatorStatus.review;
+					await post(endpoint)
+						.send({
+							review,
+							reason,
+							confirm,
+							revision: 0,
+							snapshot: evaluatorStatus.snapshot,
+						})
+						.expect(403);
+					as("lead", fixture);
+					const statusBefore = await status();
+					const publication = {
+						review,
+						reason,
+						confirm,
+						revision: 0,
+						snapshot: statusBefore.snapshot,
+					};
+					const decision = (await post(endpoint).send(publication).expect(200))
+						.body.id;
+					await post(endpoint).send(publication).expect(409);
+					expect(
+						(
+							await db.query(
+								"select id from notifications where event_key=$1",
+								[`v1:graduation:${decision}`],
+							)
+						).rowCount,
+					).toBe(1);
+					const issue = {
+						decision,
+						action: "issue",
+						previous: null,
+						reason,
+						confirm,
+					};
+					const ref = (await post(cert).send(issue).expect(200)).body.id;
+					await post(cert).send(issue).expect(409);
+					const download = () => agent.get(`/api/v1/${cert}`).query({ ref });
+					learner();
+					expect((await status()).marks).toBeNull();
+					expect(
+						Buffer.from(
+							(await download().expect(200)).body.pdf,
+							"base64",
+						).toString(),
+					).toContain("%PDF-1.4");
+					as("lead", fixture);
+					await post(cert)
+						.send({ ...issue, action: "revoke", previous: ref })
+						.expect(200);
+					await download().expect(404);
+					expect(
+						(
+							await post(cert)
+								.send({ ...issue, action: "reissue", previous: ref })
+								.expect(200)
+						).body.id,
+					).not.toBe(ref);
+					await download().expect(404);
+					const panel = (
+						await agent
+							.get(`/api/v1/talent-cases/${enrollmentId}/reviewers`)
+							.expect(200)
+					).body[0];
+					const assignment = await post(`talent-cases/${enrollmentId}/assign`)
+						.send({ decision, reviewer: panel.id, confirm })
+						.expect(200);
+					const timelinePath = `/api/v1/talent-cases/${assignment.body.id}/timeline`;
+					as("admin", fixture);
+					await agent.get(timelinePath).expect(403);
+					await agent.get("/api/v1/talent-cases").expect(403);
+					const talentScope = "00000000-0000-4000-8000-000000000004";
+					as("talent", talentScope);
+					await agent.get(timelinePath).expect(404);
+					await agent.get("/api/v1/talent-cases").expect(200, []);
+					current.mockResolvedValue({
+						id: panel.id,
+						staffAuthorized: true,
+						grants: [{ scope: talentScope, role: "talent" }],
+					} as Awaited<ReturnType<SessionService["current"]>>);
+					const frozen = (await agent.get(timelinePath).expect(200)).body;
+					expect(frozen).toMatchObject({
+						capturedAt: expect.any(String),
+						priorRevision: 0,
+						entries: expect.any(Array),
+					});
+					const privateReview = {
+						revision: 0,
+						confirm,
+						review: {
+							decision: "hold",
+							rationale: "Private panel note",
+							discipline: 3,
+							thinking: 3,
+							learning: 2,
+							collaboration: 3,
+							initiative: 3,
+							professionalism: 3,
+						},
+					};
+					const route = `talent-cases/${assignment.body.id}`;
+					await post(route).send(privateReview).expect(200);
+					await post(route).send(privateReview).expect(409);
+					await agent.get(timelinePath).expect(200, frozen);
+					learner();
+					expect(JSON.stringify(await status())).not.toContain("Private");
+					as("lead", fixture);
+					const csv = (
+						await post("staff/academic-export")
+							.send({ scope, q: "" })
+							.expect(200)
+					).body.csv;
+					expect(csv).toContain("81.55");
+					expect(csv).not.toContain("Private");
+					const confirmedStatus = await status();
+					expect(confirmedStatus.details.canPublish).toBe(false);
+					expect(confirmedStatus.details.decisions).toHaveLength(1);
+					expect(
+						(
+							await agent
+								.get(`/api/v1/talent-cases/${enrollmentId}/reviewers`)
+								.expect(200)
+						).body,
+					).toContainEqual({ ...panel, assigned: true });
+					const activeRef = confirmedStatus.certificate;
+					const correction = await db.query(
+						`insert into outcome_reviews(enrollment_id,version_id,revision,actor,marks)
+						 select enrollment_id,version_id,2,actor,jsonb_set(marks,'{daily,0,level}','4')
+						 from outcome_reviews where id=$1 returning id`,
+						[review],
+					);
+					const revised = {
+						...publication,
+						revision: 1,
+						review: correction.rows[0].id,
+					};
+					await post(endpoint).send(revised).expect(409);
+					revised.snapshot = (await status()).snapshot;
+					await post(endpoint).send(revised).expect(200);
+					fixtureReview.mockRestore();
+					const correctedStatus = await status();
+					expect(correctedStatus.published).toBe(82.8);
+					expect(
+						correctedStatus.details.decisions.map(
+							(x: { score: number }) => x.score,
+						),
+					).toEqual([82.8, 81.55]);
+					expect(
+						(
+							await db.query(
+								"select snapshot from graduation_decisions where id=$1",
+								[decision],
+							)
+						).rows[0].snapshot.grade.overall,
+					).toBe(81.55);
+					await agent
+						.get(`/api/v1/${cert}`)
+						.query({ ref: activeRef })
+						.expect(404);
+					current.mockResolvedValue({
+						id: panel.id,
+						staffAuthorized: true,
+						grants: [{ scope: talentScope, role: "talent" }],
+					} as Awaited<ReturnType<SessionService["current"]>>);
+					await agent.get("/api/v1/talent-cases").expect(200, []);
+					await agent.get(timelinePath).expect(404);
+					await post(route)
+						.send({ ...privateReview, revision: 1 })
+						.expect(404);
+					learner();
+				}
+				const report = () =>
+					agent.get(`/api/v1/cohorts/${pinned.id}/dashboard`).query({ scope });
+				await report().expect(403);
+				await agent.get("/api/v1/staff/totals").expect(403);
+				as("mentor", scope);
+				expect(
+					(await agent.get("/api/v1/staff/totals").expect(200)).body,
+				).toMatchObject({ total: 1, tracks: 1 });
+				await agent.get("/api/v1/staff/audit").query({ scope }).expect(403);
+				expect(
+					(await report().expect(200)).body.items.find(
+						(x: { id: string }) => x.id === enrollmentId,
+					),
+				).toMatchObject({ present: 3, held: 4 });
+				expect(
+					(await agent.get("/api/v1/staff/totals").expect(200)).body,
+				).toMatchObject({ total: 1, measured: 1, tracks: 1 });
+				const focus = (enrollment: string) =>
+					agent
+						.get(`/api/v1/cohorts/${pinned.id}/dashboard`)
+						.query({ scope, enrollment });
+				expect((await focus(enrollmentId).expect(200)).body).toMatchObject({
+					active: 1,
+					items: [{ id: enrollmentId, present: 3, held: 4 }],
+				});
+				expect((await focus(randomUUID()).expect(200)).body).toMatchObject({
+					active: 0,
+					items: [],
+				});
+				await post("staff/support").send({ scope }).expect(200);
+				await post("staff/support").send({ scope: randomUUID() }).expect(404);
+				await db.query(
+					"update enrollments set created_at=now()-interval '3 days' where id=$1",
+					[enrollmentId],
+				);
+				await db.query(
+					"update learner_metrics set metrics=jsonb_build_object('total',2,'completed',0,'overdue',0) where enrollment_id=$1",
+					[enrollmentId],
+				);
+				const scan = async () =>
+					(await post("staff/support").send({ scope }).expect(200)).body;
+				expect((await scan()).support).toBe(1);
+				const flags = (await scan()).items[0].support;
+				const filtered = (support: string) =>
+					agent
+						.get(`/api/v1/cohorts/${pinned.id}/dashboard`)
+						.query({ scope, support });
+				expect((await filtered("open").expect(200)).body).toMatchObject({
+					active: 1,
+					support: 1,
+				});
+				expect(flags).toHaveLength(1);
+				expect(flags[0].kind).toBe("inactive");
+				const review = {
+					scope,
+					state: "acknowledged",
+					revision: 1,
+					plan: "Arrange coaching",
+					reason: "Synthetic support",
+				};
+				const reviewPath = `staff/support/${flags[0].id}`;
+				await post(reviewPath).send(review).expect(200);
+				await post(reviewPath).send(review).expect(409);
+				await post(reviewPath)
+					.send({ ...review, state: "resolved", revision: 2 })
+					.expect(200);
+				expect((await scan()).support).toBe(0);
+				expect((await filtered("open").expect(200)).body).toMatchObject({
+					active: 0,
+					items: [],
+				});
+				const pause = {
+					scope,
+					revision: 0,
+					until: new Date(Date.now() + 3600000).toISOString(),
+					reason: "Synthetic pause",
+				};
+				await post(`staff/pauses/${enrollmentId}`).send(pause).expect(403);
+				as("lead", fixture);
+				await post(`staff/pauses/${enrollmentId}`).send(pause).expect(200);
+				expect((await filtered("paused").expect(200)).body).toMatchObject({
+					active: 1,
+					support: 0,
+				});
+				as("admin", fixture);
+				const auditHistory = (
+					await agent.get("/api/v1/staff/audit").query({ scope }).expect(200)
+				).body;
+				expect(auditHistory.items[0].action).toBe("support.pause");
+				expect(JSON.stringify(auditHistory)).not.toContain(review.plan);
+				const academy = (await agent.get("/api/v1/staff/totals").expect(200))
+					.body;
+				expect(academy.academy.learners).toBeGreaterThan(0);
+				expect(academy.academy.cohorts).toBeGreaterThan(0);
+				expect(academy.measured).toBe(academy.total);
+				await agent
+					.get("/api/v1/staff/audit")
+					.query({ scope, day: "2001-01-01" })
+					.expect(200, { items: [], next: null });
+				const emptyReport = await agent
+					.get(`/api/v1/cohorts/${pinned.id}/dashboard`)
+					.query({ scope, q: "Definitely no matching learner 000" })
+					.expect(200);
+				expect(emptyReport.body).toMatchObject({
+					active: 0,
+					assessment: null,
+					completed: 0,
+					required: 0,
+					held: 0,
+					items: [],
+				});
+				for (const topic of [
+					"attendance",
+					"graduation",
+					"certificate",
+					"export",
+					"workshop",
+				]) {
+					const log = (
+						await agent.get("/api/v1/staff/audit").query({ topic }).expect(200)
+					).body;
+					expect(log.items.length, topic).toBeGreaterThan(0);
+					for (const item of log.items) {
+						expect(item.action.startsWith(topic)).toBe(true);
+						expect(item.scopeName).toBeTruthy();
+						expect(item).not.toHaveProperty("changes");
+					}
+				}
+				await db.query(
+					"insert into audit_events(actor_id,scope_id,request_id,action,reason,target_id,changes) select actor_id,scope_id,gen_random_uuid(),'support.review','password: omit-me',target_id,'{}' from audit_events where scope_id=$1 limit 1",
+					[scope],
+				);
+				const redacted = await agent
+					.get("/api/v1/staff/audit")
+					.query({ scope, topic: "support" })
+					.expect(200);
+				expect(redacted.body.items[0].reason).toBe("[redacted]");
+				expect(JSON.stringify(redacted.body)).not.toContain("omit-me");
+				as("mentor", scope);
+				await db.query(
+					"update learner_metrics set stale_after=now() where enrollment_id=$1",
+					[enrollmentId],
+				);
+				expect((await scan()).support).toBe(0);
+				const resume = { ...pause, until: null, revision: 1 };
+				await post(`staff/pauses/${enrollmentId}`).send(resume).expect(403);
+				as("lead", fixture);
+				for (const endpoint of [
+					"staff/academic-export",
+					"enrollments/export",
+				]) {
+					const csv = (
+						await post(endpoint)
+							.send({ scope, q: "", support: "paused" })
+							.expect(200)
+					).body.csv;
+					expect(csv.trim().split("\r\n")).toHaveLength(2);
+					expect(csv).not.toContain(review.plan);
+				}
+				await post(`staff/pauses/${enrollmentId}`).send(resume).expect(200);
+				await post(`staff/pauses/${enrollmentId}`).send(resume).expect(409);
+				expect((await filtered("paused").expect(200)).body.active).toBe(0);
+				as("mentor", scope);
+				await post(`attendance/${extra[0]}`)
+					.send({
+						...item,
+						status: "absent",
+						revision: 1,
+						reason: "Fixture correction",
+					})
+					.expect(200);
+				learner();
+				expect(await gate()).toContain("attendance");
+				await db.query(
+					"update workshops set cancelled=true where id=any($1::uuid[])",
+					[extra],
+				);
+				await db.query("update workshops set cancelled=true where id=$1", [
+					sessionId,
+				]);
+				await agent
+					.get(`/api/v1/attendance/${enrollmentId}/history`)
+					.expect(200, []);
+				await agent.get(itinerary).expect(200, []);
+				await db.query(
+					"update cohorts set start_date=$2,end_date=$3 where id=$1",
+					[pinned.id, plan.start, plan.end],
+				);
+			}
 			learner();
 			expect(await path()).toMatchObject({
 				revision: 2,
@@ -778,16 +1535,28 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				reason: "",
 			};
 			learner();
-			expect((await notices()).items).not.toContainEqual(
-				expect.objectContaining({ kind: "result" }),
-			);
+			const graduationNotices = (
+				await db.query(
+					"select id from notifications where event_key like 'v1:graduation:%' and recipient=$1",
+					[reservation.userId],
+				)
+			).rows.map((row) => row.id);
+			expect(graduationNotices).toHaveLength(2);
+			expect(
+				(await notices()).items
+					.filter((x: { kind: string }) => x.kind === "result")
+					.map((x: { id: string }) => x.id)
+					.sort(),
+			).toEqual(graduationNotices.sort());
 			as("lead", fixture);
 			await post(reviewPath).send(review).expect(200);
 			learner();
 			const updates = await notices();
-			expect(updates.items).toContainEqual(
-				expect.objectContaining({ kind: "result" }),
-			);
+			expect(
+				updates.items.filter(
+					(x: { id: string }) => !graduationNotices.includes(x.id),
+				),
+			).toContainEqual(expect.objectContaining({ kind: "result" }));
 			expect(updates.items).toContainEqual(
 				expect.objectContaining({ kind: "feedback" }),
 			);
@@ -840,9 +1609,13 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				.expect(200);
 			const queueInput = { scope, page: 0, filter: "all" };
 			const leadQueue = (
-				await post("reviews/queue").send(queueInput).expect(200)
+				await post("reviews/queue")
+					.set("Accept", expandedJson)
+					.send(queueInput)
+					.expect(200)
 			).body;
 			expect(leadQueue.total).toBe(1);
+			expect(leadQueue).toMatchObject({ assigned: 1, pending: 0 });
 			await post("staff/review-oversight").send(queueInput).expect(403);
 			as("mentor", scope);
 			expect(
@@ -895,8 +1668,13 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				grants: [{ scope: fixture, role: "mentor" }],
 			} as Awaited<ReturnType<SessionService["current"]>>);
 			expect(
-				(await post("reviews/queue").send(queueInput).expect(200)).body.total,
-			).toBe(0);
+				(
+					await post("reviews/queue")
+						.set("Accept", expandedJson)
+						.send(queueInput)
+						.expect(200)
+				).body,
+			).toMatchObject({ total: 0, assigned: 0, pending: 0 });
 			await inspect().expect(404);
 			learner();
 			expect(
@@ -1183,6 +1961,40 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			teamMember(0);
 			await agent.get("/api/v1/me/activity").expect(403);
 			as("lead", fixture);
+			const appointment = {
+				revision: 0,
+				starts: new Date(Date.now() + 86400000).toISOString(),
+				reason: "Demo final presentation",
+			};
+			const schedule = (entry: {
+				revision: number;
+				starts: string | null;
+				reason: string;
+			}) =>
+				agent.patch(`${teamPath}/defence`).set("Origin", origin()).send(entry);
+			as("lead", other);
+			await schedule(appointment).expect(404);
+			as("evaluator", capstone.offerings[0].scope);
+			await schedule(appointment).expect(403);
+			as("lead", fixture);
+			await schedule({
+				...appointment,
+				starts: "2000-01-01T00:00:00.000Z",
+			}).expect(422);
+			const slots = await Promise.all([
+				schedule(appointment),
+				schedule(appointment),
+			]);
+			expect(slots.map((r) => r.status).sort()).toEqual([200, 409]);
+			as("admin", fixture);
+			await schedule({
+				...appointment,
+				revision: 1,
+				starts: new Date(Date.now() + 90000000).toISOString(),
+			}).expect(200);
+			await schedule({ ...appointment, revision: 2, starts: null }).expect(200);
+			as("lead", fixture);
+			await schedule({ ...appointment, revision: 3 }).expect(200);
 			const alternate = await agent
 				.get("/api/v1/teams/options")
 				.query({ cohort: capstone.id, version: otherRelease })
@@ -1201,7 +2013,17 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				})
 				.expect(409);
 			teamMember(0);
-			const space = (await agent.get(teamPath).expect(200)).body;
+			const originalSpace = (await agent.get(teamPath).expect(200)).body;
+			expect(originalSpace).not.toHaveProperty("defenceAt");
+			expect(originalSpace).not.toHaveProperty("defenceRevision");
+			const space = (
+				await agent.get(teamPath).set("Accept", expandedJson).expect(200)
+			).body;
+			expect(space).toMatchObject({
+				defenceAt: appointment.starts,
+				defenceRevision: 4,
+				revision: 1,
+			});
 			expect(space.members).toHaveLength(3);
 			expect(space.status).toBe("open");
 			expect(space).not.toHaveProperty("submissions");
@@ -1479,12 +2301,28 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			const reviewerScope = capstone.offerings[0].scope;
 			as("evaluator", reviewerScope);
 			expect(
+				(await agent.get("/api/v1/defence-sessions").expect(200)).body,
+			).toEqual([]);
+			expect(
 				(await agent.get("/api/v1/defences").expect(200)).body,
 			).toHaveLength(0);
 			await db.query(
 				"insert into staff_assignments(scope_id,user_id,role) values($1,$2,'evaluator')",
 				[reviewerScope, user],
 			);
+			expect(
+				(
+					await post("reviews/queue")
+						.set("Accept", expandedJson)
+						.send({ scope: reviewerScope, filter: "pending", page: 0 })
+						.expect(200)
+				).body.unverified,
+			).toEqual(expect.any(Number));
+			expect(
+				(await agent.get("/api/v1/defence-sessions").expect(200)).body,
+			).toMatchObject([
+				{ team: teamKey, scopes: [reviewerScope], starts: appointment.starts },
+			]);
 			const evaluate = () =>
 				post(`defences/${contribute}`).send({
 					team: [3],
@@ -1495,9 +2333,17 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			await evaluate().expect(200);
 			await evaluate().expect(409);
 			expect(
-				(await agent.get("/api/v1/defences").expect(200)).body[0],
+				(
+					await agent
+						.get("/api/v1/defences")
+						.set("Accept", expandedJson)
+						.expect(200)
+				).body[0],
 			).toMatchObject({
 				teamScore: 75,
+				scope: reviewerScope,
+				submitted: expect.any(String),
+				teamWeight: 40,
 				individualScore: 100,
 				defenceScore: 50,
 				capstone: 90,
@@ -1669,6 +2515,56 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				.get(`/api/v1/project-reviews/${scope}`)
 				.expect(200);
 			expect(inbox.body[0].rubric).toEqual(rubricInput.body);
+			{
+				await db.query(
+					"insert into repository_bindings(assignment_id,installation,repository,full_name) values($1,'11','22','example/synthetic')",
+					[assignment.id],
+				);
+				const key = randomBytes(32).toString("hex");
+				vi.stubEnv("GITHUB_WEBHOOK_SECRET", key);
+				const deliveryId = randomUUID();
+				const push = (
+					sha: string,
+					secret = key,
+					id = deliveryId,
+					repository = 22,
+				) => {
+					const body = JSON.stringify({
+						installation: { id: 11 },
+						repository: { id: repository, full_name: "example/synthetic" },
+						after: sha,
+					});
+					return request(app.getHttpServer())
+						.post("/api/v1/webhooks/github")
+						.set("Content-Type", "application/json")
+						.set("X-GitHub-Event", "push")
+						.set("X-GitHub-Delivery", id)
+						.set(
+							"X-Hub-Signature-256",
+							"sha256=" +
+								createHmac("sha256", secret).update(body).digest("hex"),
+						)
+						.send(body);
+				};
+				const metadata = () =>
+					agent
+						.get(`/api/v1/submissions/${projectDraft.id}/repository`)
+						.query({ role: "mentor" });
+				await push("a".repeat(40), "wrong").expect(401);
+				await push("a".repeat(40), key, randomUUID(), 23).expect(204);
+				await metadata().expect(200, [{ position: 1, observed: false }]);
+				await push("a".repeat(40)).expect(204);
+				await push("a".repeat(40)).expect(204);
+				await push("b".repeat(40), key, randomUUID()).expect(204);
+				expect(
+					(
+						await db.query(
+							"select id from webhook_deliveries where repository='22'",
+						)
+					).rowCount,
+				).toBe(2);
+				await metadata().expect(200, [{ position: 1, observed: true }]);
+			}
 			const projectSign = vi
 				.spyOn(app.get(R2), "get")
 				.mockResolvedValue("https://objects.invalid/fixture");
@@ -2563,6 +3459,73 @@ values($1,$2,$3,'pending',$5,25,$6,now()-interval '2 days',null,null),
 				true,
 			);
 			const secretBytes = randomBytes(32);
+			{
+				const key = randomBytes(32).toString("hex");
+				vi.stubEnv("CRON_ORPHAN_CLEANUP_SECRET", key);
+				const job = (name: string, secret = key) =>
+					request(app.getHttpServer())
+						.post(`/api/v1/internal/jobs/${name}`)
+						.set("Authorization", `Bearer ${secret}`);
+				await job("orphan-cleanup", "wrong").expect(401);
+				await job("orphan-cleanup?test=1").expect(400);
+				await job("invalid").expect(403);
+				const batch = await Promise.all([
+					job("orphan-cleanup").expect(200),
+					job("orphan-cleanup").expect(200),
+				]);
+				expect(batch.filter((x) => x.body.claimed)).toHaveLength(1);
+				await pool.query(
+					"update job_runs set status='running',expires_at=now()-interval '1 second' where job='orphan-cleanup'",
+				);
+				expect((await job("orphan-cleanup").expect(200)).body.claimed).toBe(
+					true,
+				);
+				for (const [name, variable] of [
+					["reminders", "CRON_REMINDERS_SECRET"],
+					["risk-rollup", "CRON_RISK_ROLLUP_SECRET"],
+					["outbox-recovery", "CRON_OUTBOX_SECRET"],
+				]) {
+					const scoped = randomBytes(32).toString("hex");
+					vi.stubEnv(variable, scoped);
+					await job(name).expect(401);
+					if (name === "outbox-recovery") {
+						const capture = vi.mocked(Sentry.captureException).mockClear();
+						const enabled = vi
+							.mocked(Sentry.isInitialized)
+							.mockReturnValue(true);
+						const failed = vi
+							.spyOn(app.get(MailService), "dispatch")
+							.mockRejectedValueOnce(Error("Synthetic recovery failure"))
+							.mockImplementationOnce(async () => {
+								await pool.query(
+									"update job_runs set expires_at=now()-interval '1 second' where job=$1",
+									[name],
+								);
+								return false;
+							});
+						try {
+							await job(name, scoped).expect(503);
+							expect(capture).toHaveBeenCalledTimes(1);
+							expect(JSON.stringify(capture.mock.calls)).not.toContain(scoped);
+							await job(name, scoped).expect(503);
+							expect(
+								(
+									await pool.query("select status from job_runs where job=$1", [
+										name,
+									])
+								).rows[0].status,
+							).toBe("failed");
+						} finally {
+							failed.mockRestore();
+							enabled.mockReturnValue(false);
+						}
+					}
+					expect((await job(name, scoped).expect(200)).body.claimed).toBe(true);
+					expect((await job(name, scoped).expect(200)).body.claimed).toBe(
+						false,
+					);
+				}
+			}
 			vi.stubEnv(
 				"RESEND_WEBHOOK_SECRET",
 				`whsec_${secretBytes.toString("base64")}`,
@@ -2574,6 +3537,34 @@ values($1,$2,$3,'pending',$5,25,$6,now()-interval '2 days',null,null),
 				type: "email.bounced",
 				data: { email_id: pending.rows[0].id },
 			});
+			const delivered = JSON.stringify({
+				type: "email.delivered",
+				data: { email_id: pending.rows[0].id },
+			});
+			const message = randomUUID();
+			for (let n = 0; n < 2; n++)
+				await agent
+					.post("/api/webhooks/resend")
+					.set("Content-Type", "application/json")
+					.set("svix-id", message)
+					.set("svix-timestamp", timestamp)
+					.set(
+						"svix-signature",
+						"v1," +
+							createHmac("sha256", secretBytes)
+								.update([message, timestamp, delivered].join("."))
+								.digest("base64"),
+					)
+					.send(delivered)
+					.expect(204);
+			expect(
+				(
+					await pool.query(
+						"select kind from email_deliveries where event_id=$1",
+						[message],
+					)
+				).rows,
+			).toEqual([{ kind: "email.delivered" }]);
 			const signature = createHmac("sha256", secretBytes)
 				.update([eventId, timestamp, payload].join("."))
 				.digest("base64");

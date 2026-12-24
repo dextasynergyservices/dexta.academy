@@ -59,11 +59,17 @@ class Notifications {
 		return this.access.run(req, unread);
 	}
 	@Get()
+	@ApiQuery({
+		name: "size",
+		enum: ["10", "20", "50"],
+		required: false,
+		description: "Rows per page. Omit for the default batch.",
+	})
 	@ApiQuery({ name: "before", required: false, format: "uuid", type: String })
 	@ApiQuery({ name: "filter", required: false, enum: ["all", "unread"] })
 	@operation(
 		"notificationInbox",
-		"Newest 20 summaries and preferences, exclusive recipient cursor",
+		"Newest summaries and preferences, exclusive recipient cursor",
 		scope,
 		c.inboxPage,
 		undefined,
@@ -73,11 +79,12 @@ class Notifications {
 	list(@Req() req: Request, @Query() query: unknown) {
 		const q = input(c.inboxQuery, query);
 		return this.access.run(req, async (tx, user) => {
+			const size = Number(q.size ?? 20);
 			const { rows } = await tx.query(
 				`select n.id,n.kind,n.created_at,n.read_at is not null as read from notifications n where ${allowed}
 and (not $3::boolean or n.read_at is null) and ($4::uuid is null or (n.created_at,n.id)<(select created_at,id from notifications where recipient=$1 and id=$4))
-order by n.created_at desc,n.id desc limit 21`,
-				[...args(user), q.filter === "unread", q.before ?? null],
+order by n.created_at desc,n.id desc limit $5`,
+				[...args(user), q.filter === "unread", q.before ?? null, size + 1],
 			);
 			const preferences = (
 				await tx.query(
@@ -105,13 +112,13 @@ order by n.created_at desc,n.id desc limit 21`,
 			return c.inboxPage.parse({
 				deliveryFailed,
 				...(await unread(tx, user)),
-				items: rows.slice(0, 20).map((x) => ({
+				items: rows.slice(0, size).map((x) => ({
 					id: x.id,
 					kind: x.kind,
 					created: x.created_at.toISOString(),
 					read: x.read,
 				})),
-				next: rows.length > 20 ? rows[19].id : null,
+				next: rows.length > size ? rows[size - 1].id : null,
 				preferences,
 			});
 		});

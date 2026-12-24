@@ -79,10 +79,11 @@ export class ProgramsService {
 			const canCreate = filter.programId
 				? await this.parent(tx, a, filter.programId)
 				: a.admin;
+			const size = Number(filter.size ?? 20);
 			const { rows } = await tx.query(
 				`${select[kind]} where ${kind === "program" ? "($1::uuid is null and ($2::boolean or p.id=any($3::uuid[])))" : "p.program_id=$1::uuid and ($2::boolean or p.program_id=any($3::uuid[]))"}
 and ($4::uuid is null or p.id>$4) and strpos(lower(p.code||' '||p.name),lower($5))>0
-and ($6='all' or ($6='archived')=(p.archived_at is not null ${kind === "track" ? "or owner.archived_at is not null" : ""})) order by p.id limit 21`,
+and ($6='all' or ($6='archived')=(p.archived_at is not null ${kind === "track" ? "or owner.archived_at is not null" : ""})) order by p.id limit $7`,
 				[
 					filter.programId ?? null,
 					a.admin,
@@ -90,11 +91,12 @@ and ($6='all' or ($6='archived')=(p.archived_at is not null ${kind === "track" ?
 					filter.after ?? null,
 					filter.q ?? "",
 					filter.status ?? "all",
+					size + 1,
 				],
 			);
 			return c.cataloguePage.parse({
-				items: rows.slice(0, 20),
-				next: rows.length > 20 ? rows[19].id : null,
+				items: rows.slice(0, size),
+				next: rows.length > size ? rows[size - 1].id : null,
 				canCreate,
 			});
 		});

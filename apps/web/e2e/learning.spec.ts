@@ -201,6 +201,64 @@ test("learning resumes from pending confirmations without exposing future conten
 				});
 			return r.abort();
 		});
+		const reflections = new Map<string, { body: string; revision: number }>();
+		const key = (url: string) => new URL(url).pathname.split("/").at(-2) ?? "";
+		await page.route("**/api/v1/attendance/*/history", (r) =>
+			r.fulfill({
+				json: [
+					{
+						id,
+						title: "Demo clinic",
+						starts: "2026-12-20T09:00:00Z",
+						status: "equivalent",
+						credited: true,
+						required: 3,
+						canReflect: true,
+						checkedIn: null,
+						retrospective: "Staff workshop feedback",
+						reflection: reflections.get(key(r.request().url())) ?? null,
+					},
+				],
+			}),
+		);
+		await page.route("**/api/v1/attendance/*/reflection", (r) => {
+			const body = r.request().postDataJSON();
+			expect(body.workshop).toBe(id);
+			const enrollmentKey = key(r.request().url());
+			expect(body.revision).toBe(reflections.get(enrollmentKey)?.revision ?? 0);
+			const reflection = { body: body.body, revision: body.revision + 1 };
+			reflections.set(enrollmentKey, reflection);
+			return r.fulfill({ json: reflection });
+		});
+		await page.route("**/api/v1/workshops/*/itinerary", (r) =>
+			r.fulfill({
+				json: [
+					{
+						id,
+						revision: 1,
+						title: "Demo clinic",
+						remote: false,
+						location: "Studio",
+						starts: "2026-12-20T09:00:00Z",
+						ends: "2026-12-20T12:00:00Z",
+						facilitator: "Demo mentor",
+						agenda: "Practice and critique",
+						summary: "Review the exercise",
+						assignment: null,
+					},
+				],
+			}),
+		);
+		await page.route(`**/api/v1/workshops/${scope}`, (r) =>
+			r.fulfill({
+				json: {
+					start: "2026-12-21",
+					end: "2027-01-19",
+					planned: [{ label: "Studio", day: 7 }],
+					sessions: [],
+				},
+			}),
+		);
 		await page.goto("http://127.0.0.1:5203/app/home");
 		await expect(
 			page.getByRole("button", { name: "Resume lesson" }),
@@ -235,6 +293,26 @@ test("learning resumes from pending confirmations without exposing future conten
 			page.getByRole("button", { name: /Switch track.*Design/ }),
 		).toBeVisible();
 		await page.goto("http://127.0.0.1:5203/app/profile");
+		const history = page.locator(".workshop-history");
+		await history.getByText("Approved equivalent", { exact: true }).click();
+		await expect(history.getByText("Staff workshop feedback")).toBeVisible();
+		await history.getByRole("textbox").fill("I tested my prototype.");
+		await history.getByRole("button", { name: "Save reflection" }).click();
+		await expect(
+			history.getByRole("button", { name: "Save changes" }),
+		).toBeDisabled();
+		await page.reload();
+		await history.getByText("Demo clinic").click();
+		await expect(history.getByRole("textbox")).toHaveValue(
+			"I tested my prototype.",
+		);
+		await checkLayout(page, "learner-reflection");
+		await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+		await checkLayout(page, "learner-reflection-dark");
+		await page.emulateMedia({
+			colorScheme: "light",
+			reducedMotion: "no-preference",
+		});
 		await page.getByRole("button", { name: /Switch track.*Design/ }).click();
 		await page
 			.getByRole("dialog")
@@ -243,6 +321,13 @@ test("learning resumes from pending confirmations without exposing future conten
 		await expect(
 			page.getByRole("button", { name: /Switch track.*Engineering/ }),
 		).toBeVisible();
+		await history.getByText("Demo clinic").click();
+		await expect(history.getByRole("textbox")).toHaveValue("");
+		await history.getByRole("textbox").fill("I tested my implementation.");
+		await history.getByRole("button", { name: "Save reflection" }).click();
+		await expect(
+			history.getByRole("button", { name: "Save changes" }),
+		).toBeDisabled();
 		await page.goto("http://127.0.0.1:5203/app/home");
 		for (const heading of [
 			"Track leaderboard",
@@ -268,6 +353,33 @@ test("learning resumes from pending confirmations without exposing future conten
 					page.getByRole("button", { name: /Workshop/ }),
 				).toHaveCount(0);
 				await checkLayout(page, "learner-agenda");
+				await page.getByText("Demo clinic", { exact: true }).click();
+				const workshop = page.locator(".workshop-reflection");
+				await expect(workshop.getByRole("textbox")).toHaveValue(
+					"I tested my implementation.",
+				);
+				await workshop.getByRole("textbox").fill("I tested on mobile.");
+				await workshop.getByRole("button", { name: "Save changes" }).click();
+				await expect(
+					workshop.getByRole("button", { name: "Save changes" }),
+				).toBeDisabled();
+				await checkLayout(page, "calendar-reflection");
+				await page.emulateMedia({
+					colorScheme: "dark",
+					reducedMotion: "reduce",
+				});
+				await checkLayout(page, "calendar-reflection-dark");
+				await page.emulateMedia({
+					colorScheme: "light",
+					reducedMotion: "no-preference",
+				});
+				await expect(page.getByText("Practice and critique")).toBeVisible();
+				await expect(page.getByText("Review the exercise")).toBeVisible();
+				const download = page.waitForEvent("download");
+				await page
+					.getByRole("button", { name: /Save calendar reminder/ })
+					.click();
+				expect((await download).suggestedFilename()).toBe("dexta-workshop.ics");
 			}
 			await page.getByRole("button", { name: "Home", exact: true }).click();
 		}
@@ -467,9 +579,9 @@ test("learning resumes from pending confirmations without exposing future conten
 		role = "lead";
 		release.opens = "2026-12-21T08:35:00Z";
 		await page.goto("http://127.0.0.1:5203/admin/lead/calendar");
-		await page
-			.getByRole("combobox", { name: "Cohort and track" })
-			.selectOption(scope);
+		await expect(
+			page.getByRole("button", { name: /^Cohort and track/ }),
+		).toContainText(track);
 		await checkLayout(page, "lead-calendar");
 		await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
 		await checkLayout(page, "lead-calendar-dark");

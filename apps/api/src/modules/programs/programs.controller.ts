@@ -1,18 +1,18 @@
+import * as c from "@dexta/pkg-contracts";
 import {
+	Body,
 	Controller,
 	Get,
-	Post,
-	Patch,
 	Inject,
-	Req,
-	Body,
 	Param,
 	ParseUUIDPipe,
+	Patch,
+	Post,
 	Query,
+	Req,
 } from "@nestjs/common";
-import { ApiTags, ApiQuery } from "@nestjs/swagger";
+import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
-import * as c from "@dexta/pkg-contracts";
 import { input, operation } from "../../operation.js";
 import { ProgramsService } from "./programs.service.js";
 @ApiTags("Catalogue")
@@ -23,6 +23,12 @@ export class ProgramsController {
 	) {}
 
 	@Get("programs")
+	@ApiQuery({
+		name: "size",
+		enum: ["10", "20", "50"],
+		required: false,
+		description: "Rows per page. Omit for the default batch.",
+	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@ApiQuery({ name: "q", type: String, required: false })
 	@ApiQuery({
@@ -101,6 +107,12 @@ export class ProgramsController {
 	}
 
 	@Get("tracks")
+	@ApiQuery({
+		name: "size",
+		enum: ["10", "20", "50"],
+		required: false,
+		description: "Rows per page. Omit for the default batch.",
+	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@ApiQuery({ name: "q", type: String, required: false })
 	@ApiQuery({

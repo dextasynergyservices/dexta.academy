@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { useListWindow } from "../pagination";
 import { useRead, useWrite } from "../teams/data";
 
 export function DirectBlock({
@@ -74,11 +75,12 @@ export function AttachmentPicker({
 }) {
 	const { t, i18n } = useTranslation("discussions");
 	const [open, show] = useState(false);
+	const pager = useListWindow(id);
 	const files = useRead(
-		open ? id : "",
+		open ? pager.key : "",
 		(signal) =>
 			api.GET("/api/v1/channels/{id}/files", {
-				params: { path: { id } },
+				params: { query: pager.query, path: { id } },
 				signal,
 			}),
 		chatFiles,
@@ -102,7 +104,7 @@ export function AttachmentPicker({
 					<div className="qa-form">
 						{files.state}
 						{files.data?.length === 0 && <p>{t("noFiles")}</p>}
-						{files.data?.map((x) => (
+						{pager.rows(files.data)?.map((x) => (
 							<button
 								type="button"
 								className="qa-item"
@@ -123,6 +125,7 @@ export function AttachmentPicker({
 								</small>
 							</button>
 						))}
+						{pager.controls(files.data)}
 					</div>
 				</DialogContent>
 			</Dialog>
@@ -161,11 +164,12 @@ export function Download({ id }: { id: string }) {
 export function Notices({ room }: { room: Channel }) {
 	const { t, i18n } = useTranslation("discussions");
 	const { t: chat } = useTranslation("community");
+	const pager = useListWindow(room.id);
 	const list = useRead(
-		room.id,
+		pager.key,
 		(signal) =>
 			api.GET("/api/v1/channels/{id}/announcements", {
-				params: { path: { id: room.id } },
+				params: { query: pager.query, path: { id: room.id } },
 				signal,
 			}),
 		announcements,
@@ -185,7 +189,7 @@ export function Notices({ room }: { room: Channel }) {
 			</header>
 			{list.state}
 			{list.data?.length === 0 && <p>{t("noNotices")}</p>}
-			{list.data?.map((x) => (
+			{pager.rows(list.data)?.map((x) => (
 				<article key={x.id} className="qa-post">
 					<small>
 						{new Date(x.at).toLocaleString(i18n.language, {
@@ -196,6 +200,7 @@ export function Notices({ room }: { room: Channel }) {
 					<p>{t(x.kind === "migration" ? "migration" : "notice")}</p>
 				</article>
 			))}
+			{pager.controls(list.data)}
 		</section>
 	);
 }

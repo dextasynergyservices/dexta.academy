@@ -30,6 +30,11 @@ export function contract(app: NestExpressApplication) {
 		.addTag("Files", "Private direct object transfers")
 		.addTag("Catalogue", "Programs and scoped learning tracks")
 		.addTag("Cohorts", "Cohort lifecycle, offerings and schedules")
+		.addTag("Workshops", "Track-scoped scheduling and attendance")
+		.addTag(
+			"Outcomes",
+			"Local academic decisions, private certificates and restricted talent cases",
+		)
 		.addTag("Enrollments", "Roster and cohort membership")
 		.addTag("Content", "Drafts and immutable teaching materials")
 		.addTag("Projects", "Program project briefs and immutable versions")
@@ -139,6 +144,14 @@ export async function createApp() {
 		if (
 			!["GET", "HEAD", "OPTIONS"].includes(req.method) &&
 			req.path.startsWith("/api/v1/") &&
+			!(
+				/^\/api\/v1\/(?:webhooks\/github|internal\/jobs\/(?:outbox-recovery|reminders|risk-rollup|orphan-cleanup))$/.test(
+					req.path,
+				) &&
+				req.method === "POST" &&
+				!req.headers.cookie &&
+				!req.headers.origin
+			) &&
 			req.headers.origin !== env.WEB_ORIGIN
 		)
 			return reject(res, 403);

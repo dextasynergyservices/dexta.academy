@@ -5,9 +5,11 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePrompt } from "@/components/ui/prompt";
 import { api } from "@/lib/api";
 import { Oversight } from "../assessments/queue";
+import { TalentPool } from "../assessments/talent";
 import { Delivery } from "../shell/delivery";
 import type { Page, Role } from "../shell/navigation";
 import { AdminQueue, Overview, Pending } from "../shell/overview";
+import { ScopePicker as FileScopePicker } from "../shell/track-picker";
 import { checked, type Member } from "./client";
 import { Directory, type Scope, ScopePicker } from "./directory";
 import { PrivateFiles } from "./files";
@@ -305,7 +307,9 @@ export default function Dashboard({
 					<p>{s("restrictedIntro")}</p>
 				</div>
 				<div className="review-notice">{s("separation")}</div>
-				{page === "candidates" ? (
+				{import.meta.env.DEV ? (
+					<TalentPool page={page} key={member.id + page} />
+				) : page === "candidates" ? (
 					<section className="flow">
 						<h2>{s("poolTitle")}</h2>
 						<div className="panel">{t("unavailable")}</div>
@@ -338,16 +342,12 @@ export default function Dashboard({
 				<details className="panel project-files">
 					<summary>{s("portfolio")}</summary>
 					<div className="flow">
-						<label>
-							{t("scope")}
-							<select value={scope} onChange={(e) => choose(e.target.value)}>
-								{grants.map((g) => (
-									<option key={g.id} value={g.scope}>
-										{g.label}
-									</option>
-								))}
-							</select>
-						</label>
+						<FileScopePicker
+							label={t("scope")}
+							options={grants.map((g) => ({ id: g.scope, name: g.label }))}
+							value={scope}
+							choose={choose}
+						/>
 						<PrivateFiles key={scope} admin={false} scope={scope} />
 					</div>
 				</details>
@@ -374,19 +374,12 @@ export default function Dashboard({
 						<details>
 							<summary>{s("fileReviews")}</summary>
 							<div className="identity flow">
-								<label>
-									{t("scope")}
-									<select
-										value={scope}
-										onChange={(e) => choose(e.target.value)}
-									>
-										{grants.map((g) => (
-											<option value={g.scope} key={g.id}>
-												{g.label}
-											</option>
-										))}
-									</select>
-								</label>
+								<FileScopePicker
+									label={t("scope")}
+									options={grants.map((g) => ({ id: g.scope, name: g.label }))}
+									value={scope}
+									choose={choose}
+								/>
 								<PrivateFiles key={scope} admin scope={scope} />
 							</div>
 						</details>

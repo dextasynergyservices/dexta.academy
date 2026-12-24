@@ -1,3 +1,107 @@
+.evaluation-summary > div {
+	display: grid;
+	gap: 4px;
+	padding: clamp(8px, 1.2vw, 18px);
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	background: var(--card);
+}
+.evaluation-summary strong {
+	font:
+		600 1.65rem "Exo 2",
+		sans-serif;
+}
+.evaluation-summary small,
+.evaluation-sources p {
+	color: var(--muted-foreground);
+}
+.submission-row .staff-action {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+.academic .dashboard-item {
+	color: var(--foreground);
+	text-align: left;
+	background: transparent;
+	width: 100%;
+	border-radius: 0;
+}
+.board-results .dashboard-item {
+	font-variant-numeric: tabular-nums;
+	grid-template-columns: minmax(2em, auto) minmax(0, 1fr) auto;
+}
+.skill-record {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+.skill-record + .skill-record {
+	border-top: 1px solid var(--border);
+}
+.academic .skill-record .dashboard-item {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	grid-template-columns: 36px minmax(0, 1fr) auto;
+	align-items: center;
+	padding: 16px 4px;
+	gap: 12px;
+}
+.skill-record .item-copy {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+}
+.skill-record progress {
+	height: 5px;
+	width: min(100%, 180px);
+	accent-color: var(--foreground);
+}
+.academic .skill-record .staff-action {
+	min-height: 44px;
+	font-size: 0.84rem;
+	padding: 0 12px;
+}
+.academic .evaluator-rows .submission-row {
+	grid-template-columns: 36px minmax(0, 1fr) auto auto;
+	gap: 12px;
+}
+@container (max-width: 690px) {
+	.academic .evaluator-rows .submission-row {
+		grid-template-columns: 36px minmax(0, 1fr) auto;
+		gap: 5px 9px;
+	}
+	.evaluator-rows .submission-row time {
+		grid-row: 2;
+		grid-column: 2 / -1;
+	}
+	.academic .skill-record .dashboard-item {
+		gap: 8px;
+		grid-template-columns: 32px minmax(0, 1fr);
+	}
+	.skill-record .dashboard-item .list-pill {
+		grid-column: 2;
+		justify-self: start;
+	}
+	.skill-record .dashboard-item svg {
+		display: none;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.evaluator-metrics a,
+	.evaluator-metrics + .dashboard-panes a,
+	.skill-record button {
+		transition:
+			background-color 150ms,
+			transform 150ms,
+			border-color 150ms;
+	}
+	.evaluator-metrics a:hover {
+		transform: translateY(-2px);
+		border-color: var(--muted-foreground);
+	}
+}
 .academic {
 	min-width: 0;
 	overflow-wrap: anywhere;
@@ -17,9 +121,48 @@
 	margin-bottom: 16px;
 	white-space: pre-wrap;
 }
+.board-settings fieldset {
+	padding-bottom: 18px;
+}
 .academic fieldset + fieldset {
 	border-top: 1px solid var(--border);
 	padding-top: 22px;
+}
+.board-heading,
+.board-person {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+}
+.board-heading {
+	justify-content: space-between;
+	align-items: end;
+	flex-wrap: wrap;
+}
+.board-heading label {
+	flex: 1 1 240px;
+	max-width: 100%;
+}
+.board-heading select {
+	width: 100%;
+	text-overflow: ellipsis;
+}
+.board-settings {
+	border-block: 1px solid var(--border);
+}
+.board-settings summary {
+	cursor: pointer;
+	font-weight: 600;
+	padding-block: 16px;
+}
+.board-person .desk-avatar {
+	flex: none;
+}
+@container (max-width: 345px) {
+	.board-person .desk-avatar {
+		display: none;
+	}
 }
 .academic .option {
 	display: flex;
@@ -72,16 +215,14 @@
 	color: var(--primary-foreground);
 	background: var(--primary);
 }
-.academic .dashboard-item {
-	color: var(--foreground);
-	text-align: left;
-	background: transparent;
-	width: 100%;
-	border-radius: 0;
-}
 .queue-controls small,
 .submission-row time {
 	font-size: 0.79rem;
+	color: var(--muted-foreground);
+}
+.board-heading small,
+.board-panel > p,
+.board-panel .academic > small {
 	color: var(--muted-foreground);
 }
 .academic .dashboard-item small {
@@ -143,6 +284,17 @@
 	min-height: 105px;
 	border-radius: 15px;
 	background: var(--muted);
+}
+.board-panel .board-heading button,
+.board-panel .board-settings fieldset button {
+	min-height: 44px;
+	border-radius: 12px;
+	padding: 10px 16px;
+	border: 1px solid var(--border);
+}
+.board-panel .board-settings fieldset button {
+	background: var(--primary);
+	color: var(--primary-foreground);
 }
 .academic .tools button:not(.quiet, .action, [aria-pressed="true"]),
 .academic .panel > button:not(.action) {
@@ -297,6 +449,11 @@
 	background: transparent;
 	color: var(--muted-foreground);
 }
+.academic .tools.review-tabs button[aria-pressed="false"] {
+	background: transparent;
+	color: var(--muted-foreground);
+	border: 0;
+}
 .academic .tools.review-tabs button[aria-pressed="true"] {
 	background: var(--card);
 	box-shadow: 0 1px 4px #0001;
@@ -337,11 +494,6 @@
 .queue-state[data-reviewed="true"]::before {
 	background: transparent;
 	outline: 1px solid currentColor;
-}
-.submission-row .staff-action {
-	display: inline-flex;
-	align-items: center;
-	gap: 4px;
 }
 .oversight-desk .review-rows .submission-row {
 	display: grid;
@@ -482,6 +634,37 @@
 .oversight-desk .review-rows > p {
 	padding: 22px 0;
 }
+.board-panel .board-heading button:hover {
+	background: var(--muted);
+}
+.board-panel .board-settings fieldset button:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+.evaluator-metrics + .dashboard-panes .dashboard-item {
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: 10px;
+}
+.evaluator-metrics + .dashboard-panes .item-copy {
+	display: grid;
+	gap: 4px;
+	min-width: 0;
+}
+.evaluator-metrics + .dashboard-panes .between {
+	flex-wrap: wrap;
+	gap: 8px;
+}
+.evaluator-metrics + .dashboard-panes .dashboard-item:hover {
+	background: var(--muted);
+	border-radius: 12px;
+}
+.evaluator-rows .submission-row .queue-state {
+	display: none;
+}
+.academic .evaluator-rows .submission-row .staff-action {
+	font-size: 0.83rem;
+	min-height: 44px;
+}
 @media (hover: hover) {
 	.oversight-desk .review-rows .submission-row:hover {
 		background: var(--muted);
@@ -538,4 +721,15 @@
 	.oversight-heading .review-tabs {
 		grid-column: 1 / -1;
 	}
+}
+.evaluation-summary,
+.evaluation-sources {
+	display: grid;
+	gap: 12px;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+	overflow-wrap: anywhere;
+}
+.evaluation-summary {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: clamp(6px, 1vw, 14px);
 }

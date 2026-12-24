@@ -8,6 +8,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { DatabaseService, record } from "../../database.js";
+import type { ListWindow } from "../../list-window.js";
 import { requestId } from "../../operation.js";
 import { type Actor, SessionService } from "../identity/identity.module.js";
 
@@ -22,7 +23,7 @@ export const management = (user: Actor) => {
 };
 export const mentorCheck = `exists(select 1 from staff_assignments sa join cohort_tracks ct on ct.id=sa.scope_id
 where ct.cohort_id=h.id and sa.user_id=t.mentor_id and sa.role='mentor' and (h.program_id=any($3::uuid[]) or ct.id=any($3::uuid[])))`;
-const summary = `select t.id,t.name,t.revision,r.cohort_id as cohort,r.version_id as version,h.name as "cohortName",
+const summary = `select t.id,t.name,t.revision,t.defence_at,t.defence_revision as "defenceRevision",r.cohort_id as cohort,r.version_id as version,h.name as "cohortName",
 v.body->>'title' as title,r.opens_at,r.due_at,r.closes_at,clock_timestamp() as instant,h.state,
 json_build_object('id',u.id,'name',u.name) mentor,
 array(select json_build_object('name',p.name,'enrollment',e.id,'role',m.role,'responsibility',m.responsibility,'track',tr.name,'active',e.state='active')
@@ -47,6 +48,7 @@ export class TeamAccess {
 		view: "staff" | "mentor" | "learner",
 		enrollment?: string,
 		id?: string,
+		page: ListWindow & { q?: string } = {},
 	) {
 		const staff = view === "staff" ? management(user) : undefined;
 		if (
@@ -67,25 +69,30 @@ export class TeamAccess {
 			staff?.programs ?? grants(user, view),
 			...(view === "learner" ? [enrollment ?? null] : []),
 		];
+		const n = args.length;
 		const rows = (
 			await tx.query(
-				`${summary} and ($1::uuid is null or t.id=$1) and ${allowed} order by r.due_at,t.name,t.id limit 100`,
-				args,
+				`${summary} and ($1::uuid is null or t.id=$1) and ${allowed} and ($${n + 1}::uuid is null or (r.due_at,t.name,t.id)>(select r2.due_at,t2.name,t2.id from teams t2 join team_releases r2 on r2.id=t2.release_id where t2.id=$${n + 1}))
+ and (strpos(lower(concat_ws(' ',t.name,v.body->>'title',u.name,h.name)),lower($${n + 2}))>0 or exists(select 1 from team_members tm join enrollments e on e.id=tm.enrollment_id join "user" member on member.id=e.user_id where tm.team_id=t.id and tm.ended_at is null and strpos(lower(member.name),lower($${n + 2}))>0))
+ order by r.due_at,t.name,t.id limit $${n + 3}`,
+				[...args, page.after ?? null, page.q ?? "", page.take ?? 100],
 			)
 		).rows;
-		return rows.map(({ opens_at, due_at, closes_at, instant, state, ...row }) =>
-			c.teamSummary.parse({
-				...row,
-				opens: opens_at.toISOString(),
-				due: due_at.toISOString(),
-				closes: closes_at.toISOString(),
-				status:
-					instant >= closes_at
-						? "closed"
-						: state !== "active" || instant < opens_at
-							? "scheduled"
-							: "open",
-			}),
+		return rows.map(
+			({ opens_at, due_at, closes_at, instant, state, defence_at, ...row }) =>
+				c.teamSummary.parse({
+					...row,
+					defenceAt: defence_at?.toISOString() ?? null,
+					opens: opens_at.toISOString(),
+					due: due_at.toISOString(),
+					closes: closes_at.toISOString(),
+					status:
+						instant >= closes_at
+							? "closed"
+							: state !== "active" || instant < opens_at
+								? "scheduled"
+								: "open",
+				}),
 		);
 	}
 	async access(tx: Transaction, user: Actor, id: string, write = false) {

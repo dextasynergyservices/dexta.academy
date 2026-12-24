@@ -10,6 +10,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { useListWindow } from "../pagination";
 import { useRead, useWrite } from "../teams/data";
 import "./discussions.css";
 
@@ -95,9 +96,11 @@ export function Reports() {
 	const [visible, open] = useState(false);
 	const [selected, pick] = useState<ReportItem>();
 	const [saved, notify] = useState(false);
+	const pager = useListWindow();
 	const list = useRead(
-		visible ? "reports" : "",
-		(signal) => api.GET("/api/v1/reports", { signal }),
+		visible ? `reports${pager.key}` : "",
+		(signal) =>
+			api.GET("/api/v1/reports", { signal, params: { query: pager.query } }),
 		reportQueue,
 	);
 	const write = useWrite(() => {
@@ -201,7 +204,7 @@ export function Reports() {
 							{saved && <p role="status">{t("saved")}</p>}
 							{list.state}
 							{list.data?.length === 0 && <p>{t("none")}</p>}
-							{list.data?.map((x) => (
+							{pager.rows(list.data)?.map((x) => (
 								<button
 									type="button"
 									className="qa-item"
@@ -226,6 +229,7 @@ export function Reports() {
 									</small>
 								</button>
 							))}
+							{pager.controls(list.data)}
 						</div>
 					)}
 				</DialogContent>

@@ -12,15 +12,19 @@ import { ProfilesController } from "./Profiles.controller.js";
 import { Profiles } from "./Profiles.js";
 import { ReviewsController } from "./Reviews.controller.js";
 import { Reviews } from "./Reviews.js";
+import { OutcomesController } from "./outcomes.controller.js";
+import { Outcomes } from "./outcomes.js";
+import { Talent } from "./talent.js";
 @Module({
 	imports: [IdentityModule, ReleasesModule, LearningModule],
 	controllers: [
+		OutcomesController,
 		AuthoringController,
 		AttemptsController,
 		ReviewsController,
 		ProfilesController,
 		BoardsController,
 	],
-	providers: [Authoring, Attempts, Reviews, Profiles, Boards],
+	providers: [Authoring, Attempts, Reviews, Profiles, Boards, Outcomes, Talent],
 })
 export class AssessmentsModule {}

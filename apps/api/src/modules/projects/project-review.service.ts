@@ -9,6 +9,8 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { DatabaseService, record } from "../../database.js";
+import type { ListWindow } from "../../list-window.js";
+import { requireLocalOperations } from "../../local-operations.js";
 import { requestId } from "../../operation.js";
 import { score } from "../../rubric-score.js";
 import { FilesService } from "../files/files.module.js";
@@ -44,15 +46,49 @@ export class ProjectReviewService {
 			return fn(tx, user.id, scopes);
 		});
 	}
-	list(req: Request, scope: string, lead = false) {
+	metadata(req: Request, id: string, lead: boolean) {
+		requireLocalOperations();
+		return this.run(
+			req,
+			async (tx, actor, grants) => {
+				const {
+					rows: [item],
+				} = await tx.query(
+					`select s.evidence,a.id ${source(lead)} and s.id=$3 and u.email like '%@example.invalid'`,
+					[actor, grants, id],
+				);
+				if (!item) throw new NotFoundException();
+				const items = c.projectEvidence.parse(item.evidence).items;
+				const deliveries = await tx.query(
+					`select distinct b.full_name,d.sha from repository_bindings b join webhook_deliveries d using(installation,repository,full_name) where b.assignment_id=$1 and d.sha=any($2::text[])`,
+					[item.id, items.map((x) => x.sha.toLowerCase())],
+				);
+				return c.repositoryStatus.parse(
+					items
+						.filter((x) => x.sha)
+						.map((x) => ({
+							position: x.position,
+							observed: deliveries.rows.some(
+								(d) =>
+									x.value.toLowerCase().replace(/\/$/, "") ===
+										`https://github.com/${d.full_name}` &&
+									d.sha === x.sha.toLowerCase(),
+							),
+						})),
+				);
+			},
+			lead,
+		);
+	}
+	list(req: Request, scope: string, lead = false, page: ListWindow = {}) {
 		return this.run(
 			req,
 			async (tx, actor, grants) => {
 				const { rows } = await tx.query(
 					`select s.id,u.name as learner,v.body->>'title' as title,w.due_at,s.evidence,s.attempt,s.revision,s.submitted_at,r.body as rubric,v.body,o.track_id,pr.review,pr.revision as review_revision,
 (select jsonb_agg(jsonb_build_object('id',old.id,'attempt',old.attempt,'revision',old.revision,'submitted',old.submitted_at,'feedback',changes.feedback)||old.evidence order by old.attempt) from project_submissions old left join project_revision_requests changes on changes.submission_id=old.id where old.assignment_id=a.id and old.attempt<s.attempt and old.submitted_at is not null) previous
-${source(lead)} and o.id=$3 and pr.published_at is null ${lead ? "and pr.submission_id is not null" : ""} and not exists(select 1 from project_revision_requests x where x.submission_id=s.id) order by s.submitted_at,s.id limit 20`,
-					[actor, grants, scope],
+${source(lead)} and o.id=$3 and pr.published_at is null ${lead ? "and pr.submission_id is not null" : ""} and not exists(select 1 from project_revision_requests x where x.submission_id=s.id) and ($4::uuid is null or (s.submitted_at,s.id)>(select submitted_at,id from project_submissions where id=$4)) order by s.submitted_at,s.id limit $5`,
+					[actor, grants, scope, page.after ?? null, page.take ?? 20],
 				);
 				return c.reviewWork.parse(
 					rows.map((x) => ({

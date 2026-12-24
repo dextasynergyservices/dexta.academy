@@ -1,3 +1,4 @@
+import { ScopePicker } from "../shell/track-picker";
 import {
 	type AcademicScope,
 	academicScopes,
@@ -11,10 +12,12 @@ import "./style.css";
 export function Scope({
 	children,
 	initialScope = "",
+	compact = false,
 	queueRole,
 	authors = false,
 }: {
 	initialScope?: string;
+	compact?: boolean;
 	children: (s: AcademicScope) => React.ReactNode;
 	queueRole?: "lead" | "mentor" | "evaluator" | undefined;
 	authors?: boolean;
@@ -53,41 +56,18 @@ export function Scope({
 				</>
 			) : (
 				<>
-					{queueRole ? (
-						<div className="staff-caption">
-							{current.title.split(" · ")[0]} · {s(queueRole)}
-							{scopes && scopes.length > 1 && (
-								<select
-									className="scope-chip"
-									aria-label={t("track")}
-									value={current.scope}
-									onChange={(e) => pick(e.target.value)}
-								>
-									{scopes.map((x) => (
-										<option key={x.scope} value={x.scope}>
-											{x.title}
-										</option>
-									))}
-								</select>
-							)}
-						</div>
-					) : scopes?.length === 1 ? (
-						<small className="track-label">{current.title}</small>
-					) : (
-						<label className="track-label">
-							{t("track")}
-							<select
-								value={current.scope}
-								onChange={(e) => pick(e.target.value)}
-							>
-								{scopes?.map((s) => (
-									<option key={s.scope} value={s.scope}>
-										{s.title}
-									</option>
-								))}
-							</select>
-						</label>
-					)}
+					<ScopePicker
+						label={t("track")}
+						value={current.scope}
+						options={(scopes ?? []).map((x) => ({
+							id: x.scope,
+							name: x.title,
+						}))}
+						choose={pick}
+						caption={
+							queueRole ? s(queueRole) : compact ? s("reviewList") : undefined
+						}
+					/>
 					<div className="flow" key={current.scope}>
 						{children(current)}
 					</div>

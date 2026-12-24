@@ -61,6 +61,24 @@
 	background: var(--primary);
 	color: var(--primary-foreground);
 }
+.academy-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+.academy-links a {
+	display: inline-flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 44px;
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: var(--card);
+	border: 1px solid var(--border);
+	font-weight: 600;
+	font-size: 0.87rem;
+}
 .overview-metrics,
 .desk-links {
 	display: grid;
@@ -86,6 +104,9 @@
 	background: var(--card);
 	border: 1px solid var(--border);
 	text-decoration: none;
+}
+.academy-links a:is(:hover, :focus-visible) {
+	background: var(--muted);
 }
 .desk-links > a[aria-current="true"] {
 	background: var(--muted);

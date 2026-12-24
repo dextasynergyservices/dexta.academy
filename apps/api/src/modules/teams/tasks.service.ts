@@ -8,11 +8,16 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import type { z } from "zod";
+import type { ListWindow } from "../../list-window.js";
 import { TeamAccess } from "./access.js";
 @Injectable()
 export class TasksService {
 	constructor(@Inject(TeamAccess) private readonly access: TeamAccess) {}
-	space(req: Request, id: string) {
+	space(
+		req: Request,
+		id: string,
+		page: ListWindow & { taskAfter?: string } = {},
+	) {
 		return this.access.run(req, async (tx, user) => {
 			const { team, viewer } = await this.access.access(tx, user, id);
 			const brief = c.projectBrief.parse(
@@ -30,14 +35,14 @@ export class TasksService {
 			).rows;
 			const tasks = (
 				await tx.query(
-					`select x.id,x.title,x.revision,x.owner_id as owner,u.name as "ownerName",x.status,x.blocker,x.resource,x.due_at,x.milestone_id as milestone from project_tasks x join enrollments e on e.id=x.owner_id join "user" u on u.id=e.user_id where x.team_id=$1 order by x.due_at,x.id limit 200`,
-					[id],
+					`select x.id,x.title,x.revision,x.owner_id as owner,u.name as "ownerName",x.status,x.blocker,x.resource,x.due_at,x.milestone_id as milestone from project_tasks x join enrollments e on e.id=x.owner_id join "user" u on u.id=e.user_id where x.team_id=$1 and ($2::uuid is null or (x.due_at,x.id)>(select due_at,id from project_tasks where team_id=$1 and id=$2)) order by x.due_at,x.id limit $3`,
+					[id, page.taskAfter ?? null, page.take ? 50 : 200],
 				)
 			).rows;
 			const events = (
 				await tx.query(
-					`select a.id,a.title,a.action,a.created_at,u.name as actor from team_activity a join "user" u on u.id=a.actor_id where team_id=$1 order by a.created_at desc,a.id limit 30`,
-					[id],
+					`select a.id,a.title,a.action,a.created_at,u.name as actor from team_activity a join "user" u on u.id=a.actor_id where team_id=$1 and ($2::uuid is null or (a.created_at,a.id)<(select created_at,id from team_activity where team_id=$1 and id=$2)) order by a.created_at desc,a.id desc limit $3`,
+					[id, page.after ?? null, page.take ?? 30],
 				)
 			).rows;
 			const peerTargets =

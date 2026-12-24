@@ -137,19 +137,25 @@ export class IdentityService {
 					),
 				}))
 				.filter((s) => s.roles.length);
-			const params = [available.map((s) => s.id), admin, query.after ?? null];
+			const size = Number(query.size ?? 20);
+			const params = [
+				available.map((s) => s.id),
+				admin,
+				query.after ?? null,
+				size + 1,
+			];
 			const { rows } = await tx.query(
 				query.kind === "invitations"
 					? `select id,email,role,scope_id as scope,null as "memberId",case when accepted_at is not null then 'accepted' when revoked_at is not null then 'revoked' when expires_at<=now() then 'expired' else 'pending' end as state
-from invitations where scope_id=any($1::uuid[]) and ($2 or role='learner') and ($3::uuid is null or id>$3) order by id limit 21`
+from invitations where scope_id=any($1::uuid[]) and ($2 or role='learner') and ($3::uuid is null or id>$3) order by id limit $4`
 					: `select g.id,u.email,g.role,g.scope_id as scope,u.id as "memberId",case when p.disabled_at is not null then 'suspended' when g.suspended_at is not null then 'scopeSuspended' else 'active' end as state
-from role_grants g join "user" u on g.user_id=u.id join profiles p on p.user_id=u.id where g.revoked_at is null and g.scope_id=any($1::uuid[]) and ($2 or g.role in ('learner','mentor','evaluator','lead')) and ($3::uuid is null or g.id>$3) order by g.id limit 21`,
+from role_grants g join "user" u on g.user_id=u.id join profiles p on p.user_id=u.id where g.revoked_at is null and g.scope_id=any($1::uuid[]) and ($2 or g.role in ('learner','mentor','evaluator','lead')) and ($3::uuid is null or g.id>$3) order by g.id limit $4`,
 				params,
 			);
 			return c.directory.parse({
 				scopes,
-				rows: rows.slice(0, 20),
-				next: rows.length > 20 ? rows[19].id : null,
+				rows: rows.slice(0, size),
+				next: rows.length > size ? rows[size - 1].id : null,
 			});
 		});
 	}

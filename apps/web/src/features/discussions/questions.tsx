@@ -18,6 +18,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api, apiOrigin } from "@/lib/api";
+import { CursorPager, usePageSize } from "../pagination";
 import { useRead, useWrite } from "../teams/data";
 import { Report } from "./reports";
 
@@ -70,11 +71,18 @@ export function Questions({
 	}, [room.id]);
 	const [q, query] = useState("");
 	const [sort, order] = useState<"recent" | "answered" | "open">("recent");
+	const [size, resize] = usePageSize();
 	const [before, advance] = useState<string[]>([]);
 	const [focus, select] = useState("");
 	const [body, set] = useState("");
 	const [reported, notify] = useState(false);
-	const filters = { room: room.id, search: q, sort, before: before.at(-1) };
+	const filters = {
+		room: room.id,
+		search: q,
+		sort,
+		size,
+		before: before.at(-1),
+	};
 	const list = useRead(
 		JSON.stringify(filters),
 		(signal) =>
@@ -214,27 +222,13 @@ export function Questions({
 							<ChevronRight size={16} />
 						</button>
 					))}
-					<div className="qa-actions">
-						{!!before.length && (
-							<button
-								type="button"
-								onClick={() => advance(before.slice(0, -1))}
-							>
-								{t("back")}
-							</button>
-						)}
-						{list.data.next && (
-							<button
-								type="button"
-								onClick={() => {
-									const next = list.data?.next;
-									if (next) advance([...before, next]);
-								}}
-							>
-								{t("more")}
-							</button>
-						)}
-					</div>
+					<CursorPager
+						history={before}
+						move={advance}
+						size={size}
+						resize={resize}
+						next={list.data.next}
+					/>
 				</>
 			)}
 			{item && (
@@ -271,6 +265,7 @@ function Thread({
 	const { t, i18n } = useTranslation("discussions");
 	const { t: chat } = useTranslation("community");
 	const id = item.question.id;
+	const [size, resize] = usePageSize();
 	const [pages, advance] = useState<string[]>([]);
 	const [draft, set] = useState("");
 	const [reply, choose] = useState<DiscussionPost>();
@@ -279,10 +274,10 @@ function Thread({
 	const [value, update] = useState("");
 	const after = pages.at(-1);
 	const answers = useRead(
-		id + (after ?? ""),
+		id + size + (after ?? ""),
 		(signal) =>
 			api.GET("/api/v1/threads/{id}/posts", {
-				params: { path: { id }, query: { after } },
+				params: { path: { id }, query: { size, after } },
 				signal,
 			}),
 		answersPage,
@@ -473,24 +468,13 @@ function Thread({
 			</Dialog>
 			{change.error}
 			{answers.state}
-			<div className="qa-actions">
-				{!!pages.length && (
-					<button type="button" onClick={() => advance(pages.slice(0, -1))}>
-						{chat("older")}
-					</button>
-				)}
-				{answers.data?.next && (
-					<button
-						type="button"
-						onClick={() => {
-							const next = answers.data?.next;
-							if (next) advance([...pages, next]);
-						}}
-					>
-						{t("more")}
-					</button>
-				)}
-			</div>
+			<CursorPager
+				history={pages}
+				move={advance}
+				size={size}
+				resize={resize}
+				next={answers.data?.next}
+			/>
 			{writable && !item.resolved && item.question.body && (
 				<form
 					className="qa-form"

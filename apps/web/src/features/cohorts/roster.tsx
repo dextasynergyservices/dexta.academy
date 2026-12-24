@@ -31,9 +31,13 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
+import { LearnerSupport } from "../assessments/track-report";
 import { Directory } from "../identity/directory";
+import { CursorPager, usePageSize } from "../pagination";
 import { address, type Role } from "../shell/navigation";
 import { Loading, Problem } from "../shell/states";
+import { ScopePicker } from "../shell/track-picker";
+import { Evidence, useEvidence } from "./progress-evidence";
 import "../programs/catalogue.css";
 
 type Scopes = ReturnType<typeof staffList.parse>["scopes"];
@@ -58,16 +62,21 @@ export default function Roster({
 			learner: id,
 			...(scope ? { scope } : {}),
 		}).toString();
-	const [quick, refine] = useState("allRows");
+	const [quick, refine] = useState<
+		"allRows" | "delayed" | "blocked" | "awaiting"
+	>("allRows");
 	const [loading, markLoading] = useState(true);
 	const [q, search] = useState("");
 	const [state, filter] = useState<RosterRow["state"]>();
+	const [size, resize] = usePageSize();
 	const [pages, move] = useState<string[]>([]);
 	const [data, show] = useState<ReturnType<typeof roster.parse>>();
 	const [error, fail] = useState(false);
 	const { t: s } = useTranslation("shell");
 
 	const follow = new URLSearchParams(hash).get("learner");
+	const detailed = new URLSearchParams(hash).get("view") === "progress";
+	const evidence = useEvidence(follow);
 	const [profile, inspect] = useState<RosterRow>();
 	const [counts, setCounts] = useState<{
 		id: string;
@@ -116,7 +125,8 @@ export default function Roster({
 		return () => ctrl.abort();
 	}, [profile, role]);
 	const [actions, menu] = useState<RosterRow>();
-	const [note, showNote] = useState<RosterRow>();
+	const [support, openSupport] = useState<RosterRow>();
+	const supportScope = scopes.find((x) => x.id === support?.scope);
 	const navigate = useNavigate();
 	const [filters, toggleFilters] = useState(false);
 	const [phone, setPhone] = useState(
@@ -140,13 +150,22 @@ export default function Roster({
 				Icon: UserRound,
 				run: profile,
 			},
-			{ label: t("viewProgress"), Icon: ChartNoAxesColumn, run: profile },
+			{
+				label: t("viewProgress"),
+				Icon: ChartNoAxesColumn,
+				run: () =>
+					void navigate({
+						to: ".",
+						hash: `${profileHash(row.id)}&view=progress`,
+					}),
+			},
 		];
-		items.push({
-			label: t("mentorNote"),
-			Icon: NotebookPen,
-			run: () => showNote(row),
-		});
+		if (row.state === "active")
+			items.push({
+				label: t("supportPlan"),
+				Icon: NotebookPen,
+				run: () => openSupport(row),
+			});
 		items.push({
 			label: t("reviewSkills"),
 			Icon: Award,
@@ -226,7 +245,16 @@ export default function Roster({
 			try {
 				const [members, assignments] = await Promise.all([
 					api.GET("/api/v1/enrollments", {
-						params: { query: { q, state, scope: scope || undefined, after } },
+						params: {
+							query: {
+								q,
+								state,
+								attention: quick === "allRows" ? undefined : quick,
+								scope: scope || undefined,
+								size,
+								after,
+							},
+						},
 						signal: ctrl.signal,
 						cache: version ? "reload" : "no-store",
 					}),
@@ -245,7 +273,7 @@ export default function Roster({
 			clearTimeout(timer);
 			ctrl.abort();
 		};
-	}, [q, scope, state, after, version]);
+	}, [q, scope, state, quick, size, after, version]);
 	useEffect(() => {
 		menu(undefined);
 		inspect(undefined);
@@ -350,15 +378,16 @@ export default function Roster({
 	if (error) return <Problem state="error" retry={() => bump((v) => v + 1)} />;
 	if (!data) return <Loading />;
 	if (follow && profile?.id !== follow) return <Loading />;
-	const groups = {
-		allRows: data.items,
-		delayed: data.items.filter((r) => r.summary?.overdue),
-		blocked: data.items.filter((r) => r.summary?.blockers),
-		awaiting: data.items.filter((r) => r.summary?.pendingReview),
-	};
-	const visible = groups[quick as keyof typeof groups];
+	const groups = ["allRows", "delayed", "blocked", "awaiting"] as const;
+	const visible = data.items;
 	const progress = profile?.summary;
-	const attention = !!(progress?.blockers || progress?.overdue);
+	const attention = !!(
+		progress?.blockers ||
+		progress?.overdue ||
+		evidence.data?.support.length
+	);
+	const sessions = evidence.data?.sessions;
+	const work = evidence.data?.work.filter((item) => item.kind !== "project");
 	const active = profile?.state === "active" && progress?.total;
 	return (
 		<section
@@ -366,17 +395,32 @@ export default function Roster({
 				mentor ? "flow catalogue mentor-list" : "flow catalogue staff-roster"
 			}
 		>
-			{note && (
+			{support && (
 				<Dialog
 					open
 					onOpenChange={(v) => {
-						if (!v) showNote(undefined);
+						if (!v) openSupport(undefined);
 					}}
 				>
 					<DialogContent>
-						<DialogTitle>{t("mentorNote")}</DialogTitle>
-						<strong>{note.name}</strong>
-						<p>{t("noteUnavailable")}</p>
+						<DialogTitle>
+							{t("supportPlan")} · {support.name}
+						</DialogTitle>
+						<p>
+							{support.track} · {support.cohort}
+						</p>
+						{supportScope ? (
+							<LearnerSupport
+								key={support.id}
+								scope={support.scope}
+								cohort={supportScope.cohortId}
+								id={support.id}
+								mentor={mentor}
+								onSaved={evidence.retry}
+							/>
+						) : (
+							<Problem state="restricted" />
+						)}
 					</DialogContent>
 				</Dialog>
 			)}
@@ -413,6 +457,21 @@ export default function Roster({
 								: t(profile.state)}
 						</span>
 					</div>
+					<div className="cat-actions">
+						{[false, true].map((detail) => (
+							<Link
+								key={String(detail)}
+								to="."
+								hash={
+									profileHash(profile.id) + (detail ? "&view=progress" : "")
+								}
+								aria-current={detail === detailed ? "page" : undefined}
+								className={detail === detailed ? "action" : "staff-action"}
+							>
+								{t(detail ? "viewProgress" : "viewProfile")}
+							</Link>
+						))}
+					</div>
 					<div className="overview-metrics profile-metrics record-metrics">
 						{(
 							[
@@ -432,13 +491,22 @@ export default function Roster({
 								],
 								[
 									ClipboardCheck,
-									"assessmentMetric",
+									role === "lead" ? "assessmentMetric" : "assignedChecks",
 									average?.id === profile.id
 										? `${average.score.toFixed(1)}%`
-										: "—",
-									t("publishedAverage"),
+										: role !== "lead" && work?.length
+											? `${work.filter((x) => x.submitted).length}/${work.length}`
+											: "—",
+									t(role === "lead" ? "publishedAverage" : "submittedWork"),
 								],
-								[CalendarCheck, "attendanceMetric", "—", s("workshops")],
+								[
+									CalendarCheck,
+									"attendanceMetric",
+									sessions?.length
+										? `${sessions.filter((x) => x.credited).length}/${sessions.length}`
+										: "—",
+									t("workshopCredit"),
+								],
 								[
 									BriefcaseBusiness,
 									"projectMetric",
@@ -468,6 +536,12 @@ export default function Roster({
 							</section>
 						))}
 					</div>
+					{detailed && (
+						<Evidence result={evidence} profile={profile} role={role} />
+					)}
+					{!detailed && evidence.failed && (
+						<Problem state="error" retry={evidence.retry} />
+					)}
 					<div className="dashboard-panes profile-columns record-grid">
 						<section className="dashboard-block">
 							<h2>{t("learningRecord")}</h2>
@@ -522,13 +596,24 @@ export default function Roster({
 						<section className="dashboard-block">
 							<h2>{t("supportActions")}</h2>
 							<div className="panel flow profile-actions">
-								<button
-									type="button"
-									className="action"
-									onClick={() => showNote(profile)}
-								>
-									{t("mentorNote")}
-								</button>
+								{!detailed && (
+									<Link
+										className="staff-action"
+										to="."
+										hash={`${profileHash(profile.id)}&view=progress`}
+									>
+										{s("academicEvidence")}
+									</Link>
+								)}
+								{profile.state === "active" && (
+									<button
+										type="button"
+										className="action"
+										onClick={() => openSupport(profile)}
+									>
+										{t("supportPlan")}
+									</button>
+								)}
 								<Link
 									className="staff-action"
 									to={address(role, "competencies")}
@@ -551,6 +636,16 @@ export default function Roster({
 				</>
 			) : (
 				<>
+					<ScopePicker
+						label={t("scope")}
+						options={scopes}
+						all={t("scopes")}
+						value={scope}
+						choose={(id) => {
+							choose(id);
+							move([]);
+						}}
+					/>
 					<div className="cat-head roster-toolbar">
 						<div className="cat-title">
 							{!mentor && <span className="meta">{t("roster")}</span>}
@@ -599,7 +694,6 @@ export default function Roster({
 					</div>
 					<div id="mentor-filters" hidden={(mentor || phone) && !filters}>
 						<div className="flow">
-							{(after || data.next) && <small>{t("pageOnly")}</small>}
 							<div className="cat-head">
 								<input
 									type="search"
@@ -612,21 +706,6 @@ export default function Roster({
 										move([]);
 									}}
 								/>
-								<select
-									aria-label={t("scope")}
-									value={scope}
-									onChange={(e) => {
-										choose(e.target.value);
-										move([]);
-									}}
-								>
-									<option value="">{t("scopes")}</option>
-									{scopes.map((s) => (
-										<option key={s.id} value={s.id}>
-											{s.name}
-										</option>
-									))}
-								</select>
 								<select
 									aria-label={t("all")}
 									value={state ?? ""}
@@ -644,14 +723,16 @@ export default function Roster({
 								</select>
 							</div>
 							<div className="roster-groups">
-								{(Object.keys(groups) as (keyof typeof groups)[]).map((key) => (
+								{groups.map((key) => (
 									<button
 										type="button"
 										key={key}
 										aria-pressed={quick === key}
-										onClick={() => refine(key)}
+										onClick={() => {
+											move([]);
+											refine(key);
+										}}
 									>
-										<strong>{groups[key].length}</strong>
 										{t(key)}
 									</button>
 								))}
@@ -687,7 +768,7 @@ export default function Roster({
 									{!mentor && <span>{s("track")}</span>}
 									<span>{t("completionRate")}</span>
 									{!mentor && (
-										<span className="roster-score">{t("score")}</span>
+										<span className="roster-score">{t("checksDue")}</span>
 									)}
 									<span>{t("standing")}</span>
 								</div>
@@ -744,8 +825,11 @@ export default function Roster({
 														)}
 													</span>
 													{!mentor && (
-														<span className="roster-score" title={s("notLive")}>
-															—
+														<span
+															className="roster-score"
+															title={t("pendingReview")}
+														>
+															{summary?.pendingReview ?? t("na")}
 														</span>
 													)}
 													<span
@@ -810,21 +894,13 @@ export default function Roster({
 						</section>
 					))}
 					{!visible.length && <p className="cat-empty">{t("noStudents")}</p>}
-					<div className="cat-actions">
-						{after && (
-							<button type="button" onClick={() => move(pages.slice(0, -1))}>
-								{t("previous")}
-							</button>
-						)}
-						{data.next && (
-							<button
-								type="button"
-								onClick={() => data.next && move([...pages, data.next])}
-							>
-								{t("next")}
-							</button>
-						)}
-					</div>
+					<CursorPager
+						history={pages}
+						move={move}
+						size={size}
+						resize={resize}
+						next={data.next}
+					/>
 					{actions && (
 						<Dialog
 							open

@@ -15,7 +15,7 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { Tests, useTests } from "../assessments/learner";
-import { TrackIcon } from "./study";
+import { TrackIcon } from "../shell/track-picker";
 import "./lesson.css";
 
 type Lesson = Pathway["lessons"][number];

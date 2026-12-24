@@ -1,0 +1,206 @@
+.workshop-history,
+.workshop-progress,
+.workshop-reflection,
+.workshop-feedback,
+.workshop-reflection form,
+.workshop-reflection label,
+.workshop-when {
+	display: grid;
+	min-width: 0;
+	gap: 8px;
+	overflow-wrap: anywhere;
+}
+.workshop-history {
+	padding: 16px;
+}
+.workshop-progress {
+	background: var(--background);
+	padding: 14px;
+	border: 1px solid var(--border);
+	border-radius: 14px;
+}
+.workshop-progress progress {
+	width: 100%;
+	height: 9px;
+	accent-color: var(--primary);
+}
+.workshop-progress small,
+.workshop-when small,
+.workshop-reflection small {
+	color: var(--muted-foreground);
+	line-height: 1.55;
+}
+.workshop-reflection {
+	margin-block: 14px;
+}
+.workshop-feedback {
+	padding: 12px;
+	border-inline-start: 3px solid var(--primary);
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.workshop-feedback p {
+	margin: 0;
+}
+.workshop-reflection textarea {
+	background: var(--background);
+	border: 1px solid var(--border);
+	border-radius: 12px;
+	padding: 12px;
+	color: var(--foreground);
+	width: 100%;
+	min-width: 0;
+	resize: vertical;
+	font-size: 1rem;
+}
+.workshop-status,
+.workshop-save,
+.workshop-reflection strong {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.workshop-status {
+	font-size: 0.82rem;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.workshop-status svg {
+	flex-shrink: 0;
+}
+.workshop-save {
+	flex-wrap: wrap;
+	justify-content: space-between;
+}
+.att-entry summary {
+	min-height: 44px;
+	overflow-wrap: anywhere;
+}
+.att-entry[open] > summary .workshop-status svg:last-child {
+	transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.workshop-status svg:last-child {
+		transition: transform 0.18s ease;
+	}
+}
+@media (max-width: 540px) {
+	.att-entry:has(.workshop-status) > summary {
+		align-items: flex-start;
+		flex-direction: column;
+	}
+	.workshop-save button {
+		width: 100%;
+	}
+}
+.session-form label {
+	display: grid;
+	gap: 6px;
+	min-width: 0;
+	font-weight: 600;
+}
+.session-form :is(input:not([type="checkbox"]), textarea),
+.session-form fieldset {
+	background: var(--background);
+	color: var(--foreground);
+	border: 1px solid var(--border);
+	padding: 10px 12px;
+	border-radius: 12px;
+	min-width: 0;
+	width: 100%;
+	min-height: 44px;
+}
+.session-form textarea {
+	min-height: 88px;
+	resize: vertical;
+}
+.session-form .session-check,
+.session-actions {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	min-height: 44px;
+}
+.session-form .session-check input {
+	width: 18px;
+	height: 18px;
+}
+.session-form p,
+.workshop-list details {
+	font-size: 0.875rem;
+	color: var(--muted-foreground);
+}
+.workshop-list summary {
+	cursor: pointer;
+	padding-block: 10px;
+}
+.workshop-list details p {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.session-pair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px;
+}
+.session-form .session-actions {
+	flex-wrap: wrap;
+}
+.workshop-list .session-actions {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	max-width: 24rem;
+}
+.workshop-list .item-copy {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.workshop-list .session-actions button {
+	min-height: 44px;
+	white-space: normal;
+	max-width: 100%;
+}
+@media (max-width: 900px) {
+	.session-pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.workshop-list .dashboard-item {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+	}
+	.workshop-list .dashboard-item > :last-child {
+		grid-column: 2;
+		justify-self: start;
+	}
+	.workshop-list .session-actions {
+		justify-content: flex-start;
+		flex-wrap: wrap;
+	}
+}
+.att-entry {
+	border-bottom: 1px solid var(--border);
+	padding: 10px 0;
+}
+.att-entry summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	cursor: pointer;
+	min-height: 44px;
+	overflow-wrap: anywhere;
+}
+.att-entry summary span {
+	font-size: 0.85rem;
+	color: var(--muted-foreground);
+}
+.session-form select {
+	min-height: 44px;
+	max-width: 100%;
+	display: block;
+	border-radius: 12px;
+	border: 1px solid var(--border);
+	padding: 8px 12px;
+	background: var(--background);
+	color: var(--foreground);
+}

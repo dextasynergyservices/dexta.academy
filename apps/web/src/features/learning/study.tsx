@@ -1,4 +1,5 @@
-import type { learningHome, Pathway } from "@dexta/pkg-contracts";
+import type { Pathway } from "@dexta/pkg-contracts";
+import { TrackIcon } from "../shell/track-picker";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	ArrowLeft,
@@ -9,15 +10,11 @@ import {
 	ChartNoAxesColumn,
 	Check,
 	ChevronRight,
-	ChevronsUpDown,
 	CirclePlay,
 	Clock3,
-	CodeXml,
 	GraduationCap,
-	Layers3,
 	LayoutGrid,
 	LockKeyhole,
-	PenTool,
 	Search,
 	SlidersHorizontal,
 	Trophy,
@@ -30,6 +27,7 @@ import { Ranking } from "../assessments/ranking";
 import { TeamTeaser } from "../teams/data";
 import Teams from "../teams/workspace";
 import { Agenda } from "./agenda";
+import { Itinerary } from "./itinerary";
 import { completion } from "./completion";
 import { CalendarPanel, dateKey, displayDate, plusDays } from "./month";
 import "./study.css";
@@ -37,80 +35,8 @@ import "./lesson.css";
 import "./courses.css";
 import { resumeLesson } from "./resume";
 
-type Paths = ReturnType<typeof learningHome.parse>["paths"];
 type Lesson = Pathway["lessons"][number];
 type Tab = "overview" | "learn" | "calendar" | "progress";
-export function TrackIcon({
-	track,
-	size = 20,
-}: {
-	track: string;
-	size?: number;
-}) {
-	const Icon = /engineer/i.test(track)
-		? CodeXml
-		: /graphic/i.test(track)
-			? PenTool
-			: Layers3;
-	return <Icon aria-hidden="true" size={size} strokeWidth={1.7} />;
-}
-export function TrackPicker({
-	paths,
-	current,
-	choose,
-	online,
-}: {
-	paths: Paths;
-	current: Paths[number];
-	choose: (id: string) => void;
-	online: boolean;
-}) {
-	const { t } = useTranslation("learning");
-	const [open, set] = useState(false);
-	return (
-		<>
-			<button
-				type="button"
-				className="path-picker"
-				aria-label={`${t("chooseTrack")} · ${current.track}`}
-				aria-haspopup="dialog"
-				disabled={!online || paths.length === 1}
-				onClick={() => set(true)}
-			>
-				<TrackIcon track={current.track} />
-				<span>{current.track}</span>
-				{paths.length > 1 && <ChevronsUpDown size={16} />}
-			</button>
-			<Dialog open={open} onOpenChange={set}>
-				<DialogContent>
-					<DialogTitle>{t("chooseTrack")}</DialogTitle>
-					<div className="path-options">
-						{paths.map((p) => (
-							<button
-								key={p.id}
-								type="button"
-								aria-pressed={current.id === p.id}
-								onClick={() => {
-									set(false);
-									if (current.id !== p.id) choose(p.id);
-								}}
-							>
-								<span className="tile-icon">
-									<TrackIcon track={p.track} />
-								</span>
-								<span>
-									<strong>{p.track}</strong>
-									<small>{p.cohort}</small>
-								</span>
-								{current.id === p.id && <Check size={18} />}
-							</button>
-						))}
-					</div>
-				</DialogContent>
-			</Dialog>
-		</>
-	);
-}
 export function Study({
 	account,
 	refresh,
@@ -369,6 +295,7 @@ export function Study({
 							})),
 					]}
 				/>
+				<Itinerary enrollment={data.enrollment} key={data.enrollment} />
 				{tests.error ? (
 					<button type="button" onClick={tests.reload}>
 						{exam("retry")}
@@ -714,15 +641,18 @@ export function Study({
 					</div>
 				)}
 				{tab === "calendar" && (
-					<CalendarPanel
-						start={data.start}
-						activities={data.activities}
-						events={data.events}
-						focus={date}
-						onDate={pickDate}
-						select={select}
-						lessons={data.lessons}
-					/>
+					<>
+						<CalendarPanel
+							start={data.start}
+							activities={data.activities}
+							events={data.events}
+							focus={date}
+							onDate={pickDate}
+							select={select}
+							lessons={data.lessons}
+						/>
+						<Itinerary enrollment={data.enrollment} key={data.enrollment} />
+					</>
 				)}
 				{tab === "progress" && (
 					<div className="study-home">

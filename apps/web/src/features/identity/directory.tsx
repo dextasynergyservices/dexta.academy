@@ -1,12 +1,14 @@
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { usePrompt } from "@/components/ui/prompt";
+import { directory, roleName } from "@dexta/pkg-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { directory, roleName } from "@dexta/pkg-contracts";
 import type { z } from "zod";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { usePrompt } from "@/components/ui/prompt";
 import { api } from "@/lib/api";
-import { checked } from "./client";
+import { CursorPager, usePageSize } from "../pagination";
 import { Loading } from "../shell/states";
+import { checked } from "./client";
+
 type Data = z.infer<typeof directory>;
 export type Scope = Data["scopes"][number];
 export function ScopePicker({ scopes }: { scopes: Scope[] }) {
@@ -68,6 +70,7 @@ export function Directory({
 	const [kind, setKind] = useState<"invitations" | "grants">(
 		admin && !inviteOnly ? "grants" : "invitations",
 	);
+	const [size, resize] = usePageSize();
 	const [history, move] = useState<string[]>([]);
 	const [data, set] = useState<Data | null>();
 	const [busy, work] = useState(false),
@@ -78,7 +81,7 @@ export function Directory({
 	useEffect(() => {
 		const controller = new AbortController();
 		set(undefined);
-		const query = { kind, after: history.at(-1) };
+		const query = { kind, size, after: history.at(-1) };
 		async function load() {
 			try {
 				const result = directory.parse(
@@ -105,7 +108,7 @@ export function Directory({
 		}
 		void load();
 		return () => controller.abort();
-	}, [kind, history, version, onScopes, retry]);
+	}, [kind, size, history, version, onScopes, retry]);
 	async function run(fn: () => Promise<void>) {
 		work(true);
 		say("");
@@ -419,22 +422,14 @@ export function Directory({
 									)}
 								</article>
 							))}
-							<div className="between">
-								<button
-									type="button"
-									disabled={busy || !history.length}
-									onClick={() => move(history.slice(0, -1))}
-								>
-									{t("previous")}
-								</button>
-								<button
-									type="button"
-									disabled={busy || !data.next}
-									onClick={() => data.next && move([...history, data.next])}
-								>
-									{t("next")}
-								</button>
-							</div>
+							<CursorPager
+								history={history}
+								move={move}
+								size={size}
+								resize={resize}
+								next={data.next}
+								busy={busy}
+							/>
 						</>
 					)}
 				</>

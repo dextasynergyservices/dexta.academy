@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { displayDate } from "../learning/month";
+import { CursorPager, usePageSize } from "../pagination";
 import { address } from "../shell/navigation";
+import { ScopePicker } from "../shell/track-picker";
 import "./style.css";
 
 type Filter = "all" | "pending" | "reviewed";
@@ -43,23 +45,14 @@ export function QueueHeader({
 }
 export function useQueueView<
 	T extends { name: string; title: string; submitted: string },
->(rows: T[]) {
-	const { t, i18n } = useTranslation("assessments");
+>(rows: T[], resetPage: () => void) {
+	const { t } = useTranslation("assessments");
 	const [query, search] = useState("");
-	const [order, sort] = useState("order");
-	const text = query.toLocaleLowerCase().trim();
-	const visible = rows.filter((item) =>
-		`${item.name} ${item.title}`.toLocaleLowerCase().includes(text),
+	const [order, sort] = useState<"order" | "oldest" | "newest" | "byName">(
+		"order",
 	);
-	if (order === "byName")
-		visible.sort((a, b) => a.name.localeCompare(b.name, i18n.language));
-	else if (order !== "order")
-		visible.sort(
-			(a, b) =>
-				(Date.parse(a.submitted) - Date.parse(b.submitted)) *
-				(order === "oldest" ? 1 : -1),
-		);
-	const controls = rows.length ? (
+	const visible = rows;
+	const controls = (
 		<div className="queue-controls">
 			<label>
 				<Search size={17} aria-hidden="true" />
@@ -68,13 +61,28 @@ export function useQueueView<
 					aria-label={t("searchQueue")}
 					placeholder={t("findReview")}
 					value={query}
-					onChange={(e) => search(e.target.value)}
+					maxLength={100}
+					onChange={(e) => {
+						resetPage();
+						search(e.target.value);
+					}}
 				/>
 			</label>
 			<select
 				aria-label={t("sortQueue")}
 				value={order}
-				onChange={(e) => sort(e.target.value)}
+				onChange={(e) => {
+					const v = e.target.value;
+					if (
+						v === "order" ||
+						v === "oldest" ||
+						v === "newest" ||
+						v === "byName"
+					) {
+						resetPage();
+						sort(v);
+					}
+				}}
 			>
 				{(["order", "oldest", "newest", "byName"] as const).map((key) => (
 					<option key={key} value={key}>
@@ -88,8 +96,10 @@ export function useQueueView<
 					: t("noMatches")}
 			</small>
 		</div>
-	) : null;
+	);
 	return {
+		q: query,
+		order,
 		visible,
 		controls,
 		reset: () => {
@@ -157,11 +167,15 @@ export function Oversight() {
 		useState<ReturnType<typeof staffList.parse>["scopes"]>();
 	const [scope, pick] = useState("");
 	const [filter, setFilter] = useState<Filter>("all");
-	const [page, go] = useState(0);
+	const [size, resize] = usePageSize();
+	const [history, move] = useState<string[]>([]);
+	const page = history.length,
+		after = history.at(-1);
 	const [revision, retry] = useState(0);
 	const [failed, fail] = useState(false);
 	const [data, show] = useState<List>();
-	const view = useQueueView(data?.rows ?? []);
+	const view = useQueueView(data?.rows ?? [], () => move([]));
+	const { q, order } = view;
 	const [expanded, expand] = useState(false);
 	const [selected, inspect] = useState<List["rows"][number]>();
 	useEffect(() => {
@@ -189,7 +203,15 @@ export function Oversight() {
 		const ctrl = new AbortController();
 		api
 			.POST("/api/v1/staff/review-oversight", {
-				body: { scope: scope || undefined, filter, page },
+				body: {
+					scope: scope || undefined,
+					filter,
+					page,
+					after,
+					size,
+					q,
+					order,
+				},
 				signal: ctrl.signal,
 				cache: revision ? "reload" : "no-store",
 			})
@@ -200,13 +222,13 @@ export function Oversight() {
 				if (!ctrl.signal.aborted) fail(true);
 			});
 		return () => ctrl.abort();
-	}, [scope, filter, page, revision, tracks]);
+	}, [scope, filter, page, after, size, q, order, revision, tracks]);
 	const current = tracks?.find((x) => x.id === scope);
 	function reset() {
 		view.reset();
 		show(undefined);
 		fail(false);
-		go(0);
+		move([]);
 	}
 	return (
 		<section className="academic flow queue-page oversight-desk">
@@ -242,6 +264,18 @@ export function Oversight() {
 				</>
 			) : (
 				<>
+					{tracks && tracks.length > 1 && (
+						<ScopePicker
+							label={t("track")}
+							all={s("allTracks")}
+							options={tracks}
+							value={scope}
+							choose={(id) => {
+								reset();
+								pick(id);
+							}}
+						/>
+					)}
 					<div className="staff-caption">
 						{(current ?? tracks?.[0]) &&
 							new Set(
@@ -249,24 +283,6 @@ export function Oversight() {
 							).size === 1 &&
 							`${(current ?? tracks?.[0])?.name.split(" · ")[0]} · `}
 						{s("admin")}
-						{tracks && tracks.length > 1 && (
-							<select
-								className="scope-chip"
-								aria-label={t("track")}
-								value={scope}
-								onChange={(e) => {
-									reset();
-									pick(e.target.value);
-								}}
-							>
-								<option value="">{s("allTracks")}</option>
-								{tracks.map((x) => (
-									<option key={x.id} value={x.id}>
-										{x.name}
-									</option>
-								))}
-							</select>
-						)}
 					</div>
 					<div className="oversight-heading">
 						<button
@@ -314,30 +330,19 @@ export function Oversight() {
 									</div>
 								))}
 							</div>
-							{data.total > 20 && (
-								<div className="tools">
-									<button
-										type="button"
-										disabled={!page}
-										onClick={() => {
-											show(undefined);
-											go(page - 1);
-										}}
-									>
-										{t("back")}
-									</button>
-									<button
-										type="button"
-										disabled={(page + 1) * 20 >= data.total}
-										onClick={() => {
-											show(undefined);
-											go(page + 1);
-										}}
-									>
-										{t("next")}
-									</button>
-								</div>
-							)}
+							{
+								<CursorPager
+									history={history}
+									move={move}
+									size={size}
+									resize={resize}
+									next={
+										(page + 1) * Number(size) < data.total
+											? data.rows.at(-1)?.id
+											: null
+									}
+								/>
+							}
 						</>
 					)}
 				</>

@@ -447,9 +447,14 @@ function Shell({
 								key={member.id + JSON.stringify(member.grants)}
 							/>
 						) : member &&
-							page === "reports" &&
-							(role === "lead" || role === "admin") ? (
-							<Reports key={member.id + role} />
+							((page === "reports" &&
+								(role === "lead" || role === "admin" || role === "mentor")) ||
+								(page === "audit" && role === "admin")) ? (
+							<Reports
+								key={member.id + role + page}
+								role={role}
+								audit={page === "audit"}
+							/>
 						) : member && page === "calendar" ? (
 							<Calendar
 								admin={role === "admin"}

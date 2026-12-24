@@ -1,3 +1,17 @@
+.repository-record {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.repository-record a {
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+.repository-record code {
+	padding: 10px;
+	background: var(--background);
+	border-radius: 10px;
+	white-space: normal;
+}
 .decision-form {
 	display: grid;
 	gap: 14px;
