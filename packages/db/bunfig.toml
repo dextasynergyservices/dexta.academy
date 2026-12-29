@@ -1,0 +1,2 @@
+# Keep a stale package-local .env from overriding the API's database settings.
+env = false
