@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
+import { z } from "zod";
 import { input, operation } from "../../operation.js";
 import { ContentService } from "./content.service.js";
 
@@ -23,6 +24,69 @@ export class ContentController {
 	constructor(
 		@Inject(ContentService) private readonly service: ContentService,
 	) {}
+	@Get("business-policies")
+	@operation(
+		"businessRules",
+		"Read the current operational defaults for new cohorts",
+		"admin",
+		c.businessPolicy,
+		undefined,
+		false,
+		true,
+	)
+	rules(@Req() req: Request) {
+		return this.service.rules(req);
+	}
+	@Post("business-policies")
+	@operation(
+		"publishBusinessRules",
+		"Publish a new immutable revision for future cohorts with an audit reason. Stale revisions conflict.",
+		"admin",
+		c.businessPolicy,
+		c.publishRules,
+	)
+	publishRules(@Req() req: Request, @Body() body: unknown) {
+		return this.service.rules(req, input(c.publishRules, body));
+	}
+	@Get("grading-assignments/:id")
+	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
+	@operation(
+		"gradingAssignments",
+		"List twenty program leads with grading rights for a track",
+		"admin",
+		c.gradingList,
+		undefined,
+		true,
+		true,
+	)
+	assignments(
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+		@Query("after") after?: string,
+	) {
+		return this.service.grading(req, id, input(z.uuid().optional(), after));
+	}
+	@Post("grading-assignments/:id")
+	@operation(
+		"setGradingAssignment",
+		"Grant or revoke grading on one track for an active program lead with audit reason",
+		"admin",
+		c.gradingList,
+		c.gradingChange,
+		true,
+	)
+	assign(
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+		@Body() data: unknown,
+	) {
+		return this.service.grading(
+			req,
+			id,
+			undefined,
+			input(c.gradingChange, data),
+		);
+	}
 	@Get("versions")
 	@ApiQuery({ name: "trackId", type: String, format: "uuid" })
 	@ApiQuery({ name: "kind", enum: ["curriculum", "policy"] })

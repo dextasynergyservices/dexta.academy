@@ -48,6 +48,7 @@ export function readiness(
 	overall: number | null,
 	levels: number[],
 	evidence: {
+		requiredProjects?: number;
 		projects?: number;
 		capstone?: boolean;
 		defence?: number;
@@ -56,7 +57,8 @@ export function readiness(
 ) {
 	const gates = [];
 	if (overall === null || overall < p.pass) gates.push("overall");
-	if ((evidence.projects ?? 0) < 3) gates.push("projects");
+	if ((evidence.projects ?? 0) < (evidence.requiredProjects ?? 3))
+		gates.push("projects");
 	if (!evidence.capstone) gates.push("capstone");
 	if (evidence.defence === undefined || evidence.defence < p.defenceMinimum)
 		gates.push("defence");

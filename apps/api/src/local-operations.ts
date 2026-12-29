@@ -28,3 +28,24 @@ export function csvField(value: string) {
 		'"'
 	);
 }
+
+export type HostedFeature =
+	| "ORPHAN_CLEANUP"
+	| "GRADUATION"
+	| "TALENT"
+	| "SUPPORT"
+	| "GITHUB"
+	| "JOBS"
+	| "CERTIFICATES";
+export function hosted(feature: HostedFeature) {
+	return (
+		process.env.NODE_ENV === "production" &&
+		process.env[`ENABLE_${feature}`] === "true"
+	);
+}
+export function requireFeature(feature: HostedFeature) {
+	if (!hosted(feature)) requireLocalOperations();
+}
+export function reportUsers() {
+	return localOperations() ? demoReportUser : "true";
+}

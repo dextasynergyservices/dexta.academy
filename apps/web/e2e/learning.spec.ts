@@ -6,6 +6,8 @@ test("learning resumes from pending confirmations without exposing future conten
 	page,
 	context,
 }) => {
+	// One continuous journey covers three tracks, offline recovery and two staff calendars.
+	test.setTimeout(160_000);
 	await page.clock.setFixedTime(new Date("2026-12-21T10:00:00Z"));
 	const server = await preview({
 		configFile: false,

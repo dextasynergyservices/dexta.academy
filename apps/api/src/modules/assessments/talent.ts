@@ -8,19 +8,22 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { record } from "../../database.js";
-import { requireLocalOperations } from "../../local-operations.js";
+import { reportUsers, requireFeature } from "../../local-operations.js";
 import { requestId } from "../../operation.js";
 import { latestDecision, Outcomes } from "./outcomes.js";
 
 import { captureTimeline } from "./talent-timeline.js";
 
-const assignedCases = `from talent_cases t join graduation_decisions d on d.id=t.decision_id join enrollments e on e.id=d.enrollment_id join "user" u on u.id=e.user_id
- where t.reviewer=$1 and t.scope_id=any($2::uuid[]) and e.user_id<>$1 and u.email like '%@example.invalid' and e.state in ('active','completed') and not exists(select 1 from graduation_decisions n where n.enrollment_id=e.id and n.revision>d.revision)`;
-const reviewers = `select u.id,u.name,g.scope_id from role_grants g join "user" u on u.id=g.user_id join profiles p on p.user_id=u.id join access_scopes a on a.id=g.scope_id where g.role='talent' and g.revoked_at is null and g.suspended_at is null and a.active and p.disabled_at is null and u.email like '%@example.invalid'`;
+const assignedCases =
+	() => `from talent_cases t join graduation_decisions d on d.id=t.decision_id join enrollments e on e.id=d.enrollment_id join "user" u on u.id=e.user_id
+ where t.reviewer=$1 and t.scope_id=any($2::uuid[]) and e.user_id<>$1 and ${reportUsers()} and e.state in ('active','completed') and not exists(select 1 from graduation_decisions n where n.enrollment_id=e.id and n.revision>d.revision)`;
+const reviewers = () =>
+	`select u.id,u.name,g.scope_id from role_grants g join "user" u on u.id=g.user_id join profiles p on p.user_id=u.id join access_scopes a on a.id=g.scope_id where g.role='talent' and g.revoked_at is null and g.suspended_at is null and a.active and p.disabled_at is null and ${reportUsers()}`;
 @Injectable()
 export class Talent {
 	constructor(@Inject(Outcomes) private readonly outcomes: Outcomes) {}
 	options(req: Request, id: string, after?: string, size = 100) {
+		requireFeature("TALENT");
 		return this.outcomes.run(req, id, async (tx, s) => {
 			if (!s.lead) throw new ForbiddenException();
 			const decision = (await tx.query(latestDecision, [id])).rows[0];
@@ -28,7 +31,7 @@ export class Talent {
 			return c.talentOptions.parse(
 				(
 					await tx.query(
-						`select distinct id,name,exists(select 1 from talent_cases tc where tc.decision_id=$2 and tc.reviewer=r.id) assigned from (${reviewers}) r where id<>$1 and not exists(select 1 from enrollments e where e.id=$3 and e.user_id=r.id) and ($4::uuid is null or r.id>$4) order by id limit $5`,
+						`select distinct id,name,exists(select 1 from talent_cases tc where tc.decision_id=$2 and tc.reviewer=r.id) assigned from (${reviewers()}) r where id<>$1 and not exists(select 1 from enrollments e where e.id=$3 and e.user_id=r.id) and ($4::uuid is null or r.id>$4) order by id limit $5`,
 						[s.actor, decision.id, id, after ?? null, size],
 					)
 				).rows,
@@ -40,12 +43,13 @@ export class Talent {
 		id: string,
 		d: ReturnType<typeof c.assignCandidate.parse>,
 	) {
+		requireFeature("TALENT");
 		return this.outcomes.run(req, id, async (tx, s) => {
 			if (!s.lead || s.actor === d.reviewer) throw new ForbiddenException();
 			if ((await tx.query(latestDecision, [id])).rows[0]?.id !== d.decision)
 				throw new ConflictException();
 			const result = await tx.query(
-				`insert into talent_cases(decision_id,scope_id,reviewer) select $1,r.scope_id,r.id from (${reviewers}) r where r.id=$2 and not exists(select 1 from enrollments where id=$3 and user_id=r.id) order by r.scope_id limit 1 on conflict do nothing returning id,scope_id`,
+				`insert into talent_cases(decision_id,scope_id,reviewer) select $1,r.scope_id,r.id from (${reviewers()}) r where r.id=$2 and not exists(select 1 from enrollments where id=$3 and user_id=r.id) order by r.scope_id limit 1 on conflict do nothing returning id,scope_id`,
 				[d.decision, d.reviewer, id],
 			);
 			if (!result.rowCount) throw new ConflictException();
@@ -65,7 +69,7 @@ export class Talent {
 		});
 	}
 	timeline(req: Request, id: string) {
-		requireLocalOperations();
+		requireFeature("TALENT");
 		const auth = this.outcomes.profiles.auth;
 		return auth.storage.db.transaction(async (tx) => {
 			const actor = await auth.sessions.current(req, tx);
@@ -77,7 +81,7 @@ export class Talent {
 			const {
 				rows: [row],
 			} = await tx.query(
-				`select p.entries,p.prior_revision,p.created_at from (select t.id ${assignedCases} and t.id=$3) visible left join talent_timelines p on p.case_id=visible.id`,
+				`select p.entries,p.prior_revision,p.created_at from (select t.id ${assignedCases()} and t.id=$3) visible left join talent_timelines p on p.case_id=visible.id`,
 				[actor.id, scopes, id],
 			);
 			if (!row) throw new NotFoundException();
@@ -93,7 +97,7 @@ export class Talent {
 		change?: { id: string; body: ReturnType<typeof c.panelDecision.parse> },
 		query?: ReturnType<typeof c.candidateQuery.parse>,
 	) {
-		requireLocalOperations();
+		requireFeature("TALENT");
 		const auth = this.outcomes.profiles.auth;
 		return auth.storage.db.transaction(async (tx) => {
 			const actor = await auth.sessions.current(req, tx);
@@ -103,7 +107,7 @@ export class Talent {
 			if (!actor.staffAuthorized || !scopes.length)
 				throw new ForbiddenException();
 			const size = Number(query?.size ?? (query ? 20 : 100));
-			const source = `from (select t.id,d.snapshot,coalesce((select review->>'decision' from talent_reviews r where r.case_id=t.id and r.actor=$1 order by revision desc limit 1),'pendingResult') as status ${assignedCases}) cases
+			const source = `from (select t.id,d.snapshot,coalesce((select review->>'decision' from talent_reviews r where r.case_id=t.id and r.actor=$1 order by revision desc limit 1),'pendingResult') as status ${assignedCases()}) cases
 where ($3::uuid is null or id=$3) and ($4::text is null or status=$4) and strpos(lower((snapshot->>'name')||' '||(snapshot->>'title')),lower($5))>0`;
 			const args = [
 				actor.id,
@@ -115,7 +119,7 @@ where ($3::uuid is null or id=$3) and ($4::text is null or status=$4) and strpos
 			const rows = change
 				? (
 						await tx.query(
-							`select t.id,t.scope_id,d.snapshot ${assignedCases} and t.id=$3 for update of t`,
+							`select t.id,t.scope_id,d.snapshot ${assignedCases()} and t.id=$3 for update of t`,
 							args.slice(0, 3),
 						)
 					).rows

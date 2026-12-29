@@ -34,6 +34,7 @@ RUN apk add --no-cache --upgrade 'busybox>=1.38.0-r13' 'busybox-binsh>=1.38.0-r1
 WORKDIR /app
 ENV NODE_ENV=production PORT=3000
 COPY --from=prod-deps /app/ ./
+COPY --from=api-build /app/apps/api/fonts apps/api/fonts
 COPY --from=api-build /app/apps/api/dist apps/api/dist
 COPY --from=build /app/packages/contracts/dist packages/contracts/dist
 COPY --from=build /app/packages/db/dist packages/db/dist

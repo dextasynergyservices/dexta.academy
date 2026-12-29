@@ -245,7 +245,7 @@ export class FilesService {
 	}
 	async cleanup() {
 		const { rows } = await this.storage.db.pool.query(
-			"update stored_objects set state='deleting' where id in (select id from stored_objects where state in ('pending','rejected','deleting') and created_at<now()-interval '24 hours' and attached_at is null limit 20 for update skip locked) returning object_key",
+			"update stored_objects set state='deleting' where id in (select id from stored_objects where state in ('pending','rejected','deleting') and created_at<now()-interval '24 hours' and attached_at is null order by created_at,id limit 5 for update skip locked) returning object_key",
 		);
 		for (const row of rows) {
 			await this.r2.remove(row.object_key);
@@ -254,5 +254,6 @@ export class FilesService {
 				[row.object_key],
 			);
 		}
+		return rows.length;
 	}
 }

@@ -43,6 +43,7 @@ export const icons = {
 	audit: History,
 	candidates: ContactRound,
 	evidence: ClipboardCheck,
+	policies: ListChecks,
 	settings: Settings,
 };
 export type Page = keyof typeof icons;
@@ -88,6 +89,7 @@ export const menus = {
 		"community",
 		"reports",
 		"settings",
+		"policies",
 		"access",
 		"audit",
 	],

@@ -242,11 +242,11 @@ export function Catalogue({ s }: { s: AcademicScope }) {
 					{b.questions.filter(objective).map((q) => (
 						<fieldset key={q.id}>
 							<legend>{q.prompt}</legend>
-							{q.choices.map((choice, i) => {
+							{Array.from(q.choices.entries()).map(([i, choice]) => {
 								const correct =
 									v.keys.find((k) => k.id === q.id)?.correct ?? [];
 								return (
-									<label className="option" key={choice}>
+									<label className="option" key={i}>
 										<input
 											type={q.type === "single" ? "radio" : "checkbox"}
 											name={q.id}

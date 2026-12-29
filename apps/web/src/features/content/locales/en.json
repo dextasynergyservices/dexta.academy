@@ -1,4 +1,16 @@
 {
+	"gradingRights": "Track grading permissions",
+	"giveGrant": "Grant grading access",
+	"removeGrant": "Revoke grading access",
+	"grantReason": "Reason for change",
+	"cancelGrant": "Cancel",
+	"moreGrants": "More leads",
+	"noGrants": "No assigned program leads",
+	"loadingGrant": "Updating permissions…",
+	"savedGrant": "Permissions saved",
+	"failedGrant": "Unable to update permissions",
+	"retryGrant": "Reload",
+
 	"showBriefArchive": "Show archived versions on this page ({{count}})",
 	"discard": "Delete draft",
 	"discardHint": "This permanently deletes the saved draft. Published versions and existing assignments stay unchanged.",

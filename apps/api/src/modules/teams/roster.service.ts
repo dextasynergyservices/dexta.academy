@@ -53,13 +53,14 @@ export class RosterService {
 		const { admin, programs } = management(user);
 		const [row] = (
 			await tx.query(
-				`select h.program_id,v.body,v.state from cohorts h join programs p on h.program_id=p.id join project_definitions d on d.program_id=p.id join project_versions v on v.definition_id=d.id
+				`select h.program_id,(select body from business_policies where revision=h.business_revision) rules,v.body,v.state from cohorts h join programs p on h.program_id=p.id join project_definitions d on d.program_id=p.id join project_versions v on v.definition_id=d.id
 where h.id=$1 and v.id=$2 and v.state<>'draft' and p.archived_at is null and h.state in ('scheduled','active') and ($3 or p.id=any($4::uuid[])) for share of h,p,v`,
 				[d.cohort, d.version, admin, programs],
 			)
 		).rows;
 		if (!row) throw new NotFoundException();
 		return {
+			rules: c.operatingRules.parse(row.rules ?? c.initialRules),
 			program: row.program_id,
 			brief: c.projectBrief.parse(row.body),
 			published: row.state === "published",
@@ -67,7 +68,7 @@ where h.id=$1 and v.id=$2 and v.state<>'draft' and p.archived_at is null and h.s
 	}
 	options(req: Request, d: Options, page: ListWindow = {}) {
 		return this.access.run(req, async (tx, user) => {
-			const { brief } = await this.context(tx, user, d);
+			const { brief, rules } = await this.context(tx, user, d);
 			const learners = (
 				await tx.query(
 					`select e.id,u.name,t.name as track,m.team_id as assigned from enrollments e join "user" u on u.id=e.user_id join cohort_tracks o on o.id=e.scope_id join tracks t on t.id=o.track_id
@@ -91,7 +92,15 @@ where e.cohort_id=$1 and o.cohort_id=$1 and o.track_id=any($3::uuid[]) and e.sta
 					d.cohort,
 				])
 			).sort((a, b) => a.name.localeCompare(b.name));
-			return c.teamCandidates.parse({ learners, mentors });
+			return c.teamCandidates.parse({
+				learners,
+				mentors,
+				limits: {
+					min: rules.teamMin,
+					max: rules.teamMax,
+					exceptions: rules.allowExceptions,
+				},
+			});
 		});
 	}
 	async save(req: Request, id: string, input: Create | Edit) {
@@ -108,9 +117,21 @@ where e.cohort_id=$1 and o.cohort_id=$1 and o.track_id=any($3::uuid[]) and e.sta
 					: undefined;
 			if ("revision" in input && !previous) throw new NotFoundException();
 			const d = "cohort" in input ? input : previous;
-			const { program, brief, published } = await this.context(tx, user, d);
+			const { program, brief, published, rules } = await this.context(
+				tx,
+				user,
+				d,
+			);
 			if ("revision" in input && input.revision !== previous.revision)
 				throw new ConflictException();
+			const sizeException =
+				input.members.length < rules.teamMin ||
+				input.members.length > rules.teamMax;
+			if (
+				sizeException &&
+				(!rules.allowExceptions || input.reason.trim().length < 3)
+			)
+				throw new UnprocessableEntityException();
 			if (!previous && !published) throw new ConflictException();
 			const ids = input.members.map((m) => m.enrollment);
 			if (new Set(ids).size !== ids.length)
@@ -231,7 +252,9 @@ select $1,$2,x.enrollment,x.role,x.responsibility from jsonb_to_recordset($3::js
 					previousMentor: previous?.mentor_id,
 					mentor: input.mentor,
 					handoff,
-					sizeException: ids.length < 3 || ids.length > 5,
+					sizeException,
+					teamMin: rules.teamMin,
+					teamMax: rules.teamMax,
 					reassigned: reassigned.rows.map((t) => t.id),
 				},
 			);

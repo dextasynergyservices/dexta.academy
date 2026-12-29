@@ -1,4 +1,3 @@
-import { ScopePicker } from "../shell/track-picker";
 import {
 	type AcademicScope,
 	academicScopes,
@@ -8,6 +7,7 @@ import {
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { ScopePicker } from "../shell/track-picker";
 import "./style.css";
 export function Scope({
 	children,
@@ -99,8 +99,8 @@ export function Question({
 				{index + 1}. {q.prompt}
 			</legend>
 			{objective(q) ? (
-				q.choices.map((choice, i) => (
-					<label key={choice} className="option">
+				Array.from(q.choices.entries()).map(([i, choice]) => (
+					<label key={i} className="option">
 						<input
 							name={q.id}
 							type={q.type === "single" ? "radio" : "checkbox"}

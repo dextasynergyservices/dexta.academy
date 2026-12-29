@@ -9,11 +9,14 @@ import {
 import { record } from "../../database.js";
 import {
 	demoReportUser,
-	localOperations as localRisk,
+	hosted,
+	localOperations,
+	reportUsers,
 } from "../../local-operations.js";
 import { source, waitingQueue } from "../../report-source.js";
 import { summaries } from "./summary.js";
 
+const localRisk = () => localOperations() || hosted("SUPPORT");
 async function refresh(
 	tx: Transaction,
 	scope: string | null,
@@ -85,14 +88,21 @@ jsonb_build_object('learners',count(distinct user_id),'cohorts',(select count(*)
 }
 export async function detectLocalSupport(tx: Transaction, scope: string) {
 	if (!localRisk()) throw new ForbiddenException();
-	await refresh(tx, scope, true);
+	await refresh(tx, scope, localOperations());
+	const rule = (
+		await tx.query(
+			"select b.body from cohort_tracks o join cohorts h on h.id=o.cohort_id left join business_policies b on b.revision=h.business_revision where o.id=$1",
+			[scope],
+		)
+	).rows[0];
+	const rules = c.operatingRules.parse(rule?.body ?? c.initialRules);
 	await tx.query(
 		`with candidates as (
  select e.id,e.created_at,m.metrics,o.curriculum_id,greatest(p.until,e.created_at,h.start_date::timestamp at time zone h.timezone) resumed from enrollments e
  join cohorts h on h.id=e.cohort_id join cohort_tracks o on o.id=e.scope_id join "user" u on u.id=e.user_id
  join learner_metrics m on m.enrollment_id=e.id left join support_pauses p on p.enrollment_id=e.id
  where e.scope_id=$1 and e.state='active' and h.state='active' and h.start_date<=(now() at time zone h.timezone)::date
- and m.scope_id=e.scope_id and m.stale_after>now() and ${demoReportUser} and (p.until is null or p.until<=now()) order by m.measured_at desc,e.id limit 100
+ and m.scope_id=e.scope_id and m.stale_after>now() and ${reportUsers()} and (p.until is null or p.until<=now()) order by m.measured_at desc,e.id limit 100
  ), assignments as (
  select e.id,coalesce(g.due_at,r.due_at) due,greatest(x.submitted_at,s.submitted_at) submitted,e.resumed
  from candidates e join release_plans rp on rp.scope_id=$1 and rp.version_id=e.curriculum_id
@@ -108,16 +118,16 @@ export async function detectLocalSupport(tx: Transaction, scope: string) {
  (select max(submitted) from assignments a where a.id=e.id),
  (select max(confirmed_at) from resource_progress where enrollment_id=e.id and version_id=e.curriculum_id),
  (select max(updated_at) from lesson_reflections where enrollment_id=e.id and version_id=e.curriculum_id and length(trim(reflection))>0)) last_seen,
- (select max(cp.updated_at) from check_progress cp join lesson_checks lc on lc.id=cp.check_id join release_plans rp on rp.id=lc.release_id where cp.enrollment_id=e.id and rp.version_id=e.curriculum_id and cp.state='failed' and cp.updated_at>=e.resumed having count(*)>=2) failed
- ,(select max(due) from assignments a where a.id=e.id and submitted is null and due between resumed and now() having count(*)>=2) missed
+ (select max(cp.updated_at) from check_progress cp join lesson_checks lc on lc.id=cp.check_id join release_plans rp on rp.id=lc.release_id where cp.enrollment_id=e.id and rp.version_id=e.curriculum_id and cp.state='failed' and cp.updated_at>=e.resumed having count(*)>=$2) failed
+ ,(select max(due) from assignments a where a.id=e.id and submitted is null and due between resumed and now() having count(*)>=$3) missed
  from candidates e)
  insert into support_cases(enrollment_id,trigger_kind,evidence_at)
  select id,kind,stamp from signals cross join lateral (values
- ('inactive',case when (metrics->>'total')::int>(metrics->>'completed')::int and last_seen<=now()-interval '2 days' then last_seen+interval '2 days' end),
+ ('inactive',case when (metrics->>'total')::int>(metrics->>'completed')::int and last_seen<=now()-make_interval(days=>$4) then last_seen+make_interval(days=>$4) end),
  ('missed',missed),('failed',failed)) risk(kind,stamp)
  where stamp is not null and not exists(select 1 from support_cases s where s.enrollment_id=signals.id and s.trigger_kind=risk.kind and s.state<>'resolved')
  on conflict do nothing`,
-		[scope],
+		[scope, rules.failed, rules.missed, rules.inactiveDays],
 	);
 }
 export async function dashboard(
@@ -141,7 +151,12 @@ export async function dashboard(
 	const size = Number(q.size ?? 20);
 	const { rows } = await tx.query(
 		`${source} select report.*,case when $6::boolean then (select (d.snapshot->'grade'->>'overall')::float8 from graduation_decisions d where d.enrollment_id=report.id order by revision desc limit 1) end as "publishedOverall",(select score::float8 from scores where enrollment_id=report.id) assessment from report where ($5::uuid is null or id>$5) order by id limit $7`,
-		[...args, q.after ?? null, canManage && localRisk(), size + 1],
+		[
+			...args,
+			q.after ?? null,
+			canManage && (localOperations() || hosted("GRADUATION")),
+			size + 1,
+		],
 	);
 	const page = rows.slice(0, size);
 	const cases = localRisk()
@@ -194,7 +209,7 @@ export async function resolveSupport(
 	const {
 		rows: [student],
 	} = await tx.query(
-		`select e.id from enrollments e join "user" u on u.id=e.user_id where e.scope_id=$1 and e.state='active' and e.user_id<>$3 and ${demoReportUser} and e.id=${pause ? "$2" : "(select enrollment_id from support_cases where id=$2)"} for update of e`,
+		`select e.id from enrollments e join "user" u on u.id=e.user_id where e.scope_id=$1 and e.state='active' and e.user_id<>$3 and ${reportUsers()} and e.id=${pause ? "$2" : "(select enrollment_id from support_cases where id=$2)"} for update of e`,
 		[d.scope, id, actor],
 	);
 	if (!student) throw new NotFoundException();

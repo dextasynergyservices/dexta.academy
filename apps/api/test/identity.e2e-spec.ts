@@ -10,6 +10,7 @@ import { WebSocket } from "ws";
 import { origin } from "../src/auth.js";
 import { createApp } from "../src/bootstrap.js";
 import { DatabaseService, hash, token } from "../src/database.js";
+import * as features from "../src/local-operations.js";
 import * as outcomeModule from "../src/modules/assessments/outcome-evidence.js";
 import { FilesService } from "../src/modules/files/files.service.js";
 import { R2 } from "../src/modules/files/r2.js";
@@ -18,6 +19,7 @@ import { Turnstile } from "../src/modules/identity/turnstile.js";
 import { MailService } from "../src/modules/mail/mail.module.js";
 import { Delivery } from "../src/modules/notifications/delivery.js";
 import { scheduleEvent } from "../src/modules/notifications/index.js";
+import { type EntryTrack, exerciseEntry } from "./entry-journey.js";
 
 vi.mock("@sentry/nestjs", async (importOriginal) => ({
 	...(await importOriginal<typeof Sentry>()),
@@ -33,7 +35,8 @@ const isolated =
 	!local.search &&
 	process.env.NODE_ENV === "test";
 describe.runIf(!!isolated)("Isolated identity workflow", () => {
-	it("scopes catalogue writes and retains archived history", async () => {
+	// This journey spans catalogue creation through graduation in one database.
+	it("checks scoped academic workflows and preserves archived evidence", async () => {
 		const app = await createApp();
 		await app.listen(0, "127.0.0.1");
 		const agent = request.agent(app.getHttpServer());
@@ -45,11 +48,22 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 		const as = (role: string, scope: string, actor = user) =>
 			current.mockResolvedValue({
 				id: actor,
+				email: "staff@example.invalid",
 				staffAuthorized: true,
 				grants: [{ scope, role }],
 			} as Awaited<ReturnType<SessionService["current"]>>);
 		try {
 			as("admin", "00000000-0000-4000-8000-000000000005");
+			const currentPolicy = (
+				await agent.get("/api/v1/business-policies").expect(200)
+			).body;
+			const policyProposal = {
+				...currentPolicy,
+				rules: { ...currentPolicy.rules, reminderHours: 23 },
+				reason: "Synthetic revision",
+			};
+			await post("business-policies").send(policyProposal).expect(200);
+			await post("business-policies").send(policyProposal).expect(409);
 			const programs = {
 				code: `P${randomUUID().slice(0, 8).toUpperCase()}`,
 				name: "Fixture",
@@ -338,8 +352,39 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					revision: 1,
 					changelog: "Synthetic release",
 				});
+			await post("business-policies").send(policyProposal).expect(403);
+			const gradingLead = "00000000-0000-4000-8000-000000000014";
 			const pins = [];
 			for (const offer of plan.offerings) {
+				as("lead", fixture, gradingLead);
+				await post("versions")
+					.send({ trackId: offer.trackId, body: policy })
+					.expect(403);
+				as("admin", fixture);
+				const path = `grading-assignments/${offer.trackId}`;
+				const rights = (await agent.get(`/api/v1/${path}`).expect(200)).body
+					.items[0];
+				const assignment = {
+					grant: rights.grant,
+					reason: "Synthetic grading access",
+					enabled: true,
+					revision: 0,
+				};
+				await post(path).send(assignment).expect(200);
+				if (!pins.length) {
+					await post(path)
+						.send({ ...assignment, enabled: false, revision: 1 })
+						.expect(200);
+					as("lead", fixture, gradingLead);
+					await post("versions")
+						.send({ trackId: offer.trackId, body: policy })
+						.expect(403);
+					as("admin", fixture);
+					await post(path)
+						.send({ ...assignment, revision: 2 })
+						.expect(200);
+				}
+				as("lead", fixture, gradingLead);
 				const create = async (body: unknown) =>
 					(
 						await post("versions")
@@ -379,6 +424,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					.send({ ...plan, offerings: pins })
 					.expect(200)
 			).body;
+			as("lead", fixture);
 			await post(`cohorts/${pinned.id}/schedule`)
 				.send({ revision: 1, reason: "Fixture schedule" })
 				.expect(200);
@@ -809,13 +855,40 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 						.send({ ...issue, action: "revoke", previous: ref })
 						.expect(200);
 					await download().expect(404);
-					expect(
-						(
+					const upload = vi
+						.spyOn(app.get(R2), "certificate")
+						.mockResolvedValue(undefined);
+					const signed = vi
+						.spyOn(app.get(R2), "get")
+						.mockResolvedValue("https://objects.invalid/private");
+					const feature = vi
+						.spyOn(features, "hosted")
+						.mockImplementation(
+							(k) => k === "CERTIFICATES" || k === "GRADUATION",
+						);
+					try {
+						const replacement = (
 							await post(cert)
 								.send({ ...issue, action: "reissue", previous: ref })
 								.expect(200)
-						).body.id,
-					).not.toBe(ref);
+						).body.id;
+						expect(replacement).not.toBe(ref);
+						expect(upload).toHaveBeenCalledWith(
+							`certificates/${replacement}.pdf`,
+							expect.any(Buffer),
+						);
+						const path = `/api/v1/${cert}/download`;
+						await agent.get(path).query({ ref }).expect(404);
+						await agent
+							.get(path)
+							.query({ ref: replacement })
+							.expect(200, { url: "https://objects.invalid/private" });
+						expect(signed).toHaveBeenCalledTimes(1);
+					} finally {
+						feature.mockRestore();
+						signed.mockRestore();
+						upload.mockRestore();
+					}
 					await download().expect(404);
 					const panel = (
 						await agent
@@ -1549,7 +1622,16 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					.sort(),
 			).toEqual(graduationNotices.sort());
 			as("lead", fixture);
-			await post(reviewPath).send(review).expect(200);
+			await post(reviewPath).send(review).expect(403);
+			as("lead", fixture, gradingLead);
+			const publications = await Promise.all([
+				post(reviewPath).send(review),
+				post(reviewPath).send({ ...review, feedback: "Concurrent feedback" }),
+			]);
+			expect(publications.map((response) => response.status).sort()).toEqual([
+				200, 409,
+			]);
+			expect((await inspect().expect(200)).body.history).toHaveLength(1);
 			learner();
 			const updates = await notices();
 			expect(
@@ -1561,7 +1643,8 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				expect.objectContaining({ kind: "feedback" }),
 			);
 			expect(JSON.stringify(updates)).not.toContain(review.feedback);
-			as("lead", fixture);
+			expect(JSON.stringify(updates)).not.toContain("Concurrent feedback");
+			as("lead", fixture, gradingLead);
 			await post(reviewPath).send(review).expect(409);
 			await post(reviewPath)
 				.send({ ...review, revision: 1 })
@@ -1724,7 +1807,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			learner();
 			await submitQuiz().expect(200);
 			expect((await leaderboard()).body.own).toBeNull();
-			as("lead", fixture);
+			as("lead", fixture, gradingLead);
 			await post(`reviews/${quiz.id}/evaluate`).send(review).expect(200);
 			learner();
 			expect((await leaderboard()).body.own).toMatchObject({
@@ -1881,6 +1964,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			await post(`projects/${otherRelease}/state`).send(transition).expect(200);
 			const testDay = (offset: number) =>
 				new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
+			as("lead", fixture, gradingLead);
 			const capstone = (
 				await post("cohorts")
 					.send({
@@ -1894,6 +1978,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					})
 					.expect(200)
 			).body;
+			as("lead", fixture);
 			await post(`cohorts/${capstone.id}/schedule`)
 				.send({ revision: 1, reason: "Team fixture" })
 				.expect(200);
@@ -1942,6 +2027,30 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				.query({ cohort: capstone.id, version: project.id })
 				.expect(200);
 			expect(eligible.body.learners).toHaveLength(3);
+			expect(eligible.body).not.toHaveProperty("limits");
+			as("admin", fixture);
+			await post("business-policies")
+				.send({
+					...policyProposal,
+					revision: 1,
+					rules: {
+						...policyProposal.rules,
+						teamMin: 4,
+						allowExceptions: false,
+					},
+				})
+				.expect(200);
+			as("lead", fixture);
+			const pinnedOptions = await agent
+				.get("/api/v1/teams/options")
+				.set("Accept", expandedJson)
+				.query({ cohort: capstone.id, version: project.id })
+				.expect(200);
+			expect(pinnedOptions.body.limits).toEqual({
+				min: 3,
+				max: 5,
+				exceptions: true,
+			});
 			const competing = await Promise.all([
 				post("teams").send(pairing),
 				post("teams").send({ ...pairing, id: randomUUID(), name: "Team 05" }),
@@ -2393,6 +2502,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				mentor: recipient.mentors[0].id,
 			};
 			await post("assignments").send(assignment).expect(200);
+			as("lead", fixture, gradingLead);
 			const repeatCohort = (
 				await post("cohorts")
 					.send({
@@ -2404,6 +2514,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					})
 					.expect(200)
 			).body;
+			as("lead", fixture);
 			await post(`cohorts/${repeatCohort.id}/schedule`)
 				.send({ revision: 1, reason: "Test second cohort" })
 				.expect(200);
@@ -2654,6 +2765,8 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			).body[0];
 			expect(pendingPublication.recommendation.score).toBe(75);
 			expect(pendingPublication.previous[0].id).toEqual(projectDraft.id);
+			await publishReview(1).expect(403);
+			as("lead", fixture, gradingLead);
 			await publishReview(2).expect(409);
 			await publishReview(1).expect(200);
 			await publishReview(1).expect(409);
@@ -2730,7 +2843,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			await post(`${reviewUrl}/evaluate`)
 				.send({ ...marks, action: "recommend" })
 				.expect(200);
-			as("lead", fixture);
+			as("lead", fixture, gradingLead);
 			const recommendation = (
 				await post(`${reviewUrl}/evidence`).send({ id: scope }).expect(200)
 			).body;
@@ -2981,7 +3094,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					)
 				).rowCount,
 			).toBe(1);
-			as("lead", fixture);
+			as("lead", fixture, gradingLead);
 			await post("cohorts")
 				.send({ ...plan, offerings: pins })
 				.expect(422);
@@ -3046,11 +3159,37 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			await post("tracks")
 				.send({ ...data, programId: other })
 				.expect(409);
+			// Use the existing active cohort after the roster-count assertions.
+			as("lead", fixture);
+			const tracks: EntryTrack[] = [];
+			for (const offering of pinned.offerings) {
+				const primary = offering.scope === scope;
+				const version = primary ? third.id : offering.curriculumId;
+				const assessment = randomUUID();
+				await post("assessments")
+					.send({
+						...testInput,
+						scope: offering.scope,
+						version,
+						id: assessment,
+					})
+					.expect(200);
+				tracks.push({
+					scope: offering.scope,
+					version,
+					assessment,
+					question: itemId,
+				});
+			}
+			expect(tracks).toHaveLength(3);
+			await exerciseEntry(app, tracks, () => current.mockRestore());
+			// All three sign-ins share the same loopback rate window with the next test.
+			await new Promise((resolve) => setTimeout(resolve, 10_100));
 		} finally {
 			current.mockRestore();
 			await app.close();
 		}
-	});
+	}, 60000);
 	it("claims an invitation atomically, verifies, signs in and revokes scoped access", async () => {
 		const app = await createApp();
 		await app.listen(0, "127.0.0.1");

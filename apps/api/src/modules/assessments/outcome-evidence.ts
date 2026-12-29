@@ -42,11 +42,20 @@ export async function outcomeEvidence(
 			[scope, version],
 		)
 	).rows;
+	const policyRow = (
+		await tx.query(
+			"select b.body from cohort_tracks o join cohorts h on h.id=o.cohort_id left join business_policies b on b.revision=h.business_revision where o.id=$1",
+			[scope],
+		)
+	).rows[0];
+	const required = c.operatingRules.parse(
+		policyRow?.body ?? c.initialRules,
+	).requiredProjects;
 	const projects = (
 		await tx.query(
 			`select s.id,v.body->>'title' title,(r.review->>'score')::float8 score from project_assignments a join project_versions v on v.id=a.version_id join release_plans p on p.id=a.id
  join lateral(select id from project_submissions where assignment_id=a.id and submitted_at is not null order by attempt desc limit 1) s on true
- join project_recommendations r on r.submission_id=s.id where a.enrollment_id=$1 and p.version_id=$2 and r.published_at is not null and r.review->>'decision'='approved' and (p.rules->>'required')::boolean order by a.id limit 4`,
+ join project_recommendations r on r.submission_id=s.id where a.enrollment_id=$1 and p.version_id=$2 and r.published_at is not null and r.review->>'decision'='approved' and (p.rules->>'required')::boolean order by a.id limit 31`,
 			[id, version],
 		)
 	).rows;
@@ -81,6 +90,7 @@ export async function outcomeEvidence(
 	).rows;
 	const valid =
 		marks &&
+		daily.length > 0 &&
 		submissions.length === daily.length &&
 		daily.length === marks.daily.length &&
 		daily.every((x) => marks.daily.some((y) => y.activity === x.id));
@@ -88,8 +98,8 @@ export async function outcomeEvidence(
 	const overall = finalGrade(p.policy, {
 		assessments: p.grade.assessments ?? undefined,
 		weekly:
-			projects.length === 3
-				? projects.reduce((n, x) => n + x.score, 0) / 3
+			projects.length === required
+				? projects.reduce((n, x) => n + x.score, 0) / required
 				: undefined,
 		team: capstone?.team,
 		individual: capstone?.individual,
@@ -107,14 +117,17 @@ export async function outcomeEvidence(
 			overall,
 			skills.map((s) => s.current),
 			{
-				projects: projects.length === 3 ? 3 : 0,
+				requiredProjects: required,
+				projects: projects.length === required ? required : 0,
 				capstone: !!capstone,
 				defence: capstone?.defence,
 				attendance: attendance.length,
 			},
 		),
 	};
+	// Preserve the published evidence token for cohorts created before policy versioning.
 	const snapshot = {
+		...(policyRow?.body ? { requiredProjects: required } : {}),
 		version,
 		submissions,
 		grade,

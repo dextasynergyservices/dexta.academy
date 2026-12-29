@@ -1,4 +1,16 @@
 {
+	"gradingRights": "Droits de notation du parcours",
+	"giveGrant": "Autoriser la notation",
+	"removeGrant": "Révoquer la notation",
+	"grantReason": "Motif du changement",
+	"cancelGrant": "Annuler",
+	"moreGrants": "Autres responsables",
+	"noGrants": "Aucun responsable affecté",
+	"loadingGrant": "Actualisation des droits…",
+	"savedGrant": "Droits enregistrés",
+	"failedGrant": "Échec de la mise à jour",
+	"retryGrant": "Actualiser",
+
 	"showBriefArchive": "Afficher les versions archivées sur cette page ({{count}})",
 	"discard": "Supprimer le brouillon",
 	"discardHint": "Cette action supprime définitivement le brouillon. Les versions publiées et les attributions restent intactes.",

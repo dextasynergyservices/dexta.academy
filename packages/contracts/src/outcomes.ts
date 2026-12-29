@@ -29,7 +29,11 @@ export const certificateChange = confirmed.extend({
 	previous: id.nullable(),
 });
 export const outcomeId = z.strictObject({ id });
-export const certificateFile = z.strictObject({ pdf: z.string() });
+export const legacyCertificate = z.strictObject({ pdf: z.string() });
+export const certificateFile = z.union([
+	z.strictObject({ pdf: z.string() }),
+	z.strictObject({ url: z.url({ protocol: /^https$/ }) }),
+]);
 const task = z.strictObject({ id, title: z.string() });
 export const graduationStatus = z.strictObject({
 	details: z
@@ -75,6 +79,7 @@ export const graduationStatus = z.strictObject({
 		.optional(),
 	evaluator: z.boolean(),
 	lead: z.boolean(),
+	requiredProjects: z.number().int().optional(),
 	daily: z.array(task),
 	projects: z.array(task.extend({ score })),
 	capstone: z
