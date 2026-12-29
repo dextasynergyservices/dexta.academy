@@ -11,6 +11,7 @@ import {
 import type { Request } from "express";
 import type { z } from "zod";
 import { DatabaseService, record } from "../../database.js";
+import { requireGrading } from "../../grading-access.js";
 import { requestId } from "../../operation.js";
 import { SessionService } from "../identity/identity.module.js";
 import { transition, validPlan } from "./rules.js";
@@ -178,6 +179,15 @@ from cohort_tracks o join tracks t on t.id=o.track_id join programs p on p.id=t.
 				)
 					throw new ConflictException();
 			}
+			if (before && !a.admin) {
+				for (const old of before.offerings) {
+					if (
+						old.policyId &&
+						!data.offerings.some((o) => o.trackId === old.trackId)
+					)
+						await requireGrading(tx, a.actor, old.trackId);
+				}
+			}
 			for (const o of data.offerings) {
 				const existing = before?.offerings.find(
 					(entry) => entry.trackId === o.trackId,
@@ -188,6 +198,8 @@ from cohort_tracks o join tracks t on t.id=o.track_id join programs p on p.id=t.
 					existing.curriculumId !== o.curriculumId
 				)
 					throw new ConflictException();
+				if (!a.admin && (existing?.policyId ?? null) !== o.policyId)
+					await requireGrading(tx, a.actor, o.trackId);
 				const t = choices.tracks.find((t) => t.id === o.trackId);
 				if (
 					!t ||
@@ -214,7 +226,7 @@ from cohort_tracks o join tracks t on t.id=o.track_id join programs p on p.id=t.
 			} = await tx.query(
 				id
 					? "update cohorts set name=$1,start_date=$2,end_date=$3,capacity=$4,revision=revision+1 where id=$5 returning id,revision"
-					: "insert into cohorts(name,start_date,end_date,capacity,program_id) values($1,$2,$3,$4,$5) returning id,revision",
+					: "insert into cohorts(name,start_date,end_date,capacity,program_id,business_revision) values($1,$2,$3,$4,$5,(select max(revision) from business_policies)) returning id,revision",
 				[data.name, data.start, data.end, data.capacity, id ?? program],
 			);
 			for (const offer of data.offerings) {

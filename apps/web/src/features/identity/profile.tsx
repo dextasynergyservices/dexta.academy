@@ -236,6 +236,7 @@ export function ProfileSettings({
 			<div className="pf-side">
 				{role === "admin" && (
 					<nav className="academy-links" aria-label={t("settingsAudit")}>
+						<Link to={address("admin", "policies")}>{t("policies")}</Link>
 						<Link to={address("admin", "access")}>{t("access")}</Link>
 						<Link to={address("admin", "audit")}>{t("audit")}</Link>
 					</nav>

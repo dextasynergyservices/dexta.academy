@@ -76,7 +76,9 @@ test("production enforces role routes and renders scoped management tools", asyn
 						},
 					}),
 		);
-		await page.route("**/api/v1/files", (route) =>
+		const fileList = (url: URL) =>
+			url.pathname === "/api/v1/files" && url.searchParams.has("take");
+		await page.route(fileList, (route) =>
 			route.fulfill({ json: { files: [] } }),
 		);
 		let suspended = false;
@@ -238,22 +240,27 @@ test("production enforces role routes and renders scoped management tools", asyn
 		await submit.click();
 		await expect.poll(() => completions).toBe(1);
 		expect(sends).toBe(3);
-		await page.route("**/api/v1/files", (route) =>
-			route.fulfill({
-				json: {
-					files: [
-						{
-							id,
-							scope: id,
-							state: "quarantine",
-							bytes: 2000,
-							checksum: "0".repeat(64),
-							mime: "image/png",
-							attached: false,
-						},
-					],
-				},
-			}),
+		await page.route(
+			(url) =>
+				fileList(url) &&
+				url.searchParams.get("view") === "own" &&
+				url.searchParams.get("scope") === id,
+			(route) =>
+				route.fulfill({
+					json: {
+						files: [
+							{
+								id,
+								scope: id,
+								state: "quarantine",
+								bytes: 2000,
+								checksum: "0".repeat(64),
+								mime: "image/png",
+								attached: false,
+							},
+						],
+					},
+				}),
 		);
 		await page.reload();
 		await page.getByText("Project files", { exact: true }).click();

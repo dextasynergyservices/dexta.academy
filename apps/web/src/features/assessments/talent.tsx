@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { CursorPager, usePageSize } from "../pagination";
 import { address } from "../shell/navigation";
+import { AcademicTime } from "./academic-time";
 import { CompetencyTimeline } from "./competency-timeline";
 import { Confirm, Rating } from "./outcomes";
 import "./talent.css";
@@ -99,7 +100,7 @@ export function TalentPool({ page }: { page: TalentPage }) {
 			<section className="flow outcome talent-area">
 				<div className="between">
 					{poolLink}
-					<small>{t("demoOnly")}</small>
+					{import.meta.env.DEV && <small>{t("demoOnly")}</small>}
 				</div>
 				{person ? (
 					<>
@@ -236,7 +237,7 @@ export function TalentPool({ page }: { page: TalentPage }) {
 					next={stats.next}
 				/>
 			)}
-			<small>{t("demoOnly")}</small>
+			{import.meta.env.DEV && <small>{t("demoOnly")}</small>}
 		</section>
 	);
 }
@@ -371,7 +372,7 @@ function Recommendation({
 				<details key={h.revision}>
 					<summary>
 						#{h.revision} · {t(h.review.decision)} ·{" "}
-						{new Date(h.date).toLocaleDateString()}
+						<AcademicTime stamp={h.date} dateOnly />
 					</summary>
 					<p>{h.review.rationale}</p>
 					{criteria.map((k) => (

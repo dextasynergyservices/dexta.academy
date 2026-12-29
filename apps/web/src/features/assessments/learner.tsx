@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { reflections } from "@/lib/drafts";
+import { AcademicTime } from "./academic-time";
 import { Question } from "./common";
 export function useTests(enrollment: string) {
 	const [items, set] = useState<TestCard[]>();
@@ -73,7 +74,7 @@ export function Tests({
 						<span>
 							<strong>{x.title}</strong>
 							<small>
-								{t(x.kind)} · {new Date(x.due).toLocaleString()}
+								{t(x.kind)} · <AcademicTime stamp={x.due} />
 							</small>
 						</span>
 						<span className="list-pill">
@@ -170,7 +171,7 @@ export function TestPage({
 								<article key={x.id} className="panel flow">
 									<small>
 										{t("submitted")} · #{x.number} ·{" "}
-										{new Date(x.submitted).toLocaleString()}
+										<AcademicTime stamp={x.submitted} />
 									</small>
 									<h2>{t("result")}</h2>
 									{x.score === null ? (
@@ -194,9 +195,9 @@ export function TestPage({
 							{card.minutes && ` · ${card.minutes} min`}
 						</p>
 						<p>
-							{t("opens")} · {new Date(card.opens).toLocaleString()}
+							{t("opens")} · <AcademicTime stamp={card.opens} />
 							<br />
-							{t("closes")} · {new Date(card.closes).toLocaleString()}
+							{t("closes")} · <AcademicTime stamp={card.closes} />
 						</p>
 						{failed && <p role="alert">{t("error")}</p>}
 						{card.status === "open" &&

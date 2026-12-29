@@ -1,12 +1,12 @@
-import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 import {
-	S3Client,
-	PutObjectCommand,
-	HeadObjectCommand,
-	GetObjectCommand,
 	DeleteObjectCommand,
+	GetObjectCommand,
+	HeadObjectCommand,
+	PutObjectCommand,
+	S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { Injectable, ServiceUnavailableException } from "@nestjs/common";
 @Injectable()
 export class R2 {
 	private client?: S3Client;
@@ -58,6 +58,18 @@ export class R2 {
 			},
 		);
 	}
+	async certificate(key: string, pdf: Buffer) {
+		await this.s3.send(
+			new PutObjectCommand({
+				...this.key(key),
+				Body: pdf,
+				ContentType: "application/pdf",
+				CacheControl: "private, no-store",
+				IfNoneMatch: "*",
+			}),
+			{ abortSignal: AbortSignal.timeout(8000) },
+		);
+	}
 	head(key: string) {
 		return this.s3.send(new HeadObjectCommand(this.key(key)), {
 			abortSignal: AbortSignal.timeout(6000),
@@ -75,7 +87,9 @@ export class R2 {
 		);
 	}
 	remove(key: string) {
-		return this.s3.send(new DeleteObjectCommand(this.key(key)));
+		return this.s3.send(new DeleteObjectCommand(this.key(key)), {
+			abortSignal: AbortSignal.timeout(3000),
+		});
 	}
 	onModuleDestroy() {
 		this.client?.destroy();

@@ -27,7 +27,10 @@ export function GraduationReview({ data }: { data: Status }) {
 		[
 			t("weekly"),
 			!grade.gates.includes("projects"),
-			t("approvedCount", { count: data.projects.length }),
+			t("approvedCount", {
+				count: data.projects.length,
+				total: data.requiredProjects ?? 3,
+			}),
 		],
 		[
 			t("capstone"),
@@ -106,7 +109,7 @@ export function GraduationReview({ data }: { data: Status }) {
 			</details>
 			<details>
 				<summary>
-					{t("weekly")} · {data.projects.length}/3
+					{t("weekly")} · {data.projects.length}/{data.requiredProjects ?? 3}
 				</summary>
 				{!data.projects.length && <p>{t("noApprovedWork")}</p>}
 				{data.projects.map((x) => {

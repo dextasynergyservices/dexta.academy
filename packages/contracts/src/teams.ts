@@ -39,6 +39,13 @@ export const teamPlan = z.strictObject({
 });
 export const teamOptions = z.strictObject({ cohort: id, version: id });
 export const teamCandidates = z.strictObject({
+	limits: z
+		.strictObject({
+			min: z.number().int(),
+			max: z.number().int(),
+			exceptions: z.boolean(),
+		})
+		.optional(),
 	learners: z.array(
 		person.extend({ track: z.string(), assigned: id.nullable() }),
 	),

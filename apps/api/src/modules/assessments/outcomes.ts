@@ -12,16 +12,19 @@ import type { Request } from "express";
 import { record } from "../../database.js";
 import {
 	csvField,
-	demoReportUser,
-	requireLocalOperations,
+	hosted,
+	reportUsers,
+	requireFeature,
 } from "../../local-operations.js";
 import { requestId } from "../../operation.js";
 import { source } from "../../report-source.js";
+import { R2 } from "../files/files.module.js";
 import { graduationEvent } from "../notifications/index.js";
 import { renderCertificate } from "./certificate.js";
 import { leadEvidence } from "./lead-evidence.js";
 import { outcomeEvidence, verifiedSkills } from "./outcome-evidence.js";
 import { Profiles } from "./Profiles.js";
+import { certificatePdf } from "./unicode.js";
 
 type Student = {
 	name: string;
@@ -38,13 +41,16 @@ left join lateral(select id,revoked_at from certificates where decision_id=d.id 
 where d.enrollment_id=$1 order by d.revision desc limit 1`;
 @Injectable()
 export class Outcomes {
-	constructor(@Inject(Profiles) readonly profiles: Profiles) {}
+	constructor(
+		@Inject(R2) private readonly r2: R2,
+		@Inject(Profiles) readonly profiles: Profiles,
+	) {}
 	run<T>(
 		req: Request,
 		id: string,
 		work: (tx: Transaction, s: Student) => Promise<T>,
 	) {
-		requireLocalOperations();
+		requireFeature("GRADUATION");
 		const auth = this.profiles.auth;
 		return auth.storage.db.transaction(async (tx) => {
 			await tx.query("set transaction isolation level repeatable read");
@@ -55,7 +61,7 @@ export class Outcomes {
 				`select e.scope_id scope,o.curriculum_id version,h.name||' · '||t.name title,u.name,e.user_id=$2 own,
  exists(select 1 from staff_assignments where role='evaluator' and user_id=$2 and scope_id=e.scope_id) assigned,h.program_id
  from enrollments e join cohort_tracks o on o.id=e.scope_id join cohorts h on h.id=o.cohort_id join tracks t on t.id=o.track_id join "user" u on u.id=e.user_id
- where e.id=$1 and u.email like '%@example.invalid' and e.state in ('active','completed') and h.state in ('active','completed') for update of e`,
+ where e.id=$1 and ${reportUsers()} and e.state in ('active','completed') and h.state in ('active','completed') for update of e`,
 				[id, actor.id],
 			);
 			if (!student) throw new NotFoundException();
@@ -99,6 +105,7 @@ export class Outcomes {
 					: {}),
 				lead: s.lead,
 				evaluator: s.evaluator,
+				requiredProjects: packet?.snapshot.requiredProjects ?? 3,
 				daily: packet?.snapshot.daily ?? [],
 				projects: packet?.snapshot.projects ?? [],
 				capstone: packet?.snapshot.capstone ?? null,
@@ -213,11 +220,37 @@ export class Outcomes {
 			return result.rows[0];
 		});
 	}
-	certificate(
+	async certificate(
 		req: Request,
 		id: string,
 		d: ReturnType<typeof c.certificateChange.parse>,
 	) {
+		const reference = randomUUID();
+		let stored: string | undefined;
+		if (d.action !== "revoke" && hosted("CERTIFICATES")) {
+			const approved = await this.run(req, id, async (tx, s) => {
+				if (!s.lead) throw new ForbiddenException();
+				const last = (await tx.query(latestDecision, [id])).rows[0];
+				if (
+					!last ||
+					last.id !== d.decision ||
+					last.certificate !== d.previous ||
+					d.action !==
+						(last.certificate ? (last.revoked_at ? "reissue" : null) : "issue")
+				)
+					throw new ConflictException();
+				return last;
+			});
+			const pdf = await certificatePdf(
+				approved.snapshot.name,
+				approved.snapshot.title,
+				approved.created_at.toISOString().slice(0, 10),
+				reference,
+			);
+			stored = `certificates/${reference}.pdf`;
+			await this.r2.certificate(stored, pdf);
+		}
+
 		return this.run(req, id, async (tx, s) => {
 			if (!s.lead) throw new ForbiddenException();
 			const last = (await tx.query(latestDecision, [id])).rows[0];
@@ -232,7 +265,8 @@ export class Outcomes {
 						: "issue")
 			)
 				throw new ConflictException();
-			const ref = d.action === "revoke" ? last.certificate : randomUUID();
+			if (d.action !== "revoke") requireFeature("CERTIFICATES");
+			const ref = d.action === "revoke" ? last.certificate : reference;
 			if (d.action === "revoke")
 				await tx.query(
 					"update certificates set revoked_at=now(),revoked_by=$2,reason=$3 where id=$1",
@@ -245,12 +279,14 @@ export class Outcomes {
 						ref,
 						last.id,
 						s.actor,
-						renderCertificate(
-							last.snapshot.name,
-							last.snapshot.title,
-							last.created_at.toISOString().slice(0, 10),
-							ref,
-						),
+						stored
+							? `r2:${stored}`
+							: renderCertificate(
+									last.snapshot.name,
+									last.snapshot.title,
+									last.created_at.toISOString().slice(0, 10),
+									ref,
+								),
 					],
 				);
 			await record(
@@ -266,24 +302,31 @@ export class Outcomes {
 			return { id: ref };
 		});
 	}
-	download(req: Request, id: string, ref: string) {
-		return this.run(req, id, async (tx, s) => {
+	async download(req: Request, id: string, ref: string, legacy = false) {
+		const document = await this.run(req, id, async (tx, s) => {
 			if (!s.lead && !s.own) throw new ForbiddenException();
 			const last = (await tx.query(latestDecision, [id])).rows[0];
 			if (last?.certificate !== ref || last.revoked_at)
 				throw new NotFoundException();
-			return c.certificateFile.parse(
-				(
-					await tx.query(
-						"select document pdf from certificates where id=$1 and revoked_at is null",
-						[ref],
-					)
-				).rows[0],
-			);
+			return (
+				await tx.query(
+					"select document from certificates where id=$1 and revoked_at is null",
+					[ref],
+				)
+			).rows[0]?.document;
 		});
+		if (legacy && hosted("GRADUATION")) throw new NotFoundException();
+		if (document === `r2:certificates/${ref}.pdf`) {
+			requireFeature("CERTIFICATES");
+			return c.certificateFile.parse({
+				url: await this.r2.get(document.slice(3)),
+			});
+		}
+		if (hosted("GRADUATION")) throw new NotFoundException();
+		return c.certificateFile.parse({ pdf: document });
 	}
 	export(req: Request, d: ReturnType<typeof c.exportAcademics.parse>) {
-		requireLocalOperations();
+		requireFeature("GRADUATION");
 		const auth = this.profiles.auth;
 		return auth.storage.db.transaction(async (tx) => {
 			const actor = await auth.sessions.current(req, tx);
@@ -309,7 +352,7 @@ export class Outcomes {
 					`${source} select e.id,e.present,e.held,e.total,e.completed,e.pending,e.fresh,s.score::float8 assessment,d.snapshot->'grade'->>'overall' overall
 from report e join enrollments en on en.id=e.id join "user" u on u.id=en.user_id left join scores s on s.enrollment_id=e.id
 left join lateral(select snapshot from graduation_decisions where enrollment_id=e.id order by revision desc limit 1)d on true
-where ${demoReportUser} order by e.id limit 501`,
+where ${reportUsers()} order by e.id limit 501`,
 					[d.scope, d.q, null, d.support ?? null],
 				)
 			).rows;
@@ -347,7 +390,7 @@ where ${demoReportUser} order by e.id limit 501`,
 				requestId(req),
 				"export-academic",
 				d.scope,
-				"Synthetic academic CSV",
+				"Academic reporting CSV",
 				{ count: lines.length },
 			);
 			return {

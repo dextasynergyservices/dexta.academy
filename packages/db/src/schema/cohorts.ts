@@ -1,24 +1,49 @@
 import { sql } from "drizzle-orm";
 import {
-	pgTable,
-	uuid,
-	text,
-	date,
-	integer,
-	uniqueIndex,
-	index,
 	boolean,
 	check,
+	date,
+	index,
+	integer,
+	jsonb,
+	pgTable,
 	primaryKey,
+	text,
 	timestamp,
+	uniqueIndex,
+	uuid,
 } from "drizzle-orm/pg-core";
-import { scopes } from "./academy.js";
+import { grants, scopes } from "./academy.js";
 import { user } from "./auth.js";
 import { programs, tracks } from "./catalogue.js";
+export const gradingScopes = pgTable(
+	"grading_assignments",
+	{
+		grant_id: uuid()
+			.notNull()
+			.references(() => grants.id),
+		track_id: uuid()
+			.notNull()
+			.references(() => tracks.id),
+		revision: integer().notNull(),
+		enabled: boolean().notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.grant_id, t.track_id] })],
+);
+export const policies = pgTable("business_policies", {
+	revision: integer().primaryKey(),
+	body: jsonb().notNull(),
+	author: uuid()
+		.notNull()
+		.references(() => user.id),
+	reason: text().notNull(),
+	published_at: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
 export const cohorts = pgTable(
 	"cohorts",
 	{
 		id: uuid().primaryKey().defaultRandom(),
+		business_revision: integer().references(() => policies.revision),
 		program_id: uuid()
 			.notNull()
 			.references(() => programs.id),

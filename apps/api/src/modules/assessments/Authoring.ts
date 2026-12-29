@@ -29,7 +29,11 @@ export class Authoring {
 		const rows = (
 			await tx.query(
 				`select o.id as scope,o.curriculum_id as version,h.name||' · '||t.name as title,m.body,
- (h.program_id=any($1::uuid[]) or o.id=any($1::uuid[])) as lead,o.id=any($2::uuid[]) as grader,
+ (h.program_id=any($1::uuid[]) or o.id=any($1::uuid[])) as lead,case when h.program_id=any($1::uuid[]) or o.id=any($1::uuid[]) then exists(
+ select 1 from grading_assignments ga join role_grants rg on rg.id=ga.grant_id
+ where ga.enabled and ga.track_id=t.id and rg.user_id=$4 and rg.role='lead' and rg.scope_id=h.program_id
+ and rg.revoked_at is null and rg.suspended_at is null for share of ga,rg
+ ) else o.id=any($2::uuid[]) end as grader,
  (o.id=any($2::uuid[]) and exists(select 1 from staff_assignments where scope_id=o.id and role='evaluator' and user_id=$4)) as evaluator,
  ((o.id=any($3::uuid[]) or h.program_id=any($3::uuid[])) and exists(select 1 from staff_assignments where scope_id=o.id and role='mentor' and user_id=$4)) as mentor
  from cohort_tracks o join cohorts h on h.id=o.cohort_id join tracks t on t.id=o.track_id join content_manifests m on m.id=o.curriculum_id
@@ -52,7 +56,7 @@ export class Authoring {
 					.map(({ body, evaluator, mentor: _, ...r }) => ({
 						...r,
 						author: r.lead || evaluator,
-						grader: r.lead || r.grader,
+						grader: r.grader,
 						lessons: flatten(body).map(({ id, title }) => ({ id, title })),
 					})),
 			),

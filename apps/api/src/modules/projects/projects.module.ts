@@ -103,11 +103,27 @@ class AssignmentsController {
 		@Inject(WorkService) private readonly work: WorkService,
 		@Inject(ProjectReviewService) private readonly review: ProjectReviewService,
 	) {}
+	@Post("assignments/:id/repository")
+	@operation(
+		"bindAssignmentRepository",
+		"Verify and bind one installed GitHub repository to an active assignment. A second binding conflicts.",
+		"admin",
+		c.boundAssignment,
+		c.repositoryBinding,
+		true,
+	)
+	bind(
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+		@Body() data: unknown,
+	) {
+		return this.review.bind(req, id, input(c.repositoryBinding, data));
+	}
 	@Get("submissions/:id/repository")
 	@ApiQuery({ name: "role", enum: ["lead", "mentor"] })
 	@operation(
 		"repositoryMetadata",
-		"Compare frozen evidence with locally observed GitHub push metadata",
+		"Compare frozen evidence with verified GitHub metadata",
 		"assigned mentor or lead",
 		c.repositoryStatus,
 		undefined,

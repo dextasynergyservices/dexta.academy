@@ -192,7 +192,10 @@ function Queue({
 								: "dashboard-list review-rows"
 						}
 					>
-						{!evaluator && !compact && filter !== "reviewed" ? (
+						{!evaluator &&
+						!compact &&
+						(mentor || s.grader) &&
+						filter !== "reviewed" ? (
 							<ProjectReviews
 								lead={!mentor}
 								key={s.scope}
@@ -201,9 +204,10 @@ function Queue({
 							/>
 						) : null}
 						{!data.rows.length &&
-							(evaluator || compact || filter === "reviewed") && (
-								<p>{t("clear")}</p>
-							)}
+							(evaluator ||
+								compact ||
+								(!mentor && !s.grader) ||
+								filter === "reviewed") && <p>{t("clear")}</p>}
 						{view.visible.slice(0, compact ? 3 : Number(size)).map((x) => (
 							<div key={x.id}>
 								<ReviewRow
@@ -533,31 +537,37 @@ function Editor({
 				</section>
 			</div>
 			<Dialog
-				open={!!dialog}
+				open={dialog === "proof"}
 				onOpenChange={(v) => {
 					if (!v) show(undefined);
 				}}
 			>
 				<DialogContent className="modal flow">
-					<DialogTitle>
-						{t(dialog === "proof" ? "proof" : "publishConfirm")}
-					</DialogTitle>
-					{dialog === "proof" ? (
-						proof
-					) : (
-						<>
-							<p>{feedback}</p>
-							<button
-								type="button"
-								className="action"
-								onClick={() => save("publish")}
-							>
-								{t("publish")}
-							</button>
-						</>
-					)}
+					<DialogTitle>{t("proof")}</DialogTitle>
+					{proof}
 				</DialogContent>
 			</Dialog>
+			{s.grader && (
+				<Dialog
+					open={dialog === "publish"}
+					onOpenChange={(open) => {
+						if (!open) show(undefined);
+					}}
+				>
+					<DialogContent className="modal flow">
+						<DialogTitle>{t("publishConfirm")}</DialogTitle>
+						<p>{feedback}</p>
+						<button
+							type="button"
+							className="action"
+							disabled={busy || dialog !== "publish"}
+							onClick={() => save("publish")}
+						>
+							{t("publish")}
+						</button>
+					</DialogContent>
+				</Dialog>
+			)}
 		</>
 	);
 }

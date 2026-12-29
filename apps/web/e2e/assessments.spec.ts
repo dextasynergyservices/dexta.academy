@@ -140,6 +140,28 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 					populated
 						? {
 								...profile,
+								grade: {
+									assessments: 75,
+									overall: 81.55,
+									gates: ["attendance"],
+								},
+								policy: {
+									kind: "policy",
+									title: "Synthetic grading policy",
+									weights: {
+										daily: 15,
+										assessments: 10,
+										weekly: 25,
+										capstone: 30,
+										defence: 15,
+										professionalism: 5,
+									},
+									teamPercent: 40,
+									pass: 75,
+									defenceMinimum: 60,
+									minimumCompetency: 3,
+									workshops: 3,
+								},
 								skills: ["Debugging", "Problem solving"],
 								history: [
 									{
@@ -271,6 +293,18 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 						lessons: [],
 					},
 				]);
+			if (path === "staff/review-oversight" || path === "reviews/queue") {
+				const { q } = r.request().postDataJSON();
+				if (
+					q &&
+					!`${row.name} ${title}`.toLowerCase().includes(q.toLowerCase())
+				)
+					return json({
+						rows: [],
+						total: 0,
+						...(path === "reviews/queue" ? { staff: [] } : {}),
+					});
+			}
 			if (path === "staff/review-oversight")
 				return json({
 					rows: [
@@ -365,6 +399,12 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 		await page.reload();
 		await expect(page.getByText("50%", { exact: true })).toBeVisible();
 		await expect(page.getByText("84%", { exact: true })).toBeVisible();
+		const grade = page.locator("article").filter({
+			has: page.getByText("81.55", { exact: true }),
+		});
+		await expect(grade.getByRole("listitem")).toHaveText([
+			"Workshop attendance",
+		]);
 		await page
 			.getByRole("button", { name: "View details", exact: true })
 			.click();
@@ -420,12 +460,14 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 		await page.goto(`${base}/admin/admin/reviews`);
 		await page.getByRole("button", { name: "Filter", exact: true }).click();
 		const adminSearch = page.getByRole("searchbox", {
-			name: /Search this page/,
+			name: "Search by learner or assignment",
 		});
 		await adminSearch.fill("missing");
-		await expect(page.getByText("No matches on this page.")).toBeVisible();
+		await expect(page.getByText("No matching reviews.")).toBeVisible();
 		await adminSearch.clear();
-		await page.locator(".queue-controls select").selectOption("oldest");
+		await page
+			.getByRole("combobox", { name: "Sort reviews" })
+			.selectOption("oldest");
 		await check("admin-queue");
 		await page.getByRole("button", { name: /Sample Learner/ }).click();
 		await expect(
@@ -447,9 +489,10 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 					"3",
 				]);
 				const search = page.getByRole("searchbox", {
-					name: /Search this page/,
+					name: "Search by learner or assignment",
 				});
 				await search.fill("absentlearner");
+				await expect(page.getByText("No matching reviews.")).toBeVisible();
 				await expect(
 					page.getByRole("button", { name: /Sample Learner/ }),
 				).toHaveCount(0);
@@ -476,6 +519,22 @@ test("assessment responses, pending receipt and scoped review fit the workspace"
 			await page.getByRole("button", { name: "View evidence" }).click();
 			await expect(page.getByRole("dialog")).toBeVisible();
 			await page.keyboard.press("Escape");
+			if (role === "lead") {
+				const publish = page.getByRole("button", {
+					name: "Publish",
+					exact: true,
+				});
+				await expect(publish).toBeDisabled();
+				await page
+					.getByLabel("Feedback shared on publication")
+					.fill("Clear reasoning.");
+				await publish.click();
+				await expect(
+					page.getByRole("dialog", { name: "Publish this evaluation?" }),
+				).toBeVisible();
+				await page.keyboard.press("Escape");
+				await expect(page.getByRole("dialog")).toHaveCount(0);
+			}
 			await page.goto(`${base}/admin/${role}/competencies`);
 			await page.getByRole("button", { name: "Verify", exact: true }).click();
 			await expect(page.getByRole("dialog")).toContainText("Sample Learner");

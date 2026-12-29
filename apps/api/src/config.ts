@@ -4,6 +4,7 @@ const origin = z
 	.string()
 	.url()
 	.refine((value) => {
+		if (!URL.canParse(value)) return false;
 		const url = new URL(value);
 		return url.origin === value && ["http:", "https:"].includes(url.protocol);
 	});
@@ -34,11 +35,12 @@ export function config(env: NodeJS.ProcessEnv) {
 	if (
 		env.NODE_ENV === "production" &&
 		env.DATABASE_URL &&
-		(!env.BETTER_AUTH_URL?.startsWith("https://") ||
+		(!origin.safeParse(env.BETTER_AUTH_URL).success ||
+			!env.BETTER_AUTH_URL?.startsWith("https://") ||
 			!env.WEB_ORIGIN?.startsWith("https://") ||
 			!env.BETTER_AUTH_SECRET ||
-			env.BETTER_AUTH_SECRET.length < 32 ||
-			!env.TURNSTILE_SECRET_KEY)
+			env.BETTER_AUTH_SECRET.trim().length < 32 ||
+			!env.TURNSTILE_SECRET_KEY?.trim())
 	)
 		throw Error(
 			"HTTPS origins, Better Auth secret and Turnstile configuration required",

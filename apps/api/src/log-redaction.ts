@@ -1,0 +1,35 @@
+// Keep identifiers for correlation, never the payload behind them.
+const sensitive = [
+	"authorization",
+	"cookie",
+	"email",
+	"password",
+	"token",
+	"body",
+	"headers",
+	"query",
+	"url",
+	"grade",
+	"grades",
+	"score",
+	"answer",
+	"answers",
+	"keys",
+	"chat",
+	"messageBody",
+	"signedUrl",
+	"rationale",
+	"feedback",
+	"notes",
+	"review",
+	"candidate",
+	"secret",
+	"accessToken",
+	"refreshToken",
+	"sessionToken",
+];
+
+export const logRedaction = {
+	paths: sensitive.flatMap((key) => [key, `*.${key}`, `*.*.${key}`]),
+	remove: true,
+};

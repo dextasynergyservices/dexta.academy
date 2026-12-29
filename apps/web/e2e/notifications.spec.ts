@@ -30,14 +30,18 @@ for (const theme of ["light", "dark"])
 				},
 				disconnect = () => {},
 				event = () => {};
-			const items = ["release", "workshop", "mention", "team", "feedback"].map(
-				(kind, i) => ({
-					kind,
-					id: crypto.randomUUID(),
-					created: new Date(Date.now() - i * 3600000).toISOString(),
-					read: i > 2,
-				}),
-			);
+			const items = [
+				"release",
+				"workshop",
+				"mention",
+				...Array<string>(7).fill("team"),
+				"feedback",
+			].map((kind, i) => ({
+				kind,
+				id: crypto.randomUUID(),
+				created: new Date(Date.now() - i * 3600000).toISOString(),
+				read: i > 2,
+			}));
 			const count = () => items.filter((x) => !x.read).length;
 			await page.route(/^https:\/\//, (r) => r.abort());
 			await page.route("**/api/v1/**", (r) => {
@@ -61,10 +65,13 @@ for (const theme of ["light", "dark"])
 					const filtered = items.filter(
 						(x) => url.searchParams.get("filter") !== "unread" || !x.read,
 					);
-					const offset = url.searchParams.has("before") ? 3 : 0;
+					const before = url.searchParams.get("before");
+					const size = Number(url.searchParams.get("size"));
+					const offset = filtered.findIndex((item) => item.id === before) + 1;
+					const rows = filtered.slice(offset, offset + size);
 					return json({
-						items: filtered.slice(offset, offset + 3),
-						next: filtered.length > offset + 3 ? filtered[2].id : null,
+						items: rows,
+						next: filtered.length > offset + size ? rows.at(-1)?.id : null,
 						unread: count(),
 						preferences,
 						...(role === "admin" ? { deliveryFailed: true } : {}),
@@ -103,11 +110,23 @@ for (const theme of ["light", "dark"])
 				dialog.getByText("Workshop reminder", { exact: true }),
 			).toBeVisible();
 			await checkLayout(page, `inbox-${theme}`);
-			await button("Older").click();
+			const size = dialog.getByRole("combobox", { name: "Rows per page" });
+			await expect(size).toHaveValue("20");
+			await expect(button("Next page")).toBeDisabled();
+			await size.selectOption("10");
+			await expect(
+				dialog.getByText("Feedback is available", { exact: true }),
+			).toHaveCount(0);
+			await button("Next page").click();
+			await expect(dialog.getByText("Page 2", { exact: true })).toBeVisible();
 			await expect(
 				dialog.getByText("Feedback is available", { exact: true }),
 			).toBeVisible();
-			await button("Newer").click();
+			await button("Previous page").click();
+			await expect(dialog.getByText("Page 1", { exact: true })).toBeVisible();
+			await expect(size).toHaveValue("10");
+			await size.selectOption("50");
+			await expect(button("Next page")).toBeDisabled();
 			await button("Mark as read · You were mentioned").click();
 			await button("Unread (2)").click();
 			await dialog.getByText("Workshop reminder", { exact: true }).click();

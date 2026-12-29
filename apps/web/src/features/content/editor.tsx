@@ -1,7 +1,8 @@
 import type { ContentBody, Curriculum, Lesson } from "@dexta/pkg-contracts";
-import { useTranslation } from "react-i18next";
-import { ChevronUp, ChevronDown, Trash2, Copy, Plus } from "lucide-react";
+import { ChevronDown, ChevronUp, Copy, Plus, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+
 const identity = () => ({ id: crypto.randomUUID(), title: "" });
 const resource = (): Lesson["resources"][number] => ({
 	...identity(),
@@ -32,18 +33,18 @@ export function empty(kind: ContentBody["kind"]): ContentBody {
 				kind,
 				title: "",
 				weights: {
-					daily: 0,
-					assessments: 0,
-					weekly: 0,
-					capstone: 0,
-					defence: 0,
-					professionalism: 0,
+					daily: 15,
+					assessments: 10,
+					weekly: 25,
+					capstone: 30,
+					defence: 15,
+					professionalism: 5,
 				},
-				teamPercent: 0,
-				pass: 0,
-				defenceMinimum: 0,
-				minimumCompetency: 0,
-				workshops: 0,
+				teamPercent: 40,
+				pass: 75,
+				defenceMinimum: 60,
+				minimumCompetency: 3,
+				workshops: 3,
 			}
 		: { kind, title: "", locale: "en", competencies: [], courses: [course()] };
 }

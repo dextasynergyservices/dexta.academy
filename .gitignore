@@ -45,6 +45,7 @@ test-results/
 
 PROGRESS.md
 AGENTS.md
+/qa/
 
 # One-off local Phase 2 verification helpers
 /apps/api/scripts/phase2-local.mjs

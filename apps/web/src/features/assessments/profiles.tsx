@@ -18,6 +18,7 @@ import { api } from "@/lib/api";
 import { initials } from "../identity/profile";
 import { AttendanceHistory } from "../learning/attendance";
 import { completion } from "../learning/completion";
+import { AcademicTime } from "./academic-time";
 import { Scope } from "./common";
 import { Tests, useTests } from "./learner";
 import { Outcome } from "./outcomes";
@@ -502,7 +503,7 @@ function Detail({
 											· {v.level}/4
 										</strong>
 										<small>
-											{v.reviewer} · {new Date(v.date).toLocaleDateString()}
+											{v.reviewer} · <AcademicTime stamp={v.date} dateOnly />
 										</small>
 										<p>{v.notes}</p>
 										<p>
@@ -546,7 +547,7 @@ function Detail({
 							<summary>{t("snapshots")}</summary>
 							{p.snapshots.map((x) => (
 								<p key={x.id}>
-									{new Date(x.date).toLocaleString()} ·{" "}
+									<AcademicTime stamp={x.date} /> ·{" "}
 									{x.assessments === null
 										? t("incomplete")
 										: `${x.assessments.toFixed(2)}%`}

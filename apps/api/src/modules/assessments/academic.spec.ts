@@ -51,6 +51,16 @@ it("keeps fractional points and every readiness gate", () => {
 });
 it("blocks each missing graduation requirement even with an 81.55 overall", () => {
 	const complete = { projects: 3, capstone: true, defence: 70, attendance: 3 };
+	expect(
+		readiness(p, 81.55, [3, 4], { ...complete, requiredProjects: 4 }),
+	).toEqual(["projects"]);
+	expect(
+		readiness(p, 81.55, [3, 4], {
+			...complete,
+			projects: 2,
+			requiredProjects: 2,
+		}),
+	).toEqual([]);
 	for (const gate of [
 		"projects",
 		"capstone",

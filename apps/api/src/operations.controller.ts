@@ -14,8 +14,13 @@ import { ApiExcludeController } from "@nestjs/swagger";
 import type { Request } from "express";
 import { z } from "zod";
 import { DatabaseService } from "./database.js";
-import { requireLocalOperations } from "./local-operations.js";
+import {
+	localOperations,
+	reportUsers,
+	requireFeature,
+} from "./local-operations.js";
 import { detectLocalSupport } from "./modules/enrollments/index.js";
+import { FilesService } from "./modules/files/files.module.js";
 import { MailService } from "./modules/mail/mail.module.js";
 import { scheduleEvent, signals } from "./modules/notifications/index.js";
 
@@ -45,7 +50,6 @@ function verify(actual: string | undefined, expected: string) {
 		throw new UnauthorizedException();
 }
 function machine(req: Request) {
-	requireLocalOperations();
 	if (req.originalUrl.includes("?") || req.headers.cookie || req.headers.origin)
 		throw new BadRequestException();
 }
@@ -55,11 +59,13 @@ function machine(req: Request) {
 export class OperationsController {
 	constructor(
 		@Inject(DatabaseService) private readonly db: DatabaseService,
+		@Inject(FilesService) private readonly files: FilesService,
 		@Inject(MailService) private readonly mail: MailService,
 	) {}
 	@Post("webhooks/github")
 	@HttpCode(204)
 	async github(@Req() req: RawBodyRequest<Request>) {
+		requireFeature("GITHUB");
 		machine(req);
 		const secret = process.env.GITHUB_WEBHOOK_SECRET;
 		if (!secret || secret.length < 32) throw new ServiceUnavailableException();
@@ -91,6 +97,12 @@ export class OperationsController {
 	@Post("internal/jobs/:job")
 	@HttpCode(200)
 	async job(@Req() req: Request) {
+		requireFeature("JOBS");
+		if (
+			req.headers["transfer-encoding"] ||
+			Number(req.headers["content-length"] ?? 0) !== 0
+		)
+			throw new BadRequestException();
 		machine(req);
 		const name = z
 			.enum(["outbox-recovery", "reminders", "risk-rollup", "orphan-cleanup"])
@@ -134,11 +146,23 @@ export class OperationsController {
 		if (job === "outbox-recovery") {
 			signals.emit("pending");
 			let count = 0;
-			while (count < 10 && (await this.mail.dispatch(true))) count++;
+			const stop = Date.now() + 14000;
+			while (
+				count < 10 &&
+				Date.now() < stop &&
+				(await this.mail.dispatch(localOperations()))
+			)
+				count++;
 			return count;
 		}
+		if (job === "orphan-cleanup" && !localOperations()) {
+			requireFeature("ORPHAN_CLEANUP");
+			return this.files.cleanup();
+		}
+		if (job === "risk-rollup") requireFeature("SUPPORT");
 		return this.db.db.transaction(async (tx) => {
 			await tx.query("set local statement_timeout='3s'");
+			await tx.query("set local transaction_timeout='20s'");
 			if (job === "orphan-cleanup")
 				return (
 					await tx.query(
@@ -150,7 +174,7 @@ export class OperationsController {
 					`select o.id from cohort_tracks o join cohorts h on h.id=o.cohort_id
  join enrollments e on e.scope_id=o.id join "user" u on u.id=e.user_id
  left join learner_metrics m on m.enrollment_id=e.id and m.scope_id=o.id
- where h.state='active' and e.state='active' and u.email like '%@example.invalid'
+ where h.state='active' and e.state='active' and ${reportUsers()}
  and h.start_date<=(now() at time zone h.timezone)::date
  group by o.id order by min(coalesce(m.measured_at,'-infinity'::timestamptz)),o.id limit 5`,
 				);
@@ -160,7 +184,7 @@ export class OperationsController {
 			const rows =
 				await tx.query(`select e.id,e.scope_id,p.id release,coalesce(g.due_at,r.due_at) due from release_plans p join activity_releases r on r.id=p.id join cohort_tracks o on o.id=p.scope_id and o.curriculum_id=p.version_id join cohorts h on h.id=o.cohort_id join enrollments e on e.scope_id=o.id join "user" u on u.id=e.user_id
  left join lateral(select due_at,opens_at from activity_overrides where release_id=p.id and enrollment_id=e.id and revision>r.closed_revision and team_member_id is null order by revision desc limit 1)g on true
- where u.email like '%@example.invalid' and e.state='active' and h.state='active' and r.published and not r.manual_close and coalesce(g.opens_at,r.opens_at)<=now() and coalesce(g.due_at,r.due_at)>now() and coalesce(g.due_at,r.due_at)<=now()+interval '24 hours'
+ where ${reportUsers()} and e.state='active' and h.state='active' and r.published and not r.manual_close and coalesce(g.opens_at,r.opens_at)<=now() and coalesce(g.due_at,r.due_at)>now() and coalesce(g.due_at,r.due_at)<=now()+make_interval(hours=>coalesce((select (body->>'reminderHours')::int from business_policies where revision=h.business_revision),24))
  and (exists(select 1 from assessment_versions where id=p.id and published) or exists(select 1 from project_assignments where id=p.id and enrollment_id=e.id))
  and not exists(select 1 from assessment_attempts where assessment_id=p.id and enrollment_id=e.id and submitted_at is not null)
  and not exists(select 1 from project_submissions where assignment_id=p.id and submitted_at is not null)
