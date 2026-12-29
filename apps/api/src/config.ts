@@ -30,6 +30,8 @@ const schema = z.object({
 	SENTRY_ENVIRONMENT: z.string().optional(),
 });
 export function config(env: NodeJS.ProcessEnv) {
+	if (env.RENDER === "true" && env.NODE_ENV !== "production")
+		throw Error("Set NODE_ENV=production on the Render API service");
 	if (env.NODE_ENV === "production" && env.WEB_ORIGIN && !env.DATABASE_URL)
 		throw Error("DATABASE_URL required");
 	if (
@@ -56,5 +58,8 @@ export function config(env: NodeJS.ProcessEnv) {
 			"Invalid environment keys: " +
 				result.error.issues.map((i) => i.path.join(".")).join(", "),
 		);
-	return result.data;
+	return {
+		...result.data,
+		prettyLogs: env.NODE_ENV === "development" && env.LOG_JSON !== "true",
+	};
 }

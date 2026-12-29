@@ -6,6 +6,21 @@ import { HealthService } from "./modules/health/health.service.js";
 import { ReadinessRepository } from "./modules/health/readiness.repository.js";
 
 describe("API bootstrap", () => {
+	it("only enables pretty logs for explicit local development", () => {
+		expect(config({}).prettyLogs).toBe(false);
+		expect(config({ NODE_ENV: "development" }).prettyLogs).toBe(true);
+		expect(
+			config({ NODE_ENV: "development", LOG_JSON: "true" }).prettyLogs,
+		).toBe(false);
+		expect(config({ NODE_ENV: "test" }).prettyLogs).toBe(false);
+	});
+	it("rejects Render development mode before initializing the logger", () => {
+		for (const NODE_ENV of [undefined, "development", "test"]) {
+			expect(() => config({ RENDER: "true", NODE_ENV })).toThrow(
+				"NODE_ENV=production",
+			);
+		}
+	});
 	it("requires an exact HTTPS auth origin and populated production secrets", () => {
 		const env = {
 			NODE_ENV: "production",
@@ -16,6 +31,7 @@ describe("API bootstrap", () => {
 			TURNSTILE_SECRET_KEY: "synthetic",
 		};
 		expect(config(env).WEB_ORIGIN).toBe(env.WEB_ORIGIN);
+		expect(config({ ...env, RENDER: "true" }).prettyLogs).toBe(false);
 		for (const url of [
 			"https://",
 			"http://api.example.invalid",

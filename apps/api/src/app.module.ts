@@ -41,10 +41,7 @@ const env = config(process.env);
 				},
 				autoLogging: false,
 				redact: logRedaction,
-				transport:
-					env.NODE_ENV === "development" && process.env.LOG_JSON !== "true"
-						? { target: "pino-pretty" }
-						: undefined,
+				transport: env.prettyLogs ? { target: "pino-pretty" } : undefined,
 			},
 		}),
 		ThrottlerModule.forRoot([{ ttl: 60000, limit: 120 }]),
