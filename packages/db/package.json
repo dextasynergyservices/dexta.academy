@@ -12,8 +12,8 @@
 	"scripts": {
 		"build": "tsc -p tsconfig.json",
 		"db:generate": "drizzle-kit generate",
-		"db:migrate": "bun run build && node --env-file-if-exists=.env dist/migrate.js",
-		"db:seed": "bun run build && node --env-file-if-exists=../../apps/api/.env --env-file-if-exists=.env dist/seed.js"
+		"db:migrate": "bun run build && node --env-file-if-exists=../../apps/api/.env dist/migrate.js",
+		"db:seed": "bun run build && node --env-file-if-exists=../../apps/api/.env dist/seed.js"
 	},
 	"dependencies": {
 		"drizzle-orm": "0.45.4",
