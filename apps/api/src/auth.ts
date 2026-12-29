@@ -1,13 +1,13 @@
-import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import {
+	type Database,
 	schema,
 	scopedOrm,
-	type Database,
 	type Transaction,
 } from "@dexta/pkg-db";
 import { ServiceUnavailableException } from "@nestjs/common";
-import { authOptions } from "./auth-options.js";
+import { betterAuth } from "better-auth";
+import { authOptions, sessionCookieAttributes } from "./auth-options.js";
 import { hash } from "./database.js";
 import { enqueue } from "./modules/mail/mail.module.js";
 export const origin = () => process.env.WEB_ORIGIN || "http://localhost:5173";
@@ -23,10 +23,15 @@ export function createAuth(db: Database, tx?: Transaction) {
 			enqueue(client, kind, email, link, hash(token));
 		return tx ? queue(tx) : db.transaction(queue);
 	};
+	const baseURL = process.env.BETTER_AUTH_URL || "http://localhost:3000";
 	return betterAuth({
 		...authOptions,
+		advanced: {
+			...authOptions.advanced,
+			defaultCookieAttributes: sessionCookieAttributes(origin(), baseURL),
+		},
 		secret,
-		baseURL: process.env.BETTER_AUTH_URL || "http://localhost:3000",
+		baseURL,
 		trustedOrigins: [origin()],
 		database: drizzleAdapter(tx ? scopedOrm(tx) : db.orm, {
 			provider: "pg",
