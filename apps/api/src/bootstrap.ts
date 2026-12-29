@@ -118,6 +118,7 @@ export async function createApp() {
 					requestId: id,
 					operation,
 					statusCode,
+					signInFailure: res.locals.signInFailure,
 					durationMs: Math.round(performance.now() - start),
 					sentryEventId: res.locals.sentryEventId,
 				},

@@ -1,21 +1,22 @@
 import {
 	Controller,
+	ForbiddenException,
+	Inject,
+	NotFoundException,
+	Param,
+	Post,
 	Req,
 	Res,
-	Post,
-	Inject,
-	Param,
-	ForbiddenException,
-	NotFoundException,
 	UnauthorizedException,
 } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import { Throttle, ThrottlerException } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import { origin } from "../../auth.js";
+import { localPasswordLogin } from "./local-login.js";
 import { SessionService } from "./session.service.js";
 import { Turnstile } from "./turnstile.js";
-import { localPasswordLogin } from "./local-login.js";
+
 const actions = new Map([
 	["sign-in/email", "login"],
 	["request-password-reset", "reset"],
@@ -112,7 +113,16 @@ export class AuthController {
 		if (path === "request-password-reset" || path === "send-verification-email")
 			return res.status(202).json({ ok: true });
 		if (reply.status === 429) throw new ThrottlerException();
-		if (!reply.ok) throw new UnauthorizedException();
+		if (!reply.ok) {
+			if (path === "sign-in/email") {
+				const code = (await reply.json().catch(() => null))?.code;
+				res.locals.signInFailure =
+					code === "INVALID_EMAIL_OR_PASSWORD" || code === "EMAIL_NOT_VERIFIED"
+						? code
+						: "AUTH_REJECTED";
+			}
+			throw new UnauthorizedException();
+		}
 		const cookies = reply.headers.getSetCookie();
 		const result = await reply.json().catch(() => ({}));
 		if (path.startsWith("two-factor/verify-")) {
