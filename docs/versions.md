@@ -37,6 +37,19 @@ The existing web preset is shadcn base-nova with Base UI, neutral tokens, CSS va
 
 Only public configuration belongs under VITE_. The web client may receive its API origin, public Turnstile site key, monitoring DSN and release metadata. Database URLs, auth secrets, R2 and Resend credentials and private monitoring tokens stay outside the client bundle.
 
+## Phase 7 pin review
+
+On 29 December 2026 the two application manifests replaced 28 version ranges with the exact existing Bun resolutions. The initial pin pass preserved all 1,467 lockfile package entries. A separate development dependency scan found eight high-severity advisories under the unused Nest Mau 0.2.9 CLI. Removing it eliminated the affected tmp 0.0.33 and undici 6.20.1 paths. The repeat scan including development dependencies reported zero high or critical findings. The six manifests use exact external dependency and development dependency versions and retain workspace references for internal packages. Both Docker base images have digest pins and all eight action references have full commit pins.
+
+| Workspace | Direct versions pinned in this pass                                                                                                                                                                                                                 |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API       | Nest common, core, platform-express and testing 12.7.2, CLI 12.0.15, schematics 12.0.17, reflect-metadata 0.2.2, rxjs 7.8.2, @types/express 5.0.6, Vitest and coverage-v8 4.1.12, source-map-support 0.5.21, TypeScript 6.0.3, Vite 8.4.4           |
+| Web       | Base UI 1.9.0, class-variance-authority 0.7.1, cn 0.5.2, next-themes 0.4.6, React and React DOM 19.3.1, shadcn 4.24.1, tw-animate-css 1.5.0, @types/react 19.3.4, @types/react-dom 19.3.0, @vitejs/plugin-react 6.3.1, TypeScript 7.0.2, Vite 8.4.4 |
+
 ## P5-E03 local chat dependencies
 
 Pinned on 2026-12-22 in apps/api with the root Bun lockfile. @nestjs/websockets and @nestjs/platform-ws 12.7.2 match the resolved Nest core. ws 8.23.4 handles server frames with @types/ws 8.18.2 for development. The browser uses its native WebSocket. See [protocol v1](api/events.md) and ADR-010. Check the production proxy and WSS session configuration before promotion.
+
+## Certificate generation
+
+The API pins PDFKit 0.21.0 and development declarations @types/pdfkit 0.17.7. The lead approved embedding [Noto Sans Regular](https://github.com/notofonts/noto-fonts/tree/main/hinted/ttf/NotoSans) with the bundled SIL Open Font License. Keep apps/api/fonts/LICENSE with the font in the API image. Test glyph checks and extraction when updating the renderer because coverage validation uses the embedded font face exposed by this PDFKit version.

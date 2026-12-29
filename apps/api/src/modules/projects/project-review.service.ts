@@ -9,13 +9,15 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { DatabaseService, record } from "../../database.js";
+import { requireGrading } from "../../grading-access.js";
 import type { ListWindow } from "../../list-window.js";
-import { requireLocalOperations } from "../../local-operations.js";
+import { hosted, reportUsers, requireFeature } from "../../local-operations.js";
 import { requestId } from "../../operation.js";
 import { score } from "../../rubric-score.js";
 import { FilesService } from "../files/files.module.js";
 import { SessionService } from "../identity/identity.module.js";
 import { projectFeedback } from "../notifications/index.js";
+import { githubRepository } from "./github.js";
 
 const source = (
 	lead = false,
@@ -46,38 +48,111 @@ export class ProjectReviewService {
 			return fn(tx, user.id, scopes);
 		});
 	}
-	metadata(req: Request, id: string, lead: boolean) {
-		requireLocalOperations();
-		return this.run(
-			req,
-			async (tx, actor, grants) => {
-				const {
-					rows: [item],
-				} = await tx.query(
-					`select s.evidence,a.id ${source(lead)} and s.id=$3 and u.email like '%@example.invalid'`,
-					[actor, grants, id],
-				);
-				if (!item) throw new NotFoundException();
-				const items = c.projectEvidence.parse(item.evidence).items;
-				const deliveries = await tx.query(
-					`select distinct b.full_name,d.sha from repository_bindings b join webhook_deliveries d using(installation,repository,full_name) where b.assignment_id=$1 and d.sha=any($2::text[])`,
-					[item.id, items.map((x) => x.sha.toLowerCase())],
-				);
-				return c.repositoryStatus.parse(
-					items
-						.filter((x) => x.sha)
-						.map((x) => ({
-							position: x.position,
-							observed: deliveries.rows.some(
-								(d) =>
-									x.value.toLowerCase().replace(/\/$/, "") ===
-										`https://github.com/${d.full_name}` &&
-									d.sha === x.sha.toLowerCase(),
-							),
-						})),
-				);
-			},
-			lead,
+	async bind(
+		req: Request,
+		id: string,
+		data: ReturnType<typeof c.repositoryBinding.parse>,
+	) {
+		if (!hosted("GITHUB")) throw new ForbiddenException();
+		const check = async (tx: Transaction) => {
+			const actor = await this.sessions.current(req, tx);
+			if (
+				!actor.staffAuthorized ||
+				!actor.grants.some((g) => g.role === "admin")
+			)
+				throw new ForbiddenException();
+			const row = (
+				await tx.query(
+					"select e.scope_id from project_assignments a join enrollments e on e.id=a.enrollment_id join cohorts h on h.id=e.cohort_id where a.id=$1 and e.state='active' and h.state='active' for share of a,e,h",
+					[id],
+				)
+			).rows[0];
+			if (!row) throw new NotFoundException();
+			return { actor: actor.id, scope: row.scope_id };
+		};
+		await this.db.db.transaction(check);
+		await githubRepository(data, []);
+		return this.db.db.transaction(async (tx) => {
+			const { actor, scope } = await check(tx);
+			const inserted = await tx.query(
+				"insert into repository_bindings(assignment_id,installation,repository,full_name) values($1,$2,$3,$4) on conflict do nothing",
+				[id, data.installation, data.repository, data.fullName],
+			);
+			if (!inserted.rowCount) throw new ConflictException();
+			await record(
+				tx,
+				actor,
+				scope,
+				requestId(req),
+				"repository.bind",
+				id,
+				data.reason,
+				{ repository: data.repository, installation: data.installation },
+			);
+			return { id };
+		});
+	}
+	async metadata(req: Request, id: string, lead: boolean) {
+		requireFeature("GITHUB");
+		const read = () =>
+			this.run(
+				req,
+				async (tx, actor, grants) => {
+					const {
+						rows: [item],
+					} = await tx.query(
+						`select s.evidence,a.id ${source(lead)} and s.id=$3 and ${reportUsers()}`,
+						[actor, grants, id],
+					);
+					if (!item) throw new NotFoundException();
+					const items = c.projectEvidence.parse(item.evidence).items;
+					const deliveries = await tx.query(
+						`select distinct b.full_name,d.sha from repository_bindings b join webhook_deliveries d using(installation,repository,full_name) where b.assignment_id=$1 and d.sha=any($2::text[])`,
+						[item.id, items.map((x) => x.sha.toLowerCase())],
+					);
+					const binding = (
+						await tx.query(
+							'select installation,repository,full_name as "fullName" from repository_bindings where assignment_id=$1',
+							[item.id],
+						)
+					).rows[0];
+					return {
+						binding,
+						items: items
+							.filter((x) => x.sha)
+							.map((x) => ({
+								position: x.position,
+								repo: x.value.toLowerCase().replace(/\/$/, ""),
+								sha: x.sha.toLowerCase(),
+							})),
+						observed: new Set<string>(deliveries.rows.map((d) => d.sha)),
+					};
+				},
+				lead,
+			);
+		const sourceData = await read();
+		const { binding, items } = sourceData;
+		const matches = items.filter(
+			(x) => binding && x.repo === `https://github.com/${binding.fullName}`,
+		);
+		if (hosted("GITHUB") && matches.length) {
+			const verified = await githubRepository(
+				c.repositoryBinding.parse({ ...binding, reason: "Check commit" }),
+				matches.map((x) => x.sha),
+			);
+			const latest = await read();
+			if (
+				JSON.stringify(latest.binding) !== JSON.stringify(binding) ||
+				JSON.stringify(latest.items) !== JSON.stringify(items)
+			)
+				throw new ConflictException();
+			sourceData.observed = verified;
+		}
+		return c.repositoryStatus.parse(
+			items.map((x) => ({
+				position: x.position,
+				observed: matches.includes(x) && sourceData.observed.has(x.sha),
+			})),
 		);
 	}
 	list(req: Request, scope: string, lead = false, page: ListWindow = {}) {
@@ -132,11 +207,12 @@ ${source(lead)} and o.id=$3 and pr.published_at is null ${lead ? "and pr.submiss
 			async (tx, actor, grants) => {
 				const row = (
 					await tx.query(
-						`select o.id as scope,r.body as rubric ${source(lead)} and s.id=$3 for update of s`,
+						`select o.track_id,o.id as scope,r.body as rubric ${source(lead)} and s.id=$3 for update of s`,
 						[actor, grants, id],
 					)
 				).rows[0];
 				if (!row) throw new NotFoundException();
+				if (lead) await requireGrading(tx, actor, row.track_id);
 				if (
 					(
 						await tx.query(

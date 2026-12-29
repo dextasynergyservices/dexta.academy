@@ -22,13 +22,31 @@ export class OutcomesController {
 		@Inject(Outcomes) private readonly o: Outcomes,
 		@Inject(Talent) private readonly t: Talent,
 	) {}
+	@Get("certificates/:id/download")
+	@ApiQuery({ name: "ref", type: String, format: "uuid" })
+	@operation(
+		"activeCertificate",
+		"Authorize a short-lived private download for the current active certificate",
+		"learner owner or assigned lead",
+		c.certificateFile,
+		undefined,
+		true,
+		true,
+	)
+	activeCertificate(
+		@Req() req: Request,
+		@Param("id", ParseUUIDPipe) id: string,
+		@Query("ref", ParseUUIDPipe) ref: string,
+	) {
+		return this.o.download(req, id, ref);
+	}
 	@Get("certificates/:id")
 	@ApiQuery({ name: "ref", type: String, format: "uuid" })
 	@operation(
 		"downloadCertificate",
-		"Download active private simulated certificate PDF by enrollment and reference",
+		"Download active private certificate PDF by enrollment and reference",
 		"learner owner or assigned lead",
-		c.certificateFile,
+		c.legacyCertificate,
 		undefined,
 		true,
 		true,
@@ -38,12 +56,12 @@ export class OutcomesController {
 		@Param("id", ParseUUIDPipe) id: string,
 		@Query("ref", ParseUUIDPipe) ref: string,
 	) {
-		return this.o.download(req, id, ref);
+		return this.o.download(req, id, ref, true);
 	}
 	@Get("graduation-decisions/:id")
 	@operation(
 		"graduationStatus",
-		"Read synthetic graduation status and role-specific evidence",
+		"Read graduation status and role-specific evidence",
 		"learner owner, assigned evaluator or lead",
 		c.graduationStatus,
 		undefined,
@@ -93,7 +111,7 @@ export class OutcomesController {
 	@Post("certificates/:id")
 	@operation(
 		"changeCertificate",
-		"Issue, revoke or reissue a private simulated certificate for an enrollment",
+		"Issue, revoke or reissue a private certificate for an enrollment",
 		"assigned lead",
 		c.outcomeId,
 		c.certificateChange,
@@ -110,7 +128,7 @@ export class OutcomesController {
 	@Post("staff/academic-export")
 	@operation(
 		"academicExport",
-		"Audit and export up to 500 synthetic academic records",
+		"Audit and export up to 500 academic records",
 		"admin or assigned lead",
 		c.rosterCsv,
 		c.exportAcademics,
@@ -125,7 +143,7 @@ export class OutcomesController {
 	@ApiQuery({ name: "size", enum: ["10", "20", "50"], required: false })
 	@operation(
 		"availableReviewers",
-		"List local reviewers for a synthetic graduate",
+		"List reviewers for a graduate",
 		"assigned lead",
 		c.talentOptions,
 		undefined,
@@ -185,7 +203,7 @@ export class OutcomesController {
 	})
 	@operation(
 		"candidatePage",
-		"Search assigned synthetic cases by name, track and latest recommendation. Pass next as the exclusive after cursor.",
+		"Search assigned cases by name, track and latest recommendation. Pass next as the exclusive after cursor.",
 		"assigned talent reviewer",
 		c.candidatePage,
 		undefined,
@@ -198,7 +216,7 @@ export class OutcomesController {
 	@Get("talent-cases")
 	@operation(
 		"candidatePool",
-		"Read up to 100 explicitly assigned synthetic packets",
+		"Read up to 100 explicitly assigned packets",
 		"assigned talent reviewer",
 		c.candidateList,
 		undefined,

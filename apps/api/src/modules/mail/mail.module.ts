@@ -149,7 +149,7 @@ export class MailService {
 		if (!process.env.RESEND_FROM) throw new ServiceUnavailableException();
 		const { data, error } = await this.client.emails.send(
 			{ from: process.env.RESEND_FROM, to: recipient, ...message },
-			{ idempotencyKey: id },
+			{ idempotencyKey: id, signal: AbortSignal.timeout(6000) },
 		);
 		if (error || !data) throw new Error("Delivery unavailable");
 		return data.id;

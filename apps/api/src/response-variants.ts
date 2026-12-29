@@ -9,6 +9,11 @@ import { z } from "zod";
 const profile = c.academicProfile.omit({ publishedOverall: true }).strip();
 const schedule = { defenceAt: true, defenceRevision: true } as const;
 export const originalJson = new Map<z.ZodType, z.ZodType>([
+	[
+		c.graduationStatus,
+		c.graduationStatus.omit({ requiredProjects: true }).strip(),
+	],
+	[c.teamCandidates, c.teamCandidates.omit({ limits: true }).strip()],
 	[c.academicProfile, profile],
 	[c.matrix, z.array(profile)],
 	[

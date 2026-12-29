@@ -9,7 +9,11 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { record } from "../../database.js";
-import { localOperations } from "../../local-operations.js";
+import {
+	hosted,
+	localOperations,
+	reportUsers,
+} from "../../local-operations.js";
 import { requestId } from "../../operation.js";
 import { Attempts } from "./Attempts.js";
 import { Authoring } from "./Authoring.js";
@@ -158,9 +162,10 @@ where e.scope_id=$1 and o.curriculum_id=$2 and e.state='active' and ($3::uuid is
 			id,
 			async (tx, s) => {
 				const profiles = await this.profiles(tx, id, s.version, s.lead);
-				if (!s.lead || !localOperations()) return profiles;
+				if (!s.lead || (!localOperations() && !hosted("GRADUATION")))
+					return profiles;
 				const { rows } = await tx.query(
-					`select distinct on(d.enrollment_id) d.enrollment_id,(d.snapshot->'grade'->>'overall')::float8 score from graduation_decisions d join enrollments e on e.id=d.enrollment_id join "user" u on u.id=e.user_id where e.scope_id=$1 and e.state='active' and u.email like '%@example.invalid' order by d.enrollment_id,d.revision desc`,
+					`select distinct on(d.enrollment_id) d.enrollment_id,(d.snapshot->'grade'->>'overall')::float8 score from graduation_decisions d join enrollments e on e.id=d.enrollment_id join "user" u on u.id=e.user_id where e.scope_id=$1 and e.state='active' and ${reportUsers()} order by d.enrollment_id,d.revision desc`,
 					[id],
 				);
 				const scores = new Map(rows.map((x) => [x.enrollment_id, x.score]));

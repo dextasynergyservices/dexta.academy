@@ -30,3 +30,6 @@ packages/db/src/seed.ts
 **/*.key
 **/*.log
 **/*.tsbuildinfo
+
+!apps/api/fonts/
+!apps/api/fonts/**

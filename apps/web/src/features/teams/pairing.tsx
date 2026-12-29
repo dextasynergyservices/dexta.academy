@@ -192,12 +192,15 @@ function Members({
 	);
 	const { t: shared } = useTranslation("shell");
 	const write = useWrite(save);
-	const exception = members.length < 3 || members.length > 5;
+	const limits = options.limits ?? { min: 3, max: 5, exceptions: true };
+	const exception = members.length < limits.min || members.length > limits.max;
+	const blocked = exception && !limits.exceptions;
 	return (
 		<form
 			className="flow"
 			onSubmit={(e) => {
 				e.preventDefault();
+				if (blocked) return;
 				const roster = {
 					mentor,
 					reason,
@@ -255,7 +258,10 @@ function Members({
 						)
 						.join(" · ")}
 				</p>
-				{t("size")}
+				{t(limits.exceptions ? "size" : "strictSize", {
+					min: limits.min,
+					max: limits.max,
+				})}
 			</div>
 			<input
 				type="search"
@@ -346,7 +352,7 @@ function Members({
 				</label>
 			)}
 			<label>
-				{t(exception ? "exception" : "reason")}
+				{t(exception && !blocked ? "exception" : "reason")}
 				<textarea
 					required
 					minLength={3}
@@ -359,7 +365,9 @@ function Members({
 			<button
 				className="action"
 				type="submit"
-				disabled={write.busy || !members.length || !details.name.trim()}
+				disabled={
+					blocked || write.busy || !members.length || !details.name.trim()
+				}
 			>
 				{t(write.busy ? "saving" : "save")}
 			</button>

@@ -125,12 +125,24 @@ export function Outcome({
 		try {
 			const { decision, certificate, revoked, review } = data;
 			if (action === "download" && certificate) {
-				const r = await api.GET("/api/v1/certificates/{id}", {
+				const r = await api.GET("/api/v1/certificates/{id}/download", {
 					params: { ...params, query: { ref: certificate } },
 					cache: "no-store",
 				});
 				if (!r.data) throw Error();
 				const a = document.createElement("a");
+				if ("url" in r.data) {
+					const url = new URL(r.data.url);
+					if (
+						url.protocol !== "https:" ||
+						!url.hostname.endsWith(".r2.cloudflarestorage.com")
+					)
+						throw Error();
+					a.href = url.href;
+					a.rel = "noreferrer";
+					a.click();
+					return;
+				}
 				a.href = URL.createObjectURL(
 					new Blob(
 						[Uint8Array.from(atob(r.data.pdf), (c) => c.charCodeAt(0))],
@@ -224,7 +236,7 @@ export function Outcome({
 			{!data && !error && <p role="status">{t("loading")}</p>}
 			{data && (
 				<>
-					<small>{t("demoOnly")}</small>
+					{import.meta.env.DEV && <small>{t("demoOnly")}</small>}
 					{data.decision && data.date ? (
 						<article>
 							<strong>

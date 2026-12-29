@@ -20,6 +20,7 @@ import { useLocalPage } from "../pagination";
 import { ScopePicker } from "../shell/track-picker";
 import { Briefs } from "./briefs";
 import { Editor, empty, Preview } from "./editor";
+import { GradingAccess } from "./grading-access";
 import "../programs/catalogue.css";
 import "./library.css";
 
@@ -351,6 +352,9 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 						</span>
 					)}
 				</div>
+				{!lead && track && kind === "policy" && (
+					<GradingAccess track={track} key={track} />
+				)}
 				<div className="cat-head content-title">
 					<div className="cat-title">
 						<span className="staff-caption">{s(lead ? "lead" : "admin")}</span>

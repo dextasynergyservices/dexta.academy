@@ -137,3 +137,14 @@ export function validEvidence(
 		return false;
 	}
 }
+
+export const repositoryBinding = z.strictObject({
+	installation: z.string().regex(/^[1-9][0-9]{0,14}$/),
+	repository: z.string().regex(/^[1-9][0-9]{0,14}$/),
+	fullName: z
+		.string()
+		.max(200)
+		.regex(/^[a-z0-9-]+\/[a-z0-9_-][a-z0-9._-]*$/),
+	reason: z.string().trim().min(5).max(500),
+});
+export const boundAssignment = z.strictObject({ id: z.uuid() });

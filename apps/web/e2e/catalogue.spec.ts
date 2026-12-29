@@ -333,6 +333,11 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 				});
 			if (path.endsWith("/project-totals"))
 				return r.fulfill({ json: { total: 2, reviewed: 1 } });
+			if (
+				path.endsWith("/enrollments") &&
+				new URL(req.url()).searchParams.get("attention") === "delayed"
+			)
+				return r.fulfill({ json: { items: [], next: null } });
 			if (path.endsWith("/enrollments") || path.endsWith(`/enrollments/${id}`))
 				return r.fulfill({
 					json: {
@@ -553,13 +558,25 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 		await page.getByRole("button", { name: "Export CSV" }).click();
 		expect((await download).suggestedFilename()).toBe("roster.csv");
 		await expect(page.getByText("50%", { exact: true })).toBeVisible();
+		const filteredRoster = (attention: string) =>
+			page.waitForResponse((response) => {
+				const url = new URL(response.url());
+				return (
+					url.pathname === "/api/v1/enrollments" &&
+					url.searchParams.get("attention") === attention &&
+					response.ok()
+				);
+			});
+		const delayed = filteredRoster("delayed");
 		await page.getByRole("button", { name: /Overdue lessons/ }).click();
+		await delayed;
 		await expect(
 			page.getByText("Example learner", { exact: true }),
 		).toHaveCount(0);
-		await page
-			.getByRole("button", { name: "1 With blockers", exact: true })
-			.click();
+		await Promise.all([
+			filteredRoster("blocked"),
+			page.getByRole("button", { name: "With blockers", exact: true }).click(),
+		]);
 		for (const width of [360, 1280]) {
 			await page.setViewportSize({ width, height: 844 });
 			expect(
@@ -613,9 +630,10 @@ test("staff catalogue supports deep links, responsive editing and duplicate feed
 		await page.setViewportSize({ width: 360, height: 800 });
 		await page.goto("http://127.0.0.1:5202/admin/mentor/learners");
 		await page.getByRole("button", { name: "Filters" }).click();
-		await page
-			.getByRole("button", { name: "1 With blockers", exact: true })
-			.click();
+		await Promise.all([
+			filteredRoster("blocked"),
+			page.getByRole("button", { name: "With blockers", exact: true }).click(),
+		]);
 		await expect(page.getByText("50%", { exact: true })).toBeVisible();
 		await page.getByRole("button", { name: /Filters/ }).click();
 		for (const width of [1440, 1024, 768, 390, 360]) {

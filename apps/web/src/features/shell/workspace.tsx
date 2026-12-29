@@ -39,6 +39,7 @@ import {
 import { Preferences, ThemeSwitch } from "./preferences";
 import { Loading, Problem } from "./states";
 
+const Policies = lazy(() => import("../identity/policies"));
 const Dashboard = lazy(() => import("../identity/dashboard"));
 const Community = lazy(() => import("../community/community"));
 const Programs = lazy(() => import("../programs/catalogue"));
@@ -433,7 +434,9 @@ function Shell({
 							state !== "normal"
 						}
 					>
-						{member && page === "community" ? (
+						{member && role === "admin" && page === "policies" ? (
+							<Policies />
+						) : member && page === "community" ? (
 							<Community
 								role={role}
 								account={member.id}
