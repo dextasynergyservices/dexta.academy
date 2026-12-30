@@ -1,12 +1,17 @@
-import { directory, roleName } from "@dexta/pkg-contracts";
-import { useEffect, useState } from "react";
+import { accessSort, directory, roleName } from "@dexta/pkg-contracts";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { z } from "zod";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePrompt } from "@/components/ui/prompt";
+import { StatusLabel } from "@/components/ui/status-label";
 import { api } from "@/lib/api";
+import { type Issue, issue } from "@/lib/feedback";
+import { FilterSheet, usePhoneFilters } from "../filter-sheet";
+import { ActiveFilters, SortLabel, useChoice } from "../list-tools";
 import { CursorPager, usePageSize } from "../pagination";
-import { Loading } from "../shell/states";
+import { Feedback, Loading } from "../shell/states";
 import { checked } from "./client";
 
 type Data = z.infer<typeof directory>;
@@ -18,45 +23,52 @@ export function ScopePicker({ scopes }: { scopes: Scope[] }) {
 	const current = scopes.find((v) => v.id === scope);
 	return (
 		<>
-			<label>
-				{t("scope")}
-				<select
-					name="scope"
-					required
-					value={current?.id ?? ""}
-					onChange={(e) => pick(e.target.value)}
-				>
-					<option value="">—</option>
-					{scopes.map((v) => (
-						<option value={v.id} key={v.id}>
-							{v.label}
-						</option>
-					))}
-				</select>
-			</label>
-			<label>
-				{t("role")}
-				<select name="role" key={scope} required disabled={!current}>
-					<option value="">—</option>
-					{current?.roles.map((r) => (
-						<option key={r} value={r}>
-							{s(r)}
-						</option>
-					))}
-				</select>
-			</label>
+			<ChoiceField
+				label={t("scope")}
+				name="scope"
+				required
+				value={current?.id ?? ""}
+				onChange={(e) => pick(e.target.value)}
+			>
+				<option value="">{t("chooseScope")}</option>
+				{scopes.map((v) => (
+					<option value={v.id} key={v.id}>
+						{v.label}
+					</option>
+				))}
+			</ChoiceField>
+			<ChoiceField
+				label={t("role")}
+				name="role"
+				key={scope}
+				required
+				disabled={!current}
+			>
+				<option value="">{t("chooseRole")}</option>
+				{current?.roles.map((r) => (
+					<option key={r} value={r}>
+						{s(r)}
+					</option>
+				))}
+			</ChoiceField>
 		</>
 	);
 }
 export function Directory({
+	member,
 	inviteOnly = false,
+	historyOnly = false,
+	onBusy,
 	admin,
 	self,
 	version,
 	onScopes,
 	refresh,
 }: {
+	member?: string;
 	inviteOnly?: boolean | "staff";
+	historyOnly?: boolean;
+	onBusy?: (value: boolean) => void;
 	admin: boolean;
 	self: string;
 	version: number;
@@ -68,10 +80,41 @@ export function Directory({
 	const { ask, prompt } = usePrompt();
 	const [inspect, inspectGrant] = useState<string>();
 	const [kind, setKind] = useState<"invitations" | "grants">(
-		admin && !inviteOnly ? "grants" : "invitations",
+		admin && !inviteOnly && !historyOnly ? "grants" : "invitations",
 	);
 	const [size, resize] = usePageSize();
+	const [q, search] = useState("");
+	const mobileFilters = usePhoneFilters();
+	const allowedRoles = roleName.options.filter(
+		(r) =>
+			admin ||
+			(kind === "invitations"
+				? r === "learner"
+				: r !== "admin" && r !== "talent"),
+	);
+	const sortLabels = [
+		t("emailUp"),
+		t("emailDown"),
+		s("stateUp"),
+		s("stateDown"),
+	];
+	const [role, choose] = useState<"" | (typeof roleName.options)[number]>("");
+	const [sort, order] = useChoice("accessSort", accessSort.options, "email");
+	const header = (field: "email" | "state", label: string) => (
+		<SortLabel
+			label={label}
+			direction={
+				sort === field ? "asc" : sort === `-${field}` ? "desc" : undefined
+			}
+			change={() => {
+				order(sort === field ? `-${field}` : field);
+				move([]);
+			}}
+		/>
+	);
 	const [history, move] = useState<string[]>([]);
+	const pending = useRef(false);
+	const [failure, fail] = useState<Issue>();
 	const [data, set] = useState<Data | null>();
 	const [busy, work] = useState(false),
 		[notice, say] = useState("");
@@ -81,7 +124,15 @@ export function Directory({
 	useEffect(() => {
 		const controller = new AbortController();
 		set(undefined);
-		const query = { kind, size, after: history.at(-1) };
+		const query = {
+			q: q || undefined,
+			role: role || undefined,
+			sort,
+			kind,
+			member: kind === "grants" ? member : undefined,
+			size,
+			after: history.at(-1),
+		};
 		async function load() {
 			try {
 				const result = directory.parse(
@@ -99,34 +150,44 @@ export function Directory({
 					set(result);
 					onScopes?.(result.scopes);
 				}
-			} catch {
+			} catch (e) {
 				if (!controller.signal.aborted) {
+					fail(issue(e));
 					set(null);
 					onScopes?.([]);
 				}
 			}
 		}
-		void load();
-		return () => controller.abort();
-	}, [kind, size, history, version, onScopes, retry]);
+		const timer = setTimeout(() => void load(), q ? 220 : 0);
+		return () => {
+			clearTimeout(timer);
+			controller.abort();
+		};
+	}, [member, kind, size, history, version, onScopes, retry, q, role, sort]);
 	async function run(fn: () => Promise<void>) {
+		if (pending.current) return;
+		pending.current = true;
 		work(true);
+		onBusy?.(true);
 		say("");
 		try {
 			await fn();
-			say(t("success"));
+			say(t(inviteOnly ? "pendingMail" : "success"));
 			move([]);
 			refresh();
-		} catch {
-			say(t("failure"));
+		} catch (e) {
+			say(s(issue(e, true)));
 		} finally {
+			pending.current = false;
 			work(false);
+			onBusy?.(false);
 		}
 	}
 	return (
 		<section className="flow">
 			{prompt}
-			{!inviteOnly && (
+			{admin && kind === "grants" && <h3>{t("grants")}</h3>}
+			{!admin && !member && !inviteOnly && (
 				<div className="controls">
 					{(["invitations", "grants"] as const).map((k) => (
 						<button
@@ -136,6 +197,8 @@ export function Directory({
 							key={k}
 							onClick={() => {
 								setKind(k);
+								search("");
+								choose("");
 								move([]);
 								say("");
 							}}
@@ -145,30 +208,127 @@ export function Directory({
 					))}
 				</div>
 			)}
-			<output>{notice}</output>
-			{data === undefined ? (
-				<Loading />
-			) : !data ? (
+			{!member && !inviteOnly && (
 				<>
-					<p role="alert">{t("failure")}</p>
-					<button type="button" onClick={() => again((n) => n + 1)}>
-						{s("retry")}
-					</button>
+					<div className="list-toolbar access-filters">
+						<input
+							type="search"
+							value={q}
+							placeholder={t("findAccess")}
+							aria-label={t("findAccess")}
+							maxLength={100}
+							onChange={(e) => {
+								search(e.target.value);
+								move([]);
+							}}
+						/>
+						{mobileFilters ? (
+							<FilterSheet
+								apply={() => move([])}
+								groups={[
+									{
+										label: t("allRoles"),
+										value: role,
+										options: [
+											{ value: "", label: t("allRoles") },
+											...allowedRoles.map((value) => ({
+												value,
+												label: s(value),
+											})),
+										],
+										change: (value) =>
+											choose(roleName.safeParse(value).data ?? ""),
+									},
+									{
+										label: s("sortRecords"),
+										value: sort,
+										options: accessSort.options.map((value, i) => ({
+											value,
+											label: sortLabels[i],
+										})),
+										change: (value) => order(accessSort.parse(value)),
+									},
+								]}
+							/>
+						) : (
+							<>
+								<select
+									value={role}
+									aria-label={t("allRoles")}
+									onChange={(e) => {
+										choose(roleName.safeParse(e.target.value).data ?? "");
+										move([]);
+									}}
+								>
+									<option value="">{t("allRoles")}</option>
+									{allowedRoles.map((r) => (
+										<option key={r} value={r}>
+											{s(r)}
+										</option>
+									))}
+								</select>
+								<select
+									value={sort}
+									aria-label={s("sortRecords")}
+									onChange={(e) => {
+										order(accessSort.parse(e.target.value));
+										move([]);
+									}}
+								>
+									{accessSort.options.map((x, i) => (
+										<option value={x} key={x}>
+											{sortLabels[i]}
+										</option>
+									))}
+								</select>
+							</>
+						)}
+					</div>
+					<ActiveFilters
+						items={[
+							q && {
+								id: "query",
+								label: q,
+								remove: () => {
+									search("");
+									move([]);
+								},
+							},
+							role && {
+								label: s(role),
+								remove: () => {
+									choose("");
+									move([]);
+								},
+							},
+						]}
+					/>
 				</>
+			)}
+			{notice && <output>{notice}</output>}
+			{data === undefined ? (
+				<Loading layout="table" />
+			) : !data ? (
+				<Feedback
+					error={failure ?? "readFailed"}
+					retry={() => again((n) => n + 1)}
+				/>
 			) : (
 				<>
-					{kind === "invitations" && (
+					{kind === "invitations" && !historyOnly && (
 						<form
-							className="panel flow"
+							className={inviteOnly ? "flow" : "panel flow"}
 							onChange={() => rotate(crypto.randomUUID())}
 							onSubmit={async (e) => {
 								e.preventDefault();
-								const f = new FormData(e.currentTarget);
+								const form = e.currentTarget;
+								const f = new FormData(form);
 								const email = String(f.get("email"));
 								if (!(await ask(t("confirmSend", { email })))) return;
 								void run(async () => {
 									checked(
 										await api.POST("/api/v1/invitations", {
+											signal: AbortSignal.timeout(15000),
 											body: {
 												email,
 												scope: String(f.get("scope")),
@@ -177,6 +337,7 @@ export function Directory({
 											},
 										}),
 									);
+									form.reset();
 									rotate(crypto.randomUUID());
 								});
 							}}
@@ -194,20 +355,37 @@ export function Directory({
 										: data.scopes
 								}
 							/>
-							<button className="action" type="submit" disabled={busy}>
-								{t("inviteOne")}
-							</button>
+							<div className="dialog-actions">
+								<button
+									className="action"
+									type="submit"
+									disabled={busy}
+									aria-busy={busy}
+								>
+									{t("inviteOne")}
+								</button>
+							</div>
 						</form>
 					)}
 					{!inviteOnly && (
 						<>
-							{!data.rows.length && <p>{s("hint")}</p>}
+							{!data.rows.length && (
+								<p>
+									{q || role
+										? s("noFiltered")
+										: historyOnly
+											? t("emptyHistory")
+											: member
+												? t("noGrants")
+												: s("hint")}
+								</p>
+							)}
 							{admin && kind === "grants" && data.rows.length > 0 && (
 								<div className="grant-head">
-									<span>{t("email")}</span>
+									{header("email", t("email"))}
 									<span>{t("role")}</span>
 									<span>{t("scope")}</span>
-									<span>{s("grantStatus")}</span>
+									{header("state", s("grantStatus"))}
 								</div>
 							)}
 							{data.rows.map((row) => (
@@ -233,22 +411,31 @@ export function Directory({
 												row.scope}
 										</span>
 									)}
-									<span>
+									<StatusLabel
+										tone={
+											row.state === "active" || row.state === "accepted"
+												? "success"
+												: row.state === "pending"
+													? "warning"
+													: row.state === "suspended" ||
+															row.state === "scopeSuspended"
+														? "error"
+														: "neutral"
+										}
+									>
 										{row.state === "pending"
 											? t("pendingMailStatus")
 											: t(row.state)}
-									</span>
-									{!admin && row.memberId && (
-										<code>
-											{t("target")} · {row.memberId}
-										</code>
-									)}
+									</StatusLabel>
 									{kind === "invitations" &&
 										["pending", "expired"].includes(row.state) && (
 											<div className="controls">
 												{(["resend", "cancel"] as const).map((action) => (
 													<button
 														key={action}
+														data-intent={
+															action === "cancel" ? "danger" : undefined
+														}
 														type="button"
 														disabled={busy}
 														onClick={async () => {
@@ -410,7 +597,12 @@ export function Directory({
 																			maxLength={200}
 																		/>
 																	</label>
-																	<button type="submit" disabled={busy}>
+																	<button
+																		type="submit"
+																		data-intent="danger"
+																		aria-busy={busy}
+																		disabled={busy}
+																	>
 																		{t("remove")}
 																	</button>
 																</form>
@@ -422,14 +614,16 @@ export function Directory({
 									)}
 								</article>
 							))}
-							<CursorPager
-								history={history}
-								move={move}
-								size={size}
-								resize={resize}
-								next={data.next}
-								busy={busy}
-							/>
+							{(history.length > 0 || data.next || data.rows.length > 10) && (
+								<CursorPager
+									history={history}
+									move={move}
+									size={size}
+									resize={resize}
+									next={data.next}
+									busy={busy}
+								/>
+							)}
 						</>
 					)}
 				</>

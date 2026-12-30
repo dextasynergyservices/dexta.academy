@@ -24,19 +24,32 @@ import { Delivery } from "./delivery.js";
 import { eligible, signals } from "./index.js";
 import { NotificationGateway } from "./live.js";
 
+const candidateId = (s: string) => c.inboxItem.shape.id.safeParse(s).data;
 const scope = "authenticated recipient with current active grants";
 const allowed = `n.recipient=$1 and ($2::boolean or n.role='learner') and ${eligible}`;
 const args = (user: Actor) => [user.id, !!user.staffAuthorized];
 const fields = "revision,mention,reply,team,feedback,digest";
+// The inbox, counters and destination must agree, including multi-role accounts.
+const eventId =
+	"case when split_part(n.event_key,':',3) ~* '^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$' then split_part(n.event_key,':',3)::uuid end";
+const releaseJoin = `left join release_plans plan on n.kind in ('release','due') and plan.id=${eventId} and plan.scope_id=n.scope_id`;
+const destination = `case
+when n.kind='team' then 'teams'
+when n.room is not null then 'community'
+when n.event_key like 'v1:graduation:%' then 'profile'
+when n.event_key like 'v1:project:%' or exists(select 1 from project_assignments pa where pa.id=plan.id) then 'projects'
+when n.kind='release' and (plan.id is null or plan.lesson_id is not null) then 'learn'
+when plan.lesson_id is not null then 'learn'
+else 'home' end`;
 async function unread(tx: Transaction, user: Actor) {
-	return c.alertCount.parse(
-		(
-			await tx.query(
-				`select count(*)::int unread from notifications n where ${allowed} and n.read_at is null`,
-				args(user),
-			)
-		).rows[0],
+	const { rows } = await tx.query(
+		`select n.role,${destination} as page,count(*)::int as count from notifications n ${releaseJoin} where ${allowed} and n.read_at is null group by 1,2`,
+		args(user),
 	);
+	return c.alertCount.parse({
+		unread: rows.reduce((sum, r) => sum + r.count, 0),
+		badges: rows,
+	});
 }
 function changed(tx: Transaction, id: string) {
 	afterCommit(tx, () => signals.emit("notification.updated", id));
@@ -65,6 +78,7 @@ class Notifications {
 		required: false,
 		description: "Rows per page. Omit for the default batch.",
 	})
+	@ApiQuery({ name: "kind", required: false, enum: c.alertKind.options })
 	@ApiQuery({ name: "before", required: false, format: "uuid", type: String })
 	@ApiQuery({ name: "filter", required: false, enum: ["all", "unread"] })
 	@operation(
@@ -81,10 +95,16 @@ class Notifications {
 		return this.access.run(req, async (tx, user) => {
 			const size = Number(q.size ?? 20);
 			const { rows } = await tx.query(
-				`select n.id,n.kind,n.created_at,n.read_at is not null as read from notifications n where ${allowed}
+				`select n.id,n.kind,n.created_at,n.read_at is not null as read,n.role,n.scope_id,n.room,${destination} as page from notifications n ${releaseJoin} where ${allowed} and ($6::text is null or n.kind=$6)
 and (not $3::boolean or n.read_at is null) and ($4::uuid is null or (n.created_at,n.id)<(select created_at,id from notifications where recipient=$1 and id=$4))
 order by n.created_at desc,n.id desc limit $5`,
-				[...args(user), q.filter === "unread", q.before ?? null, size + 1],
+				[
+					...args(user),
+					q.filter === "unread",
+					q.before ?? null,
+					size + 1,
+					q.kind ?? null,
+				],
 			);
 			const preferences = (
 				await tx.query(
@@ -109,12 +129,27 @@ order by n.created_at desc,n.id desc limit $5`,
 							)
 						).rowCount
 					: undefined;
+			// Opaque page-local groups keep room and scope identifiers out of previews.
+			const buckets = new Map<string, string>();
+			function group(x: (typeof rows)[number]) {
+				const key = JSON.stringify([
+					x.role,
+					x.scope_id,
+					x.room,
+					x.kind,
+					x.page,
+				]);
+				if (!buckets.has(key)) buckets.set(key, x.id);
+				return buckets.get(key);
+			}
 			return c.inboxPage.parse({
 				deliveryFailed,
 				...(await unread(tx, user)),
 				items: rows.slice(0, size).map((x) => ({
 					id: x.id,
 					kind: x.kind,
+					group: group(x),
+					page: x.page,
 					created: x.created_at.toISOString(),
 					read: x.read,
 				})),
@@ -185,26 +220,49 @@ order by n.created_at desc,n.id desc limit $5`,
 		return this.access.run(req, async (tx, user) => {
 			const [n] = (
 				await tx.query(
-					`select n.kind,n.role,n.room,n.event_key from notifications n where ${allowed} and n.id=$3`,
+					`select n.kind,n.role,n.room,n.event_key,coalesce((select p.thread_id from discussion_posts p join discussion_threads t on t.id=p.thread_id where p.id=n.source and t.channel_id=n.room),n.source) as source,${destination} as page,plan.lesson_id,plan.id as release,
+(select e.id from enrollments e where e.user_id=n.recipient and e.scope_id=n.scope_id and e.state='active' limit 1) enrollment,
+(select s.assignment_id from project_submissions s join project_assignments p on p.id=s.assignment_id join enrollments e on e.id=p.enrollment_id where n.event_key like 'v1:project:%' and s.id=${eventId} and e.user_id=n.recipient and e.scope_id=n.scope_id) project,
+(select a.assessment_id from assessment_results r join assessment_attempts a on a.id=r.attempt_id join enrollments e on e.id=a.enrollment_id where n.kind in ('feedback','result') and r.id=${eventId} and e.user_id=n.recipient and e.scope_id=n.scope_id) assessment
+from notifications n ${releaseJoin} where ${allowed} and n.id=$3`,
 					[...args(user), id],
 				)
 			).rows;
 			if (!n) throw new NotFoundException();
 			if (n.room && n.kind !== "team")
 				await this.access.authorize(tx, user, n.room);
-			const page = n.event_key.startsWith("v1:project:")
-				? "projects"
-				: n.kind === "team"
-					? n.role === "learner"
-						? "projects"
-						: "teams"
-					: n.room
-						? "community"
-						: n.kind === "feedback" || n.kind === "result"
-							? "profile"
-							: "learn";
+			const page = n.page;
+			const key = candidateId(n.event_key.split(":")[2]);
+			const record =
+				n.source ??
+				n.project ??
+				n.assessment ??
+				n.lesson_id ??
+				n.release ??
+				(["team", "workshop"].includes(n.kind) ? key : undefined);
+			const target = !record
+				? undefined
+				: page === "teams"
+					? "team"
+					: page === "community"
+						? /^(course|lesson):/.test(n.room)
+							? "post"
+							: "message"
+						: page === "projects"
+							? "project"
+							: n.kind === "workshop"
+								? "workshop"
+								: n.lesson_id
+									? "lesson"
+									: "test";
 			return c.alertLink.parse({
 				role: n.role,
+				record,
+				target,
+				enrollment:
+					n.role === "learner" && page !== "community"
+						? n.enrollment
+						: undefined,
 				page,
 				room: page === "community" ? n.room : null,
 			});

@@ -1,0 +1,257 @@
+.network-note {
+	position: sticky;
+	top: calc(68px + env(safe-area-inset-top));
+	z-index: 6;
+	background: var(--card);
+	color: var(--foreground);
+	border: 1px solid var(--border);
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	padding: 12px 14px;
+	border-radius: 14px;
+	margin-bottom: 12px;
+	font-size: 0.875rem;
+	box-shadow: 0 4px 16px #0001;
+}
+.network-note svg {
+	flex: none;
+}
+.work-controls {
+	display: grid;
+	gap: 12px;
+}
+@media (max-width: 959px) {
+	html {
+		scroll-padding-block: calc(80px + env(safe-area-inset-top))
+			calc(96px + env(safe-area-inset-bottom));
+	}
+	.shell nav.bottom {
+		padding-inline: max(4px, env(safe-area-inset-left))
+			max(4px, env(safe-area-inset-right));
+		box-shadow: 0 -6px 24px #00000008;
+	}
+	.shell nav.bottom :is(a, button) {
+		min-height: 52px;
+		justify-content: center;
+		align-items: center;
+		position: relative;
+		border-radius: 14px;
+		line-height: 1.3;
+		touch-action: manipulation;
+	}
+	.shell nav.bottom [aria-current="page"] {
+		background: none;
+		color: var(--foreground);
+		font-weight: 800;
+	}
+	.shell nav.bottom [aria-current="page"]::before {
+		content: none;
+	}
+	.shell nav.bottom [aria-current="page"] svg {
+		stroke-width: 2.25;
+	}
+	.shell nav.bottom [aria-current="page"]::after {
+		content: "";
+		position: absolute;
+		top: calc(50% - 24px);
+		border-radius: 30px;
+		width: 42px;
+		height: 28px;
+		background: currentColor;
+		opacity: 0.1;
+		pointer-events: none;
+	}
+	.shell
+		:is(
+			.list-option,
+			.list-filters button,
+			.study-tabs button,
+			.review-tabs button,
+			.list-pager button,
+			.cat-actions button,
+			button.action,
+			.workspace-header button
+		),
+	.dialog-body :is(button:not([role="checkbox"], [role="switch"]), .action) {
+		min-height: 44px;
+	}
+	.dialog-body [data-slot="dialog-close"],
+	.shell :is(.list-pager, .workspace-header) button {
+		min-width: 44px;
+	}
+	html[data-keyboard] nav.bottom {
+		display: none;
+	}
+	html[data-keyboard] {
+		scroll-padding-bottom: 16px;
+	}
+	html[data-keyboard] .dialog-viewport {
+		top: var(--visible-top);
+		bottom: auto;
+		height: var(--visible-height);
+	}
+	html[data-keyboard] .dialog-viewport .dialog-surface {
+		max-height: calc(var(--visible-height) - 8px);
+	}
+	.shell .policy-submit {
+		position: sticky;
+		bottom: calc(76px + env(safe-area-inset-bottom));
+		z-index: 2;
+		box-shadow: 0 0 0 6px var(--card);
+		width: 100%;
+	}
+	html[data-keyboard] .policy-submit {
+		position: static;
+	}
+	.shell .academic .tools.review-tabs,
+	.shell .study-tabs {
+		display: flex;
+		overflow-x: auto;
+		flex-wrap: nowrap;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x proximity;
+		scrollbar-width: thin;
+		max-width: 100%;
+		min-width: 0;
+	}
+	.shell .study-tabs button,
+	.shell .academic .tools.review-tabs button {
+		flex: 1 0 max-content;
+		scroll-snap-align: center;
+		padding-inline: 10px;
+	}
+}
+@media (max-width: 767px) {
+	.dialog-surface.filter-sheet fieldset {
+		display: grid;
+		gap: 6px;
+		min-width: 0;
+	}
+	.filter-sheet legend {
+		font-size: 0.8rem;
+		font-weight: 700;
+		margin-bottom: 8px;
+		color: var(--muted-foreground);
+	}
+	.filter-sheet .dialog-body fieldset label {
+		display: flex;
+		align-items: center;
+		flex-direction: row;
+		gap: 12px;
+		padding: 8px 12px;
+		min-height: 46px;
+		border-radius: 12px;
+		border: 1px solid var(--border);
+		cursor: pointer;
+	}
+	.filter-sheet label:has(input:checked) {
+		background: var(--muted);
+		border-color: var(--foreground);
+	}
+	.filter-sheet .dialog-body input[type="radio"] {
+		appearance: auto;
+		accent-color: var(--foreground);
+		width: 18px;
+		height: 18px;
+		min-height: 0;
+	}
+}
+@media (max-width: 649px) {
+	.dialog-viewport .dialog-surface[data-mobile-editor] {
+		width: 100%;
+		max-width: none;
+		height: var(--visible-height, 100dvh);
+		max-height: var(--visible-height, 100dvh);
+		border-radius: 0;
+		padding-top: env(safe-area-inset-top);
+	}
+	.dialog-surface[data-mobile-editor] .dialog-body {
+		flex: 1;
+		align-content: start;
+		min-height: 0;
+	}
+	.dialog-surface[data-mobile-editor]
+		.dialog-body
+		> [data-slot="dialog-title"] {
+		position: sticky;
+		top: 0;
+		z-index: 4;
+		background: var(--card);
+		padding-block: 6px 14px;
+		border-bottom: 1px solid var(--border);
+	}
+	.dialog-surface .dialog-body > [data-slot="dialog-close"] {
+		top: env(safe-area-inset-top);
+		right: 6px;
+		z-index: 5;
+	}
+	.dialog-surface:not([data-mobile-editor])
+		.dialog-body
+		> [data-slot="dialog-close"] {
+		top: 2px;
+	}
+	.dialog-surface .sheet-grip {
+		height: 44px;
+	}
+	.dialog-body .work-controls,
+	.dialog-body .enroll-flow > button.action,
+	.dialog-body .invite-bulk form > button.action,
+	.dialog-body .dialog-actions {
+		position: sticky;
+		bottom: 0;
+		z-index: 3;
+		box-shadow: 0 9px 0 9px var(--card);
+	}
+	.dialog-body .work-controls {
+		display: flex;
+		gap: 10px;
+		flex-wrap: wrap;
+		padding-top: 10px;
+		background: var(--card);
+		border-top: 1px solid var(--border);
+	}
+	.work-controls .action {
+		flex: auto;
+	}
+	.work-controls [role="status"] {
+		order: -1;
+		width: 100%;
+	}
+	html
+		.shell
+		:is(textarea, select, input:not([type="checkbox"], [type="radio"])),
+	html .dialog-body :is(textarea, input, select) {
+		font-size: 16px;
+	}
+	.dialog-surface[data-mobile-editor] .dialog-body {
+		scroll-padding-block: 66px 110px;
+	}
+}
+@media (max-width: 959px) and (prefers-reduced-motion: no-preference) {
+	.page-surface,
+	.network-note {
+		animation: mobile-enter 170ms ease-out;
+	}
+	.shell .bottom svg,
+	.shell .bottom button {
+		transition: transform 130ms ease-out;
+	}
+	.shell .bottom :active svg {
+		transform: scale(0.9);
+	}
+	.shell .bottom [aria-current="page"]::after {
+		animation: tab-enter 160ms ease-out;
+	}
+}
+@keyframes mobile-enter {
+	from {
+		opacity: 0.55;
+		translate: 0 4px;
+	}
+}
+@keyframes tab-enter {
+	from {
+		transform: scale(0.72);
+	}
+}

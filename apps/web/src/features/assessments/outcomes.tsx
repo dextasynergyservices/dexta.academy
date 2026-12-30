@@ -1,7 +1,9 @@
 import { graduationStatus, talentOptions } from "@dexta/pkg-contracts";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { api } from "@/lib/api";
+import { WorkspaceFeatures } from "../identity/features";
 import { GraduationReview } from "./graduation-review";
 import "./outcomes.css";
 
@@ -63,6 +65,7 @@ export function Outcome({
 }) {
 	const { t, i18n } = useTranslation("assessments");
 	const [data, set] = useState<ReturnType<typeof graduationStatus.parse>>();
+	const { talent, certificates } = useContext(WorkspaceFeatures);
 	const [reviewers, options] = useState<ReturnType<typeof talentOptions.parse>>(
 		[],
 	);
@@ -85,7 +88,7 @@ export function Outcome({
 				if (!live) return;
 				set(status);
 				if (status.decision) onApproved?.(id);
-				if (status.lead && status.decision) {
+				if (talent && status.lead && status.decision) {
 					const all: ReturnType<typeof talentOptions.parse> = [];
 					let after: string | undefined;
 					do {
@@ -111,7 +114,7 @@ export function Outcome({
 		return () => {
 			live = false;
 		};
-	}, [id, tick, onApproved]);
+	}, [id, tick, onApproved, talent]);
 	async function send(
 		action: "publish" | "evaluate" | "certificate" | "assign" | "download",
 		form?: FormData,
@@ -326,7 +329,7 @@ export function Outcome({
 							)}
 						</article>
 					)}
-					{data.decision && (
+					{certificates && data.decision && (
 						<article>
 							<h3>{t("certificateTitle")}</h3>
 							{data.certificate && <small>{data.certificate}</small>}
@@ -359,7 +362,7 @@ export function Outcome({
 							)}
 						</article>
 					)}
-					{data.decision && data.lead && (
+					{talent && data.decision && data.lead && (
 						<article>
 							<h3>{t("sharePacket")}</h3>
 							{reviewers
@@ -369,19 +372,20 @@ export function Outcome({
 								))}
 							{reviewers.some((x) => !x.assigned) ? (
 								<form onSubmit={submit("assign")}>
-									<label>
-										{t("panelMember")}
-										<select required name="reviewer">
-											<option value="">—</option>
-											{reviewers
-												.filter((x) => !x.assigned)
-												.map((x) => (
-													<option key={x.id} value={x.id}>
-														{x.name}
-													</option>
-												))}
-										</select>
-									</label>
+									<ChoiceField
+										label={t("panelMember")}
+										required
+										name="reviewer"
+									>
+										<option value="">—</option>
+										{reviewers
+											.filter((x) => !x.assigned)
+											.map((x) => (
+												<option key={x.id} value={x.id}>
+													{x.name}
+												</option>
+											))}
+									</ChoiceField>
 									<Confirm reason={false} />
 									<button type="submit" disabled={busy}>
 										{t("sharePacket")}

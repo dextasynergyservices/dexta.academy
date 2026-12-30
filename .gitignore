@@ -35,6 +35,9 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 /docs/*
 !/docs/api/
+/docs/api/*
+!/docs/api/openapi.json
+!/docs/api/events.md
 !/docs/versions.md
 .env.*
 !.env.example

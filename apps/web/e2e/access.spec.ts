@@ -50,7 +50,7 @@ test("rejected MFA challenges keep staff outside their workspace", async ({
 	const submit = page.locator('form button[type="submit"]');
 	await submit.click();
 	const field = page.getByLabel("Authenticator or recovery code");
-	const error = page.getByText(/We could not complete that request/);
+	const error = page.getByText(/couldn’t verify that code/);
 	await field.fill("000000");
 	await submit.click();
 	await expect(error).toBeVisible();
@@ -68,4 +68,31 @@ test("rejected MFA challenges keep staff outside their workspace", async ({
 	await expect(error).toBeVisible();
 	await expect(page).toHaveURL(/\/login$/);
 	await expect(page.getByRole("navigation")).toHaveCount(0);
+});
+
+test("sign-in separates outages from neutral credential errors", async ({
+	page,
+}) => {
+	let status = 503;
+	await page.route("**/api/auth/sign-in/email", (r) =>
+		r.fulfill({ status, json: { message: "Account not found" } }),
+	);
+	await page.goto("/login");
+	const email = page.getByLabel("Email address");
+	await email.fill("invalid");
+	await email.blur();
+	await expect(page.getByText(/Enter a valid email address/)).toBeVisible();
+	await email.fill("synthetic@example.invalid");
+	await page.getByLabel("Password", { exact: true }).fill(crypto.randomUUID());
+	const submit = page.locator('form button[type="submit"]');
+	await submit.click();
+	await expect(page.getByText(/temporarily unavailable/)).toBeVisible();
+	for (status of [401, 403]) {
+		await submit.click();
+		await expect(page.getByText(/Incorrect email or password/)).toBeVisible();
+		await expect(page.getByText("Account not found")).toHaveCount(0);
+	}
+	status = 429;
+	await submit.click();
+	await expect(page.getByText(/Too many requests/)).toBeVisible();
 });

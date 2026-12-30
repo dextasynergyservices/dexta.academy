@@ -56,3 +56,31 @@ export const chatMarkers = pgTable(
 		check("marker_position", sql`${t.position}>=0`),
 	],
 );
+
+export const messageReactions = pgTable(
+	"chat_reactions",
+	{
+		message_id: uuid()
+			.notNull()
+			.references(() => messages.id),
+		user_id: person(),
+		emoji: text().notNull(),
+	},
+	(t) => [
+		primaryKey({ columns: [t.message_id, t.user_id] }),
+		check(
+			"chat_reaction_allowed",
+			sql`${t.emoji} in ('👍','❤️','😂','🎉','👏','💡')`,
+		),
+	],
+);
+export const messagePins = pgTable(
+	"chat_pins",
+	{
+		message_id: uuid()
+			.notNull()
+			.references(() => messages.id),
+		user_id: person(),
+	},
+	(t) => [primaryKey({ columns: [t.user_id, t.message_id] })],
+);

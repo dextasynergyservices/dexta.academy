@@ -11,6 +11,7 @@ import {
 import { ArrowUp, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { api } from "@/lib/api";
 import { Question, Scope } from "./common";
 import { Rubrics } from "./rubrics";
@@ -299,20 +300,18 @@ export function Catalogue({ s }: { s: AcademicScope }) {
 							/>
 						</label>
 						<div className="columns">
-							<label>
-								{t("lesson")}
-								<select
-									value={b.lesson ?? ""}
-									onChange={(e) => patch({ lesson: e.target.value || null })}
-								>
-									<option value="">{t("standalone")}</option>
-									{s.lessons.map((l) => (
-										<option value={l.id} key={l.id}>
-											{l.title}
-										</option>
-									))}
-								</select>
-							</label>
+							<ChoiceField
+								label={t("lesson")}
+								value={b.lesson ?? ""}
+								onChange={(e) => patch({ lesson: e.target.value || null })}
+							>
+								<option value="">{t("standalone")}</option>
+								{s.lessons.map((l) => (
+									<option value={l.id} key={l.id}>
+										{l.title}
+									</option>
+								))}
+							</ChoiceField>
 							{(["kind", "ai", "visibility"] as const).map((k) => (
 								<label key={k}>
 									{t(k)}
@@ -462,9 +461,10 @@ export function Catalogue({ s }: { s: AcademicScope }) {
 						>
 							{t("add")}
 						</button>
-						<select
+						<ChoiceField
+							label={t("reuse")}
+							hideLabel
 							value=""
-							aria-label={t("reuse")}
 							onChange={(e) => {
 								const q = items
 									.flatMap((x) => x.body.questions)
@@ -486,7 +486,7 @@ export function Catalogue({ s }: { s: AcademicScope }) {
 									</option>
 								)),
 							)}
-						</select>
+						</ChoiceField>
 					</div>
 				</>
 			)}

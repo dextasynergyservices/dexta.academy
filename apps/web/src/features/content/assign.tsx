@@ -5,6 +5,7 @@ import {
 } from "@dexta/pkg-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 
@@ -141,32 +142,32 @@ export function Assign({
 							}}
 						>
 							<fieldset className="flow" disabled={!!plan}>
-								<label>
-									{t("recipient")}
-									<select
-										required
-										value={selected}
-										onChange={(e) => select(e.target.value)}
-									>
-										<option value="">{t("select")}</option>
-										{rows.map((row) => (
-											<option key={row.id} value={row.id}>
-												{row.name} · {row.cohort} · {row.track}
-											</option>
-										))}
-									</select>
-								</label>
-								<label>
-									{t("reviewMentor")}
-									<select name="mentor" key={selected} required>
-										<option value="">{t("select")}</option>
-										{recipient?.mentors.map((m) => (
-											<option key={m.id} value={m.id}>
-												{m.name}
-											</option>
-										))}
-									</select>
-								</label>
+								<ChoiceField
+									label={t("recipient")}
+									required
+									value={selected}
+									onChange={(e) => select(e.target.value)}
+								>
+									<option value="">{t("select")}</option>
+									{rows.map((row) => (
+										<option key={row.id} value={row.id}>
+											{row.name} · {row.cohort} · {row.track}
+										</option>
+									))}
+								</ChoiceField>
+								<ChoiceField
+									label={t("reviewMentor")}
+									name="mentor"
+									key={selected}
+									required
+								>
+									<option value="">{t("select")}</option>
+									{recipient?.mentors.map((m) => (
+										<option key={m.id} value={m.id}>
+											{m.name}
+										</option>
+									))}
+								</ChoiceField>
 								{recipient && !recipient.mentors.length && (
 									<p>{t("noMentor")}</p>
 								)}

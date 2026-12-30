@@ -11,6 +11,14 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { FilterSheet, usePhoneFilters } from "../filter-sheet";
+import {
+	ActiveFilters,
+	NameOrder,
+	useChoice,
+	useDirectory,
+	useRestoreList,
+} from "../list-tools";
 import { CursorPager, usePageSize } from "../pagination";
 import { Loading, Problem } from "../shell/states";
 import Migration from "./migration";
@@ -37,20 +45,42 @@ export default function Cohorts({ lead }: { lead?: string }) {
 }
 function List({ lead }: { lead: boolean }) {
 	const { t } = useTranslation("cohorts");
-	const [search, set] = useState("");
-	const [state, filter] = useState<CohortDetail["state"]>();
+	const {
+		search,
+		set,
+		history: pages,
+		move,
+		snapshot,
+	} = useDirectory("cohorts");
+	const mobileFilters = usePhoneFilters();
+	const [status, filter] = useChoice(
+		"status",
+		["", ...cohortState.options] as const,
+		"",
+	);
+	const state = status || undefined;
+	const [sort, order] = useChoice("sort", ["name", "-name"] as const, "name");
 	const [size, resize] = usePageSize();
-	const [pages, move] = useState<string[]>([]);
 	const [results, load] = useState<ReturnType<
 		typeof cohortPage.parse
 	> | null>();
+	useRestoreList(snapshot, !!results);
 	const after = pages.at(-1);
 	useEffect(() => {
 		const ctrl = new AbortController();
 		const timer = setTimeout(async () => {
 			try {
 				const result = await api.GET("/api/v1/cohorts", {
-					params: { query: { q: search, state, size, after } },
+					params: {
+						query: {
+							q: search,
+							state,
+							size,
+							after,
+							sort,
+							workspace: lead ? "lead" : "admin",
+						},
+					},
 					signal: ctrl.signal,
 				});
 				if (!ctrl.signal.aborted) load(cohortPage.parse(result.data));
@@ -62,7 +92,7 @@ function List({ lead }: { lead: boolean }) {
 			clearTimeout(timer);
 			ctrl.abort();
 		};
-	}, [search, state, size, after]);
+	}, [search, state, size, after, sort, lead]);
 	return (
 		<section className="flow catalogue">
 			<div className="cat-head">
@@ -84,7 +114,7 @@ function List({ lead }: { lead: boolean }) {
 					{t("newCohort")}
 				</Link>
 			</div>
-			<div className="cat-filter">
+			<div className="cat-filter list-toolbar">
 				<input
 					type="search"
 					maxLength={100}
@@ -96,22 +126,66 @@ function List({ lead }: { lead: boolean }) {
 						move([]);
 					}}
 				/>
-				<select
-					aria-label={t("all")}
-					value={state ?? ""}
-					onChange={(e) => {
-						filter(cohortState.safeParse(e.target.value).data);
+				{mobileFilters ? (
+					<FilterSheet
+						apply={() => move([])}
+						groups={[
+							{
+								label: t("all"),
+								value: status,
+								options: (["", ...cohortState.options] as const).map(
+									(value) => ({ value, label: t(value || "all") }),
+								),
+								change: (value) =>
+									filter(cohortState.safeParse(value).data ?? ""),
+							},
+						]}
+					/>
+				) : (
+					<select
+						aria-label={t("all")}
+						value={state ?? ""}
+						onChange={(e) => {
+							filter(cohortState.safeParse(e.target.value).data ?? "");
+							move([]);
+						}}
+					>
+						<option value="">{t("all")}</option>
+						{cohortState.options.map((key) => (
+							<option key={key} value={key}>
+								{t(key)}
+							</option>
+						))}
+					</select>
+				)}
+			</div>
+			<ActiveFilters
+				items={[
+					search && {
+						id: "query",
+						label: search,
+						remove: () => {
+							set("");
+							move([]);
+						},
+					},
+					state && {
+						label: t(state),
+						remove: () => {
+							filter("");
+							move([]);
+						},
+					},
+				]}
+			>
+				<NameOrder
+					value={sort}
+					change={(v) => {
+						order(v);
 						move([]);
 					}}
-				>
-					<option value="">{t("all")}</option>
-					{cohortState.options.map((key) => (
-						<option key={key} value={key}>
-							{t(key)}
-						</option>
-					))}
-				</select>
-			</div>
+				/>
+			</ActiveFilters>
 			{results === undefined ? (
 				<Loading />
 			) : results === null ? (

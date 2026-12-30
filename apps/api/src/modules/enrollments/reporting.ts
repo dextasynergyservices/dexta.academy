@@ -84,7 +84,33 @@ jsonb_build_object('learners',count(distinct user_id),'cohorts',(select count(*)
 'pending',coalesce(sum(pending),0),
 'reviews',array(select jsonb_build_object('id',id,'scope',scope,'name',name,'track',track,'summary',summary) from preview where pending>0 order by oldest,id limit 3),
 'support',array(select jsonb_build_object('id',id,'scope',scope,'name',name,'track',track,'summary',summary) from preview where blockers>0 or overdue>0 order by blockers desc,overdue desc,id limit 3)) academy from stats`);
-	return c.staffTotals.parse(row);
+	const configured = (...keys: string[]) =>
+		keys.every((key) => !!process.env[key]?.trim());
+	return c.staffTotals.parse({
+		...row,
+		academy: {
+			...row.academy,
+			integrationSetup: {
+				storage: configured(
+					"R2_ACCOUNT_ID",
+					"R2_BUCKET",
+					"R2_ACCESS_KEY_ID",
+					"R2_SECRET_ACCESS_KEY",
+				),
+				mail: configured(
+					"RESEND_API_KEY",
+					"RESEND_FROM",
+					"RESEND_WEBHOOK_SECRET",
+				),
+				github: configured(
+					"GITHUB_APP_CLIENT_ID",
+					"GITHUB_APP_PRIVATE_KEY",
+					"GITHUB_WEBHOOK_SECRET",
+				),
+				monitoring: configured("SENTRY_DSN"),
+			},
+		},
+	});
 }
 export async function detectLocalSupport(tx: Transaction, scope: string) {
 	if (!localRisk()) throw new ForbiddenException();

@@ -13,6 +13,7 @@ import type { z } from "zod";
 import { DatabaseService, record } from "../../database.js";
 import { requireGrading } from "../../grading-access.js";
 import { requestId } from "../../operation.js";
+import { sortedPage } from "../../sorted-page.js";
 import { SessionService } from "../identity/identity.module.js";
 import { transition, validPlan } from "./rules.js";
 
@@ -40,13 +41,27 @@ export class CohortsService {
 			return work(tx, { actor: actor.id, admin, programs });
 		});
 	}
-	list(req: Request, filter: z.infer<typeof c.cohortFilter>) {
+	list(
+		req: Request,
+		filter: z.infer<typeof c.cohortFilter>,
+		workspace?: "admin" | "lead",
+	) {
 		return this.run(req, async (tx, a) => {
+			if (
+				(workspace === "admin" && !a.admin) ||
+				(workspace === "lead" && !a.programs.length)
+			)
+				throw new ForbiddenException();
 			const size = Number(filter.size ?? 20);
 			const { rows } = await tx.query(
-				`select ${fields} from cohorts where ($1 or program_id=any($2::uuid[])) and ($3::uuid is null or program_id=$3) and ($4::uuid is null or id>$4) and ($5::text is null or state=$5) and strpos(lower(name),lower($6))>0 order by id limit $7`,
+				sortedPage(
+					`select ${fields} from cohorts where ($1 or program_id=any($2::uuid[])) and ($3::uuid is null or program_id=$3) and ($5::text is null or state=$5) and strpos(lower(name),lower($6))>0`,
+					filter.sort,
+					4,
+					7,
+				),
 				[
-					a.admin,
+					a.admin && workspace !== "lead",
 					a.programs,
 					filter.programId ?? null,
 					filter.after ?? null,

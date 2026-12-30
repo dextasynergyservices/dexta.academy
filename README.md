@@ -11,6 +11,8 @@ bunx --no-install lefthook install
 
 Run `docker compose up` from the root for local PostgreSQL. In a second terminal run `bun run dev` from the root for the API at http://localhost:3000 and Vite at http://localhost:5173. The web client defaults to the local API in development. Set VITE_API_BASE_URL to override it.
 
+Press Ctrl+C in the development terminal to stop both services. If you lose that terminal, run `bun run dev:stop` from the same checkout. This also handles separate `bun run dev:web` and `bun run dev:api` sessions. A second launch of an already managed service is refused before building. The stop command leaves Docker, other checkouts and manually started processes alone. Stop any legacy or directly launched Vite or Nest process from its own terminal.
+
 PostgreSQL 17 listens on 127.0.0.1:5432. The local connection strings in `apps/api/.env.example` match Compose. Use only synthetic development data. To customize the development password, set DEXTA_LOCAL_DB_PASSWORD before first initialization and update both local connection strings. The named volume retains the database across `docker compose down`. Changing this variable later does not reset the stored password. Before starting the API, configure `apps/api/.env` and `apps/web/.env` from the adjacent examples. Set a unique random BETTER_AUTH_SECRET of at least 32 characters. Configure matching Turnstile keys when testing the live widget. Leave Resend disabled for synthetic fixtures.
 
 Run `bun run db:target` from the repository root to check the migration target without opening a connection. If it reports an unexpected environment override, check the terminal's `DATABASE_DIRECT_URL` and any root-level environment files before proceeding.
@@ -27,7 +29,7 @@ Open [local sign-in](http://localhost:5173/login) with `learner@example.invalid`
 
 Leave both Turnstile keys empty to sign in with these fixtures in development. The API requires a direct loopback connection, localhost or loopback origins and a local `dexta` database. Other accounts and protected flows still require Turnstile. No email is sent for seeded sign-in. Keep `VITE_WORKSPACE_PREVIEW` disabled for real sessions.
 
-Use Access as admin or Cohorts as lead for CSV previews and invitations. Use Projects as learner for files and Reviews as admin for quarantine. See [provider setup and verification](docs/api/phase-2.md).
+Use Access as admin or Cohorts as lead for CSV previews and invitations. Use Projects as learner for files and Reviews as admin for quarantine.
 
 Stop the host apps with Ctrl+C and the database with `docker compose down`. For an isolated API image check with the host API stopped, explicitly run `docker compose up --build api`. Stop it with `docker compose stop api`.
 

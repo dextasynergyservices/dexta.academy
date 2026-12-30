@@ -36,7 +36,7 @@ export function usePrompt() {
 		>
 			<DialogContent showCloseButton={false}>
 				<DialogTitle>{question}</DialogTitle>
-				<div className="between">
+				<div className="dialog-actions">
 					<DialogClose>{t("cancel")}</DialogClose>
 					<button type="button" className="action" onClick={() => finish(true)}>
 						{t("approveAction")}

@@ -4,6 +4,8 @@ import {
 	CornerDownLeft,
 	Link2,
 	List,
+	Maximize2,
+	Minimize2,
 	Send,
 	Smile,
 	X,
@@ -75,6 +77,7 @@ export function Composer({
 	children: ReactNode;
 }) {
 	const { t } = useTranslation("community");
+	const [expanded, expand] = useState(false);
 	const [cursor, move] = useState(0);
 	const [index, select] = useState(0);
 	const [dismissed, dismiss] = useState(false);
@@ -96,7 +99,17 @@ export function Composer({
 			: names
 					.filter(
 						(name) =>
-							name.toLowerCase().startsWith(query.toLowerCase()) &&
+							name
+								.toLowerCase()
+								.split(" ")
+								.some((_, i) =>
+									name
+										.toLowerCase()
+										.split(" ")
+										.slice(i)
+										.join(" ")
+										.startsWith(query.toLowerCase()),
+								) &&
 							names.filter((x) => x.toLowerCase() === name.toLowerCase())
 								.length === 1,
 					)
@@ -130,7 +143,7 @@ export function Composer({
 			insert(`@${name} `, cursor - query.length - 1, cursor);
 	}
 	return (
-		<div className="message-entry">
+		<div className="message-entry" data-expanded={expanded}>
 			{matches.length > 0 && (
 				<div
 					className="mention-results"
@@ -148,7 +161,16 @@ export function Composer({
 							id={listId + i}
 							onClick={() => mention(name)}
 						>
-							<AtSign size={15} />@{name}
+							<span className="chat-icon" aria-hidden>
+								{group && ["everyone", "all"].includes(name)
+									? "@"
+									: name
+											.split(" ")
+											.map((part) => part[0])
+											.slice(0, 2)
+											.join("")}
+							</span>
+							@{name}
 							{group && (name === "everyone" || name === "all") && (
 								<small>{t("everyone")}</small>
 							)}
@@ -227,11 +249,17 @@ export function Composer({
 					))}
 				</div>
 			)}
+			{body.length >= 1600 && (
+				<small className="message-limit" role="status">
+					{body.length} / 2000
+				</small>
+			)}
 			<div className="chat-compose">
 				<textarea
 					ref={input}
 					maxLength={2000}
-					rows={1}
+					rows={expanded ? 6 : 1}
+					enterKeyHint="enter"
 					value={body}
 					placeholder={t("write")}
 					aria-label={t("write")}
@@ -278,6 +306,18 @@ export function Composer({
 					}}
 				/>
 				<div className="composer-tools">
+					<button
+						type="button"
+						aria-expanded={expanded}
+						aria-label={t(expanded ? "collapse" : "expand")}
+						title={t(expanded ? "collapse" : "expand")}
+						onClick={() => {
+							expand(!expanded);
+							input.current?.focus();
+						}}
+					>
+						{expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+					</button>
 					<button
 						type="button"
 						aria-label={t("emoji")}

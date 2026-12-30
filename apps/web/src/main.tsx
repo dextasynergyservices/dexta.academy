@@ -26,7 +26,11 @@ declare module "@tanstack/react-router" {
 		router: typeof router;
 	}
 }
+
+import { watchViewport } from "./lib/mobile";
+
 async function start() {
+	watchViewport();
 	if (import.meta.env.VITE_SENTRY_DSN)
 		await import("./lib/monitoring").then((m) => m.initialize());
 	watchAppearance();

@@ -1,0 +1,73 @@
+.choice-field,
+.choice-control,
+.choice-results {
+	display: grid;
+	gap: 0.5rem;
+	min-width: 0;
+	grid-template-columns: minmax(0, 1fr);
+}
+.choice-control:has(option:nth-child(5)) {
+	grid-template-columns: minmax(0, 1fr) 44px;
+}
+:where(.choice-control:not(:has(option:nth-child(5)))) > button {
+	display: none;
+}
+.choice-control > select {
+	width: 100%;
+	text-overflow: ellipsis;
+}
+.choice-control > button {
+	border: 1px solid var(--border);
+	background: var(--muted);
+	color: var(--foreground);
+}
+.choice-control > button:where(:enabled:hover) {
+	border-color: var(--ring);
+}
+.choice-field [role="alert"] {
+	color: var(--destructive);
+}
+.dialog-body .choice-search {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+	background: var(--muted);
+	padding-inline: 0.875rem;
+	border-radius: 12px;
+	color: var(--muted-foreground);
+}
+.choice-search:focus-within {
+	outline: 2px solid var(--foreground);
+}
+.dialog-body .choice-search input {
+	width: 100%;
+	background: transparent;
+	border: 0;
+	outline: none;
+	box-shadow: none;
+	padding-inline: 0;
+}
+.choice-results {
+	gap: 0.25rem;
+	overflow-y: auto;
+	max-height: 50dvh;
+	overscroll-behavior: contain;
+	padding: 0.25rem;
+}
+.choice-results button {
+	width: 100%;
+	text-align: start;
+	justify-content: space-between;
+	padding: 0.75rem;
+	font-size: 0.875rem;
+}
+.choice-results button:is(:hover, [aria-pressed="true"]) {
+	background: var(--muted);
+}
+.choice-results button:focus-visible {
+	outline-offset: -2px;
+}
+.choice-results p {
+	padding: 1rem;
+	text-align: center;
+}

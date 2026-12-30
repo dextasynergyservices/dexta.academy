@@ -1,11 +1,12 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useChoice } from "./list-tools";
 import "./pagination.css";
 
 type Size = "10" | "20" | "50";
 export function usePageSize() {
-	return useState<Size>("20");
+	return useChoice<Size>("size", ["10", "20", "50"], "20");
 }
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
 	next: () => void;
 	more: boolean;
 	busy?: boolean;
+	total?: number;
 };
 export function Pagination({
 	index,
@@ -25,6 +27,7 @@ export function Pagination({
 	next,
 	more,
 	busy,
+	total,
 }: Props) {
 	const { t } = useTranslation("shell");
 	return (
@@ -57,6 +60,7 @@ export function Pagination({
 				</button>
 				<small aria-live="polite" aria-atomic="true">
 					{t("pageCurrent", { number: index + 1 })}
+					{total ? ` / ${total}` : null}
 				</small>
 				<button
 					type="button"
@@ -150,6 +154,7 @@ export function useLocalPage<T>(items: T[] | undefined, filter: string) {
 				<Pagination
 					size={size}
 					index={index}
+					total={last + 1}
 					resize={(s) => {
 						resize(s);
 						go(0);

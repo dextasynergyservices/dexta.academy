@@ -292,31 +292,3 @@
 			transform 0.16s;
 	}
 }
-
-.business-settings .academy-links {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr);
-}
-.business-settings .academy-links a::after {
-	content: "↗";
-	color: var(--muted-foreground);
-}
-.business-settings .pf-card {
-	gap: 1rem;
-}
-.business-settings .pf-card div h2 {
-	border-top: 1px solid var(--border);
-	padding-top: 1rem;
-	margin-bottom: 1rem;
-}
-.business-settings .pf-card label:has(input[type="number"]) {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(5rem, 25%);
-	align-items: center;
-	gap: 1rem;
-}
-.business-settings .pf-card input[type="number"] {
-	font-family: "Exo 2", sans-serif;
-	text-align: end;
-	min-width: 0;
-}

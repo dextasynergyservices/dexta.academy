@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
+@import "./components/ui/foundation.css";
 @custom-variant dark (&:is(.dark *));
 @font-face {
 	font-family: "Plus Jakarta Sans";
@@ -39,7 +40,7 @@
 	--muted: #f0f0f0;
 	--muted-foreground: #656565;
 	--border: #e6e6e6;
-	--ring: #909090;
+	--ring: #838383;
 	--radius: 1.125rem;
 	--success: #245c38;
 	--success-bg: #e5f3e8;
@@ -64,7 +65,7 @@
 	--muted: #242424;
 	--muted-foreground: #aaa;
 	--border: #303030;
-	--ring: #bbb;
+	--ring: #808080;
 	--success: #a0d9b1;
 	--success-bg: #203b2a;
 	--warning: #ffcf86;
@@ -148,7 +149,7 @@
 		outline: none;
 	}
 	h2 {
-		font-size: 1.2rem;
+		font-size: clamp(1.1875rem, 1.05rem + 0.3vw, 1.375rem);
 		font-weight: 750;
 		letter-spacing: -0.035em;
 		line-height: 1.3;
@@ -157,8 +158,8 @@
 	:where(.hero) > h2 {
 		font-family: var(--font-display);
 		font-weight: 500;
-		font-size: clamp(1.95rem, 3.1vw, 2.625rem);
-		line-height: 1.12;
+		font-size: clamp(1.875rem, 1.5rem + 1.15vw, 2.375rem);
+		line-height: 1.18;
 		letter-spacing: -0.035em;
 	}
 	p,
@@ -442,7 +443,7 @@
 	.panel,
 	.hero {
 		background: var(--card);
-		padding: clamp(16px, 2vw, 24px);
+		padding: clamp(16px, 2vw, 22px);
 		border: 1px solid var(--border);
 		border-radius: var(--radius);
 	}
@@ -532,11 +533,11 @@
 		color: var(--feature-detail);
 	}
 	.action {
-		min-height: 46px;
+		min-height: 44px;
 		font-size: 0.88rem;
 		font-weight: 700;
 		border-radius: 10px;
-		padding: 12px 17px;
+		padding: 10px 16px;
 		background: var(--primary);
 		color: var(--primary-foreground);
 		justify-content: center;
@@ -545,9 +546,6 @@
 	.hero .action {
 		background: var(--on-feature);
 		color: var(--feature);
-	}
-	.action:hover {
-		opacity: 0.88;
 	}
 	.row {
 		min-height: 76px;
@@ -859,10 +857,12 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
-	*,
-	*::before,
-	*::after {
-		animation: none;
+	html:root body *,
+	html:root body *::before,
+	html:root body *::after {
+		animation-duration: 0.01ms;
+		animation-iteration-count: 1;
+		animation-delay: 0ms;
 		transition: none;
 		scroll-behavior: auto;
 	}

@@ -1,6 +1,7 @@
 import { peerQueue, type TeamSpace } from "@dexta/pkg-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { api } from "@/lib/api";
 import { useListWindow } from "../pagination";
 import { useRead, useWrite } from "./data";
@@ -53,22 +54,20 @@ function Observe({ space }: { space: TeamSpace }) {
 					}}
 				>
 					<p>{t("peerHelp")}</p>
-					<label>
-						{t("person")}
-						<select
-							disabled={write.busy}
-							required
-							value={subject}
-							onChange={(e) => select(e.target.value)}
-						>
-							<option value="">—</option>
-							{peers.map((m) => (
-								<option key={m.enrollment} value={m.enrollment}>
-									{m.name} · {m.role}
-								</option>
-							))}
-						</select>
-					</label>
+					<ChoiceField
+						label={t("person")}
+						disabled={write.busy}
+						required
+						value={subject}
+						onChange={(e) => select(e.target.value)}
+					>
+						<option value="">—</option>
+						{peers.map((m) => (
+							<option key={m.enrollment} value={m.enrollment}>
+								{m.name} · {m.role}
+							</option>
+						))}
+					</ChoiceField>
 					<label>
 						{t("example")}
 						<textarea

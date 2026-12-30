@@ -11,10 +11,12 @@ import {
 	ClipboardList,
 	GraduationCap,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { WorkspaceFeatures } from "../identity/features";
 import { initials } from "../identity/profile";
 import { AttendanceHistory } from "../learning/attendance";
 import { completion } from "../learning/completion";
@@ -38,6 +40,7 @@ export function MyProfile({
 	preferences: React.ReactNode;
 	version: string;
 }) {
+	const features = useContext(WorkspaceFeatures);
 	const [expanded, expand] = useState(false);
 	const [percent, setPercent] = useState<number | null | "error">();
 	const [attempt, retry] = useState(0);
@@ -147,6 +150,9 @@ export function MyProfile({
 								</button>
 							)}
 						</div>
+						{profile && profile.skills.length > 0 && (
+							<SkillSummary profile={profile} />
+						)}
 						{profile ? (
 							<Detail
 								p={
@@ -203,7 +209,7 @@ export function MyProfile({
 								</span>
 								<ChevronRight size={16} />
 							</a>
-							{import.meta.env.DEV ? (
+							{features.graduation ? (
 								<Outcome
 									key={enrollment}
 									id={enrollment}
@@ -243,6 +249,7 @@ export default function Matrix({
 }
 function Records({ s, graduation }: { s: AcademicScope; graduation: boolean }) {
 	const { t } = useTranslation("assessments");
+	const features = useContext(WorkspaceFeatures);
 	const [people, set] = useState<AcademicProfile[]>();
 	const [query, search] = useState("");
 	const [person, open] = useState<AcademicProfile>();
@@ -314,13 +321,13 @@ function Records({ s, graduation }: { s: AcademicScope; graduation: boolean }) {
 					</button>
 				</div>
 				<h1>{person.name}</h1>
-				{import.meta.env.DEV &&
+				{features.graduation &&
 					(graduation || (!s.lead && s.author && s.grader)) && (
 						<Outcome id={person.id} key={person.id} />
 					)}
 				<Detail
 					p={
-						graduation && import.meta.env.DEV
+						graduation && features.graduation
 							? { ...person, grade: null }
 							: person
 					}
@@ -374,7 +381,7 @@ function Records({ s, graduation }: { s: AcademicScope; graduation: boolean }) {
 														p.publishedOverall.toFixed(2) +
 														"%"
 													: t(
-															import.meta.env.DEV
+															features.graduation
 																? "readinessTitle"
 																: "incomplete",
 														)
@@ -608,33 +615,32 @@ function Verify({
 	return (
 		<>
 			<strong>{p.name}</strong>
-			<label>
-				{t("proof")}
-				<select
-					value={source.id}
-					onChange={(e) => {
-						const x = p.sources.find((x) => x.id === e.target.value);
-						if (x) {
-							pick(x);
-							select(x.skills[0]);
-						}
-					}}
-				>
-					{p.sources.map((x) => (
-						<option value={x.id} key={x.id}>
-							{x.title}
-						</option>
-					))}
-				</select>
-			</label>
-			<label>
-				{t("skill")}
-				<select value={skill} onChange={(e) => select(e.target.value)}>
-					{source.skills.map((x) => (
-						<option key={x}>{x}</option>
-					))}
-				</select>
-			</label>
+			<ChoiceField
+				label={t("proof")}
+				value={source.id}
+				onChange={(e) => {
+					const x = p.sources.find((x) => x.id === e.target.value);
+					if (x) {
+						pick(x);
+						select(x.skills[0]);
+					}
+				}}
+			>
+				{p.sources.map((x) => (
+					<option value={x.id} key={x.id}>
+						{x.title}
+					</option>
+				))}
+			</ChoiceField>
+			<ChoiceField
+				label={t("skill")}
+				value={skill}
+				onChange={(e) => select(e.target.value)}
+			>
+				{source.skills.map((x) => (
+					<option key={x}>{x}</option>
+				))}
+			</ChoiceField>
 			<label>
 				{t("level")}
 				<select value={level} onChange={(e) => rate(Number(e.target.value))}>
@@ -671,5 +677,35 @@ function Verify({
 				{t("record")}
 			</button>
 		</>
+	);
+}
+function SkillSummary({ profile }: { profile: AcademicProfile }) {
+	const { t } = useTranslation("assessments");
+	const results = new Set(
+		profile.sources.filter((x) => !x.baseline).map((x) => x.id),
+	);
+	const skills = profile.skills.map((skill) => ({
+		skill,
+		level:
+			profile.history.find((h) => h.skill === skill && results.has(h.result))
+				?.level ?? 0,
+	}));
+	return (
+		<section className="pf-card flow">
+			<h3>{t("verifiedMilestones")}</h3>
+			<small>
+				{t("verifiedOf", {
+					done: skills.filter((x) => x.level > 0).length,
+					count: skills.length,
+				})}
+			</small>
+			{skills.map(({ skill, level }) => (
+				<div className="skill-meter" key={skill}>
+					<span>{skill}</span>
+					<progress max={4} value={level} aria-label={skill} />
+					<strong>{level ? `${level}/4` : "—"}</strong>
+				</div>
+			))}
+		</section>
 	);
 }

@@ -39,6 +39,19 @@ export class DiscussionsController {
 		@Inject(Moderation) private readonly reports: Moderation,
 		@Inject(ChatGateway) private readonly gateway: ChatGateway,
 	) {}
+	@Get("mentor/questions")
+	@operation(
+		"mentorQuestionPreview",
+		"Oldest unanswered visible learner questions grouped by up to three assigned course or lesson rooms",
+		"assigned mentor",
+		c.unansweredPreview,
+		undefined,
+		false,
+		false,
+	)
+	questions(@Req() req: Request) {
+		return this.qa.unanswered(req);
+	}
 	@Get("threads")
 	@ApiQuery({ name: "room", type: String })
 	@ApiQuery({
@@ -46,6 +59,7 @@ export class DiscussionsController {
 		enum: ["recent", "answered", "open"],
 		required: false,
 	})
+	@ApiQuery({ name: "thread", type: String, format: "uuid", required: false })
 	@ApiQuery({ name: "search", type: String, required: false })
 	@ApiQuery({
 		name: "size",

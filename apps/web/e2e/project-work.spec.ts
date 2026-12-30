@@ -141,7 +141,7 @@ test("individual evidence for each track and assigned mentor feedback", async ({
 						version: id,
 						title: track,
 						author: false,
-						grader: false,
+						grader: role === "lead",
 						lead: role === "lead",
 						lessons: [],
 					},

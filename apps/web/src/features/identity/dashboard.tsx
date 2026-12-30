@@ -1,11 +1,14 @@
 import { roleName } from "@dexta/pkg-contracts";
-import { lazy, useState } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { UserPlus } from "lucide-react";
+import { lazy, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { usePrompt } from "@/components/ui/prompt";
 import { api } from "@/lib/api";
 import { Oversight } from "../assessments/queue";
 import { TalentPool } from "../assessments/talent";
+import { WorkspaceFeatures } from "../identity/features";
 import { Delivery } from "../shell/delivery";
 import type { Page, Role } from "../shell/navigation";
 import { AdminQueue, Overview, Pending } from "../shell/overview";
@@ -13,30 +16,27 @@ import { ScopePicker as FileScopePicker } from "../shell/track-picker";
 import { checked, type Member } from "./client";
 import { Directory, type Scope, ScopePicker } from "./directory";
 import { PrivateFiles } from "./files";
+import { BulkInvite, InviteDialog } from "./invite-dialog";
+import { type Person, PersonPicker } from "./person-picker";
 import { ProfileSettings } from "./profile";
 
 const Learning = lazy(() => import("../learning/pathway"));
 const Teams = lazy(() => import("../teams/workspace"));
 const Defence = lazy(() => import("../teams/defence"));
-type Row = {
-	valid: boolean;
-	email: string;
-	scope: string;
-	role: string;
-	line: number;
-	key: string;
-	id?: string;
-};
+
 export function Management({ admin, self }: { admin: boolean; self: string }) {
 	const { t } = useTranslation("identity");
 	const { t: s } = useTranslation("shell");
 	const { ask, prompt } = usePrompt();
 	const [version, bump] = useState(0);
 	const [scopes, loadScopes] = useState<Scope[]>([]);
-	const [rows, show] = useState<Row[]>([]);
+
 	const [status, set] = useState("");
 	const [busy, work] = useState(false);
 	const [invite, setInvite] = useState(false);
+	const requested = useLocation({ select: (l) => l.hash === "invite" });
+	const navigate = useNavigate();
+	const [person, pickPerson] = useState<Person>();
 	const [action, select] = useState("grant");
 	async function run(fn: () => Promise<void>) {
 		work(true);
@@ -62,208 +62,135 @@ export function Management({ admin, self }: { admin: boolean; self: string }) {
 						className="action"
 						onClick={() => setInvite(true)}
 					>
+						<UserPlus size={17} />
 						{s("inviteUser")}
 					</button>
 				</div>
 			) : (
 				<h2>{t("csv")}</h2>
 			)}
-			{admin && invite && (
-				<Dialog open onOpenChange={setInvite}>
-					<DialogContent>
-						<DialogTitle>{s("inviteUser")}</DialogTitle>
-						<Directory
-							self={self}
-							admin
-							inviteOnly="staff"
-							version={version}
-							refresh={() => {
-								bump((v) => v + 1);
-								setInvite(false);
-							}}
-						/>
-					</DialogContent>
-				</Dialog>
+			{admin && (invite || requested) && (
+				<InviteDialog
+					scopes={scopes}
+					self={self}
+					close={() => {
+						setInvite(false);
+						if (requested) void navigate({ to: ".", hash: "", replace: true });
+					}}
+				/>
 			)}
+			{admin && (
+				<div className="people-management">
+					<PersonPicker
+						key={version}
+						admin
+						person={person}
+						disabled={busy}
+						onPick={(value) => {
+							pickPerson(value);
+							select("grant");
+							set("");
+						}}
+					/>
+					{person && (
+						<form
+							className="people-actions flow"
+							key={person.id}
+							onSubmit={async (e) => {
+								e.preventDefault();
+								const data = new FormData(e.currentTarget);
+								const reason = String(data.get("reason")).trim();
+								const scope = String(data.get("scope"));
+								const role =
+									action === "grant"
+										? roleName.parse(data.get("role"))
+										: undefined;
+								if (reason.length < 3) {
+									set(t("reasonRequired"));
+									return;
+								}
+								const label = scopes.find((x) => x.id === scope)?.label;
+								if (
+									!(await ask(
+										role
+											? t("grantPerson", {
+													name: person.name,
+													email: person.email,
+													role: s(role),
+													scope: label,
+													reason,
+												})
+											: t("suspendPerson", { email: person.email, reason }),
+									))
+								)
+									return;
+								await run(async () => {
+									if (role)
+										checked(
+											await api.POST("/api/v1/roles/grants", {
+												body: { userId: person.id, scope, reason, role },
+											}),
+										);
+									else
+										checked(
+											await api.POST("/api/v1/members/{id}/suspend", {
+												params: { path: { id: person.id } },
+												body: { reason },
+											}),
+										);
+									pickPerson(undefined);
+									select("grant");
+								});
+							}}
+						>
+							<label>
+								{s("access")}
+								<select
+									value={action}
+									onChange={(e) => select(e.target.value)}
+									disabled={busy}
+								>
+									<option value="grant">{t("grant")}</option>
+									<option value="suspend">{t("suspend")}</option>
+								</select>
+							</label>
+							{action === "grant" && <ScopePicker scopes={scopes} />}
+							<label>
+								{t("reason")}
+								<input required minLength={3} maxLength={200} name="reason" />
+							</label>
+							<button
+								className="action"
+								type="submit"
+								disabled={busy}
+								aria-busy={busy}
+								data-intent={action === "suspend" ? "danger" : undefined}
+							>
+								{t(action === "grant" ? "grant" : "suspend")}
+							</button>
+						</form>
+					)}
+				</div>
+			)}
+			{status && <output aria-live="polite">{status}</output>}
 			<Directory
+				key={person?.id ?? "all"}
+				member={person?.id}
 				admin={admin}
 				self={self}
 				version={version}
 				onScopes={loadScopes}
-				refresh={() => bump((n) => n + 1)}
+				refresh={() => {
+					pickPerson(undefined);
+					bump((n) => n + 1);
+				}}
 			/>
-			{admin && <h2>{t("csv")}</h2>}
-			<form
-				className="flow"
-				onSubmit={(e) => {
-					e.preventDefault();
-					const csv = String(new FormData(e.currentTarget).get("csv"));
-					void run(async () => {
-						const { rows } = checked(
-							await api.POST("/api/v1/invitations/preview", { body: { csv } }),
-						);
-						show(rows.map((r) => ({ ...r, key: crypto.randomUUID() })));
-					});
-				}}
-			>
-				<label>
-					{t("format")}
-					<textarea
-						name="csv"
-						required
-						rows={4}
-						defaultValue={"email,role,scope\n"}
-						onChange={() => show([])}
-					/>
-				</label>
-				<button className="action" disabled={busy} type="submit">
-					{t("preview")}
-				</button>
-			</form>
-			{rows.map((r) => (
-				<p key={r.key}>
-					{r.line} · {r.email} · {r.role} ·{" "}
-					{r.id ?? t(r.valid ? "ready" : "bad")}
-				</p>
-			))}
-			{rows.some((r) => r.valid && !r.id) && (
-				<button
-					type="button"
-					disabled={busy}
-					className="action"
-					onClick={async () => {
-						if (!(await ask(t("confirmBulk")))) return;
-						await run(async () => {
-							for (const row of rows.filter((r) => r.valid && !r.id)) {
-								const { id } = checked(
-									await api.POST("/api/v1/invitations", {
-										body: {
-											role: roleName.parse(row.role),
-											scope: row.scope,
-											email: row.email,
-											idempotencyKey: row.key,
-										},
-									}),
-								);
-								show((current) =>
-									current.map((r) => (row.key === r.key ? { ...r, id } : r)),
-								);
-							}
-						});
-					}}
-				>
-					{t("send")}
-				</button>
+			{!admin && (
+				<details className="people-import">
+					<summary>{t("bulkInvite")}</summary>
+					<BulkInvite scopes={scopes} refresh={() => bump((n) => n + 1)} />
+				</details>
 			)}
-			<form
-				className="flow"
-				onSubmit={async (e) => {
-					e.preventDefault();
-					const params = {
-						path: { id: String(new FormData(e.currentTarget).get("id")) },
-					};
-					const resend =
-						(e.nativeEvent as SubmitEvent).submitter?.id === "resend";
-					if (
-						await ask(
-							t(resend ? "confirmResend" : "confirmRevoke", {
-								email: params.path.id,
-							}),
-						)
-					)
-						void run(async () => {
-							checked(
-								resend
-									? await api.POST("/api/v1/invitations/{id}/resend", {
-											params,
-										})
-									: await api.POST("/api/v1/invitations/{id}/revoke", {
-											params,
-										}),
-							);
-						});
-				}}
-			>
-				<label>
-					{t("inviteId")}
-					<input required name="id" />
-				</label>
-				<div className="controls">
-					<button disabled={busy} type="submit" id="resend">
-						{t("resend")}
-					</button>
-					<button disabled={busy} type="submit">
-						{t("cancel")}
-					</button>
-				</div>
-			</form>
-			{admin && (
-				<form
-					className="flow"
-					onSubmit={async (e) => {
-						e.preventDefault();
-						const data = new FormData(e.currentTarget);
-						const id = String(data.get("id"));
-						const reason = String(data.get("reason"));
-						if (
-							await ask(
-								`${t(action === "grant" ? "grant" : action === "remove" ? "remove" : "suspend")} · ${id} · ${reason}?`,
-							)
-						)
-							void run(async () => {
-								if (action === "grant")
-									checked(
-										await api.POST("/api/v1/roles/grants", {
-											body: {
-												userId: id,
-												reason,
-												role: roleName.parse(data.get("role")),
-												scope: String(data.get("scope")),
-											},
-										}),
-									);
-								else if (action === "remove")
-									checked(
-										await api.POST("/api/v1/roles/grants/{id}/revoke", {
-											params: { path: { id } },
-											body: { reason },
-										}),
-									);
-								else
-									checked(
-										await api.POST("/api/v1/members/{id}/suspend", {
-											params: { path: { id } },
-											body: { reason },
-										}),
-									);
-							});
-					}}
-				>
-					<label>
-						{s("access")}
-						<select value={action} onChange={(e) => select(e.target.value)}>
-							{(["grant", "remove", "suspend"] as const).map((a) => (
-								<option key={a} value={a}>
-									{t(a)}
-								</option>
-							))}
-						</select>
-					</label>
-					<label>
-						{t(action === "remove" ? "grantId" : "target")}
-						<input name="id" required />
-					</label>
-					{action === "grant" && <ScopePicker scopes={scopes} />}
-					<label>
-						{t("reason")}
-						<input name="reason" required minLength={3} />
-					</label>
-					<button className="action" disabled={busy} type="submit">
-						{t("confirm")}
-					</button>
-				</form>
-			)}
-			<output>{status}</output>
 		</section>
 	);
 }
@@ -279,6 +206,7 @@ export default function Dashboard({
 	const { t } = useTranslation("identity");
 	const { t: s } = useTranslation("shell");
 	const [toolsOpen, showTools] = useState(false);
+	const { talent } = useContext(WorkspaceFeatures);
 	const grants = member.grants.filter((g) => g.role === role);
 	const [selected, choose] = useState(
 		() =>
@@ -307,7 +235,7 @@ export default function Dashboard({
 					<p>{s("restrictedIntro")}</p>
 				</div>
 				<div className="review-notice">{s("separation")}</div>
-				{import.meta.env.DEV ? (
+				{talent ? (
 					<TalentPool page={page} key={member.id + page} />
 				) : page === "candidates" ? (
 					<section className="flow">

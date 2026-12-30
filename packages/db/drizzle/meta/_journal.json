@@ -274,6 +274,13 @@
       "when": 1798547680438,
       "tag": "0038_clean_scarecrow",
       "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798643827783,
+      "tag": "0039_shocking_colossus",
+      "breakpoints": true
     }
   ]
 }

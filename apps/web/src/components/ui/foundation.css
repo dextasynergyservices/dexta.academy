@@ -1,0 +1,263 @@
+:root {
+	--control-radius: 10px;
+	--surface-shadow: 0 1px 2px #14141408, 0 4px 12px #14141403;
+	--surface-hover: 0 2px 4px #1414140a, 0 8px 20px #14141408;
+	--interactive: color-mix(in srgb, var(--foreground) 5%, var(--card));
+	--focus-halo: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.dark {
+	color-scheme: dark;
+	--surface-shadow: 0 1px 2px #0003, inset 0 1px #ffffff04;
+	--surface-hover: 0 4px 16px #0004, inset 0 1px #ffffff08;
+}
+:where(.shell, .dialog-body, .specimens) :is(h1, h2, h3) {
+	text-wrap: balance;
+}
+:where(.panel, .dialog-body) > h3 {
+	font-size: 1.025rem;
+	line-height: 1.35;
+	letter-spacing: -0.02em;
+	font-weight: 700;
+}
+:where(.cat-title, .desk-heading, .review-heading, .page-heading) > p {
+	max-width: 68ch;
+	line-height: 1.6;
+	text-wrap: pretty;
+}
+.desk-crumb a {
+	padding: 0;
+	color: inherit;
+	font-size: inherit;
+	min-height: 44px;
+}
+.desk-crumb a:hover {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}
+:where(.shell, .specimens) .panel {
+	box-shadow: var(--surface-shadow);
+}
+:where(.shell, .specimens) :where(.panel) .panel {
+	box-shadow: none;
+}
+:where(a, button).panel {
+	transition:
+		box-shadow 160ms,
+		border-color 160ms,
+		background-color 160ms;
+}
+:where(a, button).panel:hover {
+	box-shadow: var(--surface-hover);
+	border-color: var(--ring);
+}
+:where(.action, [data-slot="button"]) {
+	max-width: 100%;
+	gap: 0.5rem;
+	line-height: 1.4;
+}
+.action:where(:enabled, a):hover {
+	box-shadow: 0 2px 5px #0002;
+	filter: brightness(0.93);
+}
+.dark .action:where(:enabled, a):hover {
+	filter: brightness(0.88);
+}
+:is(.action, [data-slot="button"]):disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+button[aria-busy="true"] {
+	cursor: progress;
+}
+button[aria-busy="true"]::before {
+	content: "";
+	width: 1em;
+	height: 1em;
+	border-radius: 50%;
+	border: 2px solid currentColor;
+	border-top-color: transparent;
+	animation: control-spin 0.8s linear infinite;
+}
+@keyframes control-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+button[data-intent="danger"] {
+	color: var(--destructive);
+	background: var(--error-bg);
+	padding-inline: 1rem;
+	font-weight: 700;
+}
+button[data-intent="danger"]:enabled:hover {
+	box-shadow: inset 0 0 0 1px currentColor;
+}
+:where(.shell, .dialog-body, .specimens)
+	:where(
+		select,
+		input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+		textarea
+	) {
+	transition:
+		background-color 150ms,
+		border-color 150ms,
+		box-shadow 150ms;
+}
+:where(.shell, .dialog-body, .specimens)
+	:where(select, textarea, input):focus-visible {
+	outline: 2px solid var(--foreground);
+	outline-offset: 1px;
+	box-shadow: 0 0 0 5px var(--focus-halo);
+}
+:where(.shell, .dialog-body, .specimens)
+	:where(input, textarea, select):is(:user-invalid, [aria-invalid="true"]) {
+	border-color: var(--destructive);
+}
+:where(.shell, .dialog-body, .specimens)
+	:where(input, textarea, select):disabled {
+	cursor: not-allowed;
+	opacity: 0.65;
+}
+:where(.shell, .dialog-body, .specimens)
+	:where(input[type="checkbox"], input[type="radio"]) {
+	accent-color: var(--foreground);
+}
+:where(.shell, .dialog-body, .specimens) select {
+	cursor: pointer;
+	text-overflow: ellipsis;
+}
+/* Retain the platform picker on touch devices and in high contrast mode. */
+@media (min-width: 960px) and (pointer: fine) and (forced-colors: none) {
+	@supports (appearance: base-select) {
+		:where(.shell, .specimens) select,
+		:where(.shell, .specimens) select::picker(select) {
+			appearance: base-select;
+		}
+		select::picker-icon {
+			color: var(--muted-foreground);
+			margin-inline-start: auto;
+			transition: transform 150ms;
+		}
+		select:open::picker-icon {
+			transform: rotate(180deg);
+		}
+		select::picker(select) {
+			background: var(--card);
+			color: var(--foreground);
+			border: 1px solid var(--border);
+			border-radius: 0.75rem;
+			padding: 4px;
+			margin-block: 4px;
+			box-shadow: 0 8px 28px #0002;
+			max-height: min(45dvh, 22rem);
+			max-width: calc(100vw - 32px);
+			overscroll-behavior: contain;
+		}
+		select option {
+			font-size: 0.875rem;
+			font-weight: 500;
+			min-height: 40px;
+			border-radius: 8px;
+			padding: 8px 12px;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+		select option:checked {
+			background: var(--muted);
+			font-weight: 700;
+		}
+		select option:is(:hover, :focus-visible) {
+			background: var(--interactive);
+			outline-offset: -2px;
+		}
+		select option::checkmark {
+			order: 1;
+			margin-inline-start: auto;
+			color: var(--success);
+		}
+	}
+}
+:where(.shell, .dialog-body, .specimens) fieldset {
+	min-inline-size: 0;
+}
+:where(.shell, .dialog-body) form.flow {
+	gap: 1rem;
+}
+:where(.shell, .dialog-body) form.flow fieldset + fieldset {
+	border-top: 1px solid var(--border);
+	padding-top: 1rem;
+}
+:where(.shell, .dialog-body) legend {
+	font-weight: 700;
+	margin-bottom: 0.75rem;
+}
+.status-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	justify-self: start;
+	width: fit-content;
+	font-size: 0.765625rem;
+	font-weight: 650;
+	line-height: 1.4;
+	padding: 0.3125rem 0.625rem;
+	border-radius: 999px;
+	background: var(--muted);
+	color: var(--foreground);
+}
+:is(.shell, .dialog-body, .specimens) .status-label[data-tone="success"] {
+	background: var(--success-bg);
+	color: var(--success);
+}
+:is(.shell, .dialog-body, .specimens) .status-label[data-tone="warning"] {
+	background: var(--warning-bg);
+	color: var(--warning);
+}
+:is(.shell, .dialog-body, .specimens) .status-label[data-tone="error"] {
+	background: var(--error-bg);
+	color: var(--destructive);
+}
+:is(.shell, .dialog-body, .specimens) .status-label[data-tone="info"] {
+	background: var(--info-bg);
+	color: var(--info);
+}
+:where(.shell, .specimens) :is(th, .grant-head) {
+	background: var(--muted);
+	font-size: 0.8125rem;
+	font-weight: 650;
+	color: var(--muted-foreground);
+	text-align: start;
+}
+:where(.shell, .specimens) :is(time, td, progress) {
+	font-variant-numeric: tabular-nums;
+}
+@media (hover: hover) {
+	:where(.shell, .specimens) :is(tbody tr, .grant-row, .dashboard-item):hover {
+		background-color: var(--interactive);
+	}
+}
+@media (max-width: 649px) {
+	:where(.shell, .dialog-body) :where(select, input, textarea) {
+		font-size: 1rem;
+	}
+}
+@media (prefers-reduced-motion: no-preference) {
+	.action {
+		transition:
+			box-shadow 150ms,
+			filter 150ms,
+			transform 140ms;
+	}
+	.action:enabled:active {
+		transform: translateY(1px);
+	}
+	:where(.shell, .dialog-body) details[open] > :not(summary) {
+		animation: section-enter 180ms ease-out;
+	}
+	@keyframes section-enter {
+		from {
+			opacity: 0;
+			transform: translateY(-3px);
+		}
+	}
+}

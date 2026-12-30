@@ -1,22 +1,34 @@
 import { learnerWorkshops } from "@dexta/pkg-contracts";
-import { useState, useEffect } from "react";
+import { Link, useLocation } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "@tanstack/react-router";
 import { api } from "@/lib/api";
 import { Loading } from "../shell/states";
-import { calendarFile } from "./workshop-calendar";
 import {
-	useAttendance,
 	AttendanceProgress,
-	Reflection,
 	AttendanceStatus,
+	Reflection,
+	useAttendance,
 } from "./learner-attendance";
+import { calendarFile } from "./workshop-calendar";
+
 type Sessions = ReturnType<typeof learnerWorkshops.parse>;
 
 export function Itinerary({ enrollment }: { enrollment: string }) {
 	const { t, i18n } = useTranslation("learning");
+	const focus = useLocation({
+		select: (l) => new URLSearchParams(l.hash).get("workshop"),
+	});
 	const [sessions, set] = useState<Sessions>();
 	const history = useAttendance(enrollment);
+	useEffect(() => {
+		if (!sessions || !focus) return;
+		const session = document.getElementById(`workshop-${focus}`);
+		if (session instanceof HTMLDetailsElement) {
+			session.open = true;
+			session.scrollIntoView({ block: "center" });
+		}
+	}, [focus, sessions]);
 	const [retry, refresh] = useState(0);
 	const [failed, fail] = useState(false);
 	useEffect(() => {
@@ -61,7 +73,7 @@ export function Itinerary({ enrollment }: { enrollment: string }) {
 			{sessions.map((w) => {
 				const item = history.items?.find((x) => x.id === w.id);
 				return (
-					<details key={w.id} className="att-entry">
+					<details key={w.id} id={`workshop-${w.id}`} className="att-entry">
 						<summary>
 							<span className="workshop-when">
 								<strong>{w.title}</strong>

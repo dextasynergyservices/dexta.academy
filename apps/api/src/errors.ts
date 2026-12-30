@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
+import type { ApiError } from "@dexta/pkg-contracts";
 import {
 	type ArgumentsHost,
 	Catch,
 	type ExceptionFilter,
 	HttpException,
 } from "@nestjs/common";
-import type { ApiError } from "@dexta/pkg-contracts";
 import * as Sentry from "@sentry/nestjs";
 import type { Request, Response } from "express";
+
 const codes: Record<number, ApiError["code"]> = {
 	400: "INVALID_INPUT",
 	401: "UNAUTHENTICATED",
@@ -19,17 +20,30 @@ const codes: Record<number, ApiError["code"]> = {
 	429: "RATE_LIMITED",
 	503: "UNAVAILABLE",
 };
+export type EnrollmentIssue =
+	"alreadyEnrolled" | "cohortFull" | "trackFull" | "insufficientSeats";
+export class EnrollmentConflict extends HttpException {
+	constructor(readonly issue: EnrollmentIssue) {
+		super("CONFLICT", 409);
+	}
+}
 export class ActivityClosed extends HttpException {
 	constructor() {
 		super("ACTIVITY_CLOSED", 409);
 	}
 }
-export function reject(res: Response, status: number, closed = false) {
+export function reject(
+	res: Response,
+	status: number,
+	closed = false,
+	issue?: EnrollmentIssue,
+) {
 	const requestId = String(res.getHeader("X-Request-Id") ?? randomUUID());
 	res.setHeader("X-Request-Id", requestId);
 	const code = closed ? "ACTIVITY_CLOSED" : (codes[status] ?? "INTERNAL_ERROR");
 	const body: ApiError = {
 		code,
+		...(issue ? { fieldErrors: { selection: [issue] } } : {}),
 		message: status >= 500 ? "Service unavailable" : "Request rejected",
 		requestId,
 	};
@@ -45,6 +59,12 @@ export class SafeErrors implements ExceptionFilter {
 			res.locals.sentryEventId = Sentry.captureException(error, {
 				tags: { requestId: String(http.getRequest<Request>().id) },
 			});
-		if (!res.headersSent) reject(res, status, error instanceof ActivityClosed);
+		if (!res.headersSent)
+			reject(
+				res,
+				status,
+				error instanceof ActivityClosed,
+				error instanceof EnrollmentConflict ? error.issue : undefined,
+			);
 	}
 }

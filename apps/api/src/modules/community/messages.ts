@@ -14,17 +14,24 @@ import { Channels } from "./channels.js";
 import { Sharing } from "./sharing.js";
 import { canWrite, visibleMessage } from "./visibility.js";
 
-const projection = `select m.id,m.channel_id as "channelId",m.author_id as author,u.name,m.client_id as "clientMessageId",m.body,m.reply_id as reply,case when ${visibleMessage("parent")} then left(parent.body,140) end quote,m.position as cursor,m.created_at as at,not (${visibleMessage("m")}) hidden,a.file_id file
- from chat_messages m join "user" u on u.id=m.author_id left join chat_attachments a on a.message_id=m.id left join chat_messages parent on parent.channel_id=m.channel_id and parent.id=m.reply_id where m.channel_id=$1`;
+const projection = `select m.id,m.channel_id as "channelId",m.author_id as author,u.name,m.client_id as "clientMessageId",m.body,m.reply_id as reply,case when ${visibleMessage("parent")} then left(parent.body,140) end quote,m.position as cursor,m.created_at as at,not (${visibleMessage("m")}) hidden,a.file_id file,case when f.id is not null then jsonb_build_object('mime',f.mime,'bytes',f.bytes) end attachment,
+case when ${visibleMessage("parent")} then pu.name end as "quoteName"
+ from chat_messages m join "user" u on u.id=m.author_id left join chat_attachments a on a.message_id=m.id left join chat_messages parent on parent.channel_id=m.channel_id and parent.id=m.reply_id left join "user" pu on pu.id=parent.author_id left join stored_objects f on f.id=a.file_id and f.state='ready' where m.channel_id=$1`;
 function message(row: Record<string, unknown>) {
 	return c.chatMessage.parse({
 		...row,
 		file: row.file ?? undefined,
+		attachment: row.attachment ?? undefined,
 		...(row.hidden
 			? {
 					body: "",
 					file: undefined,
 					quote: null,
+					quoteName: null,
+					attachment: undefined,
+					reactions: undefined,
+					mine: undefined,
+					pinned: undefined,
 					reply: null,
 					name: "",
 					author: "00000000-0000-0000-0000-000000000000",
@@ -34,6 +41,13 @@ function message(row: Record<string, unknown>) {
 		at: row.at instanceof Date ? row.at.toISOString() : row.at,
 	});
 }
+const reactions = `coalesce((select jsonb_agg(jsonb_build_object('emoji',emoji,'count',n) order by emoji) from (select emoji,count(*) n from chat_reactions where message_id=m.id group by emoji) counts),'[]'::jsonb)`;
+const personal = projection.replace(
+	"select m.id",
+	`select ${reactions} reactions,
+(select emoji from chat_reactions where message_id=m.id and user_id=$3) mine,
+exists(select 1 from chat_pins where message_id=m.id and user_id=$3) pinned,m.id`,
+);
 @Injectable()
 export class Messages {
 	constructor(
@@ -61,12 +75,62 @@ export class Messages {
 			if (cursor > 2147483647) throw new UnprocessableEntityException();
 			const rows = (
 				await tx.query(
-					`${projection} and m.position ${after ? ">" : "<"} $2 order by m.position ${after ? "asc" : "desc"} limit 41`,
-					[id, cursor],
+					`${personal} and ($6::uuid is null or (m.id=$6 and ${visibleMessage("m")})) and ($4::text is null or (${visibleMessage("m")} and strpos(lower(m.body),lower($4))>0)) and (not $5::boolean or (${visibleMessage("m")} and exists(select 1 from chat_pins where message_id=m.id and user_id=$3))) and m.position ${after ? ">" : "<"} $2 order by m.position ${after ? "asc" : "desc"} limit 41`,
+					[
+						id,
+						cursor,
+						user.id,
+						query.q ?? null,
+						query.pins === "true",
+						query.message ?? null,
+					],
 				)
 			).rows;
 			const items = rows.slice(0, 40).map(message);
 			return { items: after ? items : items.reverse(), more: rows.length > 40 };
+		});
+	}
+	action(req: IncomingMessage, id: string, d: z.infer<typeof c.messageAction>) {
+		return this.access.run(req, async (tx, user) => {
+			const room = await this.access.authorize(tx, user, id);
+			if (!["track", "cohort", "team", "dm"].includes(room.kind))
+				throw new ForbiddenException();
+			if (
+				d.kind === "reaction" &&
+				(!room.writable || !(await canWrite(tx, id, user.id)))
+			)
+				throw new ForbiddenException();
+			const values = [d.message, user.id];
+			if (
+				!(
+					await tx.query(
+						`select m.id from chat_messages m where m.channel_id=$1 and m.id=$2 and ${visibleMessage("m")} for update`,
+						[id, d.message],
+					)
+				).rowCount
+			)
+				throw new UnprocessableEntityException();
+			if (d.kind === "pin") {
+				await tx.query(
+					d.enabled
+						? "insert into chat_pins(message_id,user_id) values($1,$2) on conflict do nothing"
+						: "delete from chat_pins where message_id=$1 and user_id=$2",
+					values,
+				);
+			} else if (d.emoji) {
+				await tx.query(
+					"insert into chat_reactions(message_id,user_id,emoji) values($1,$2,$3) on conflict(message_id,user_id) do update set emoji=excluded.emoji where chat_reactions.emoji<>excluded.emoji",
+					[...values, d.emoji],
+				);
+			} else
+				await tx.query(
+					"delete from chat_reactions where message_id=$1 and user_id=$2",
+					values,
+				);
+			return message(
+				(await tx.query(`${personal} and m.id=$2`, [id, d.message, user.id]))
+					.rows[0],
+			);
 		});
 	}
 	send(req: IncomingMessage, id: string, d: c.SendChat) {

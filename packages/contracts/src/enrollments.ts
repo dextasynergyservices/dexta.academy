@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pageSize } from "./pagination.js";
+import { pageSize, rosterSort } from "./pagination.js";
 export const enrollmentState = z.enum([
 	"active",
 	"suspended",
@@ -50,11 +50,16 @@ export const rosterQuery = z.strictObject({
 	q: z.string().trim().max(100).optional(),
 	state: enrollmentState.optional(),
 	size: pageSize.optional(),
+	sort: rosterSort.optional(),
 	after: z.uuid().optional(),
 });
 export const rosterExport = rosterQuery
-	.omit({ after: true, attention: true, size: true })
-	.extend({ scope: z.uuid(), support: z.enum(["open", "paused"]).optional() });
+	.omit({ after: true, sort: true, size: true })
+	.extend({
+		ids: z.array(z.uuid()).min(1).max(500).optional(),
+		scope: z.uuid(),
+		support: z.enum(["open", "paused"]).optional(),
+	});
 export const rosterCsv = z.strictObject({ csv: z.string() });
 export const rosterRow = z.strictObject({
 	day: z.number().int().optional(),
@@ -92,6 +97,14 @@ const previewRow = rosterRow.pick({
 export const staffTotals = z.strictObject({
 	academy: z
 		.strictObject({
+			integrationSetup: z
+				.strictObject({
+					storage: z.boolean(),
+					mail: z.boolean(),
+					github: z.boolean(),
+					monitoring: z.boolean(),
+				})
+				.optional(),
 			learners: z.number().int(),
 			cohorts: z.number().int(),
 			pending: z.number().int(),

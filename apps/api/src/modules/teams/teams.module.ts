@@ -1,5 +1,6 @@
 import * as c from "@dexta/pkg-contracts";
 import {
+	applyDecorators,
 	Body,
 	Controller,
 	Get,
@@ -26,6 +27,34 @@ import { Observations } from "./observations.js";
 import { RosterService } from "./roster.service.js";
 import { TasksService } from "./tasks.service.js";
 
+function TeamFilters() {
+	return applyDecorators(
+		ListParameters(),
+		ApiQuery({
+			name: "team",
+			type: String,
+			format: "uuid",
+			required: false,
+			description: "Return only this team within the authorized list.",
+		}),
+		ApiQuery({
+			name: "q",
+			type: String,
+			required: false,
+			description:
+				"Search team, project, cohort or member within the authorized list.",
+		}),
+	);
+}
+function teamFilter(query: Record<string, unknown>) {
+	return {
+		...listWindow(query),
+		q: input(z.string().trim().max(100).optional(), query.q),
+	};
+}
+function teamId(query: Record<string, unknown>) {
+	return input(z.uuid().optional(), query.team);
+}
 const manage = "administrator or assigned program lead",
 	participate = "active team member or assigned mentor";
 @ApiTags("Teams")
@@ -137,8 +166,13 @@ class TeamsController {
 	) {
 		return this.defence.run(req, { id, marks: input(c.markDefence, body) });
 	}
-	@ListParameters()
-	@ApiQuery({ name: "q", type: String, required: false })
+	@TeamFilters()
+	@ApiQuery({
+		name: "workspace",
+		enum: ["admin", "lead"],
+		required: false,
+		description: "Narrow results to one authorized management role.",
+	})
 	@Get("teams")
 	@operation(
 		"manageTeams",
@@ -150,11 +184,21 @@ class TeamsController {
 		true,
 	)
 	list(@Query() query: Record<string, unknown>, @Req() req: Request) {
+		const workspace = input(
+			z.enum(["admin", "lead"]).optional(),
+			query.workspace,
+		);
 		return this.access.run(req, (tx, user) =>
-			this.access.list(tx, user, "staff", undefined, undefined, {
-				...listWindow(query),
-				q: input(z.string().trim().max(100).optional(), query.q),
-			}),
+			this.access.list(
+				tx,
+				workspace
+					? { ...user, grants: user.grants.filter((g) => g.role === workspace) }
+					: user,
+				"staff",
+				undefined,
+				teamId(query),
+				teamFilter(query),
+			),
 		);
 	}
 	@Get("teams/plan")
@@ -221,7 +265,7 @@ class TeamsController {
 	) {
 		return this.roster.save(req, id, input(c.editTeam, body));
 	}
-	@ListParameters()
+	@TeamFilters()
 	@Get("learning/:id/teams")
 	@operation(
 		"learnerTeams",
@@ -238,10 +282,17 @@ class TeamsController {
 		@Param("id", ParseUUIDPipe) id: string,
 	) {
 		return this.access.run(req, (tx, user) =>
-			this.access.list(tx, user, "learner", id, undefined, listWindow(query)),
+			this.access.list(
+				tx,
+				user,
+				"learner",
+				id,
+				teamId(query),
+				teamFilter(query),
+			),
 		);
 	}
-	@ListParameters()
+	@TeamFilters()
 	@Get("teams/assigned")
 	@operation(
 		"mentorTeams",
@@ -259,8 +310,8 @@ class TeamsController {
 				user,
 				"mentor",
 				undefined,
-				undefined,
-				listWindow(query),
+				teamId(query),
+				teamFilter(query),
 			),
 		);
 	}

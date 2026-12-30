@@ -8,12 +8,14 @@ import {
 	GraduationCap,
 	UsersRound,
 } from "lucide-react";
-import { lazy, useEffect, useState } from "react";
+import { lazy, useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import Reviews from "../assessments/reviews";
 import { TalentPool } from "../assessments/talent";
+import { WorkspaceFeatures } from "../identity/features";
 import { CursorPager, usePageSize } from "../pagination";
+import { useWorkCount } from "../shell/groups";
 import { ActivitySummary, Delivery, MentorPanels } from "./delivery";
 import { address, icons, type Page, type Role } from "./navigation";
 import { Loading, Problem } from "./states";
@@ -59,33 +61,60 @@ function SupportList({ rows, role }: { rows: PreviewRow[]; role: Role }) {
 				{rows
 					.slice(0, mentor ? 3 : 2)
 					.map(({ id, scope, name, track, summary }) => (
-						<Link
-							className="dashboard-item support-entry"
-							key={id}
-							to={address(role, "learners")}
-							hash={`learner=${id}&scope=${scope}`}
-						>
-							<span className="desk-avatar">
-								{name
-									.trim()
-									.split(/\s+/)
-									.slice(0, 2)
-									.map((n) => n[0])
-									.join("")}
-							</span>
-							<span className="item-copy">
-								<strong>{name}</strong>
-								<small>
-									{track}
-									{summary?.total
-										? ` · ${t("completePercent", { percent: Math.round((100 * summary.completed) / summary.total) })}`
-										: ""}
-								</small>
-							</span>
-							<span className="list-pill warning">
-								{t(mentor ? "follow" : "needsHelp")}
-							</span>
-						</Link>
+						<div key={id}>
+							<Link
+								className="dashboard-item support-entry"
+								to={address(role, "learners")}
+								hash={`learner=${id}&scope=${scope}`}
+							>
+								<span className="desk-avatar">
+									{name
+										.trim()
+										.split(/\s+/)
+										.slice(0, 2)
+										.map((n) => n[0])
+										.join("")}
+								</span>
+								<span className="item-copy">
+									<strong>{name}</strong>
+									<small>
+										{track}
+										{summary?.total
+											? ` · ${t("completePercent", { percent: Math.round((100 * summary.completed) / summary.total) })}`
+											: ""}
+									</small>
+								</span>
+								<span className="list-pill warning">
+									{t(mentor ? "follow" : "needsHelp")}
+								</span>
+							</Link>
+							{summary && (
+								<details className="quick-attention">
+									<summary>
+										{t("quickLook")} ·{" "}
+										{t("supportDetails", {
+											blocked: summary.blockers,
+											late: summary.overdue,
+											pending: summary.pendingReview ?? 0,
+										})}
+									</summary>
+									{summary.total > 0 && (
+										<progress
+											aria-label={name}
+											max={summary.total}
+											value={summary.completed}
+										/>
+									)}
+									<Link
+										className="jump-link"
+										to={address(role, "learners")}
+										hash={`learner=${id}&scope=${scope}&view=progress`}
+									>
+										{t("progressNav")} <ChevronRight size={15} />
+									</Link>
+								</details>
+							)}
+						</div>
 					))}
 			</div>
 		</section>
@@ -206,7 +235,18 @@ function Snapshot({
 		const ctrl = new AbortController();
 		api
 			.GET("/api/v1/enrollments", {
-				params: { query: { state: "active", size, after } },
+				params: {
+					query: {
+						state: "active",
+						attention: queue ? "awaiting" : undefined,
+						size,
+						after,
+						workspace:
+							role === "mentor" || role === "lead" || role === "admin"
+								? role
+								: undefined,
+					},
+				},
 				cache: revision ? "reload" : "no-store",
 				signal: ctrl.signal,
 			})
@@ -230,6 +270,19 @@ function Snapshot({
 			});
 		return () => ctrl.abort();
 	}, [revision, size, after, queue, role]);
+	useWorkCount(
+		failed || queue || !data
+			? undefined
+			: (data.academy?.pending ??
+					(data.next
+						? data.measured === data.total
+							? data.checks
+							: undefined
+						: data.items.reduce(
+								(n, row) => n + (row.summary?.pendingReview ?? 0),
+								0,
+							))),
+	);
 	if (failed)
 		return (
 			<Problem
@@ -338,7 +391,7 @@ function Snapshot({
 					)}
 				</div>
 			)}
-			{role === "mentor" && <Delivery role={role} />}
+
 			{!complete && (
 				<Link className="jump-link" to={address(role, "reports")}>
 					{t("partialMetrics", {
@@ -422,9 +475,18 @@ function Snapshot({
 			<div className="dashboard-panes">
 				<div className="flow">
 					{role === "lead" && <ActivitySummary role={role} rows={data.items} />}
+					{role === "mentor" && <ActivityChart days={data.activity} />}
 					{role === "admin" && <ActivityChart admin days={data.activity} />}
 					{role === "lead" ? (
-						<Delivery role={role} />
+						<>
+							<Delivery role={role} />
+							<SupportList
+								role={role}
+								rows={rows.filter(
+									(r) => r.summary?.blockers || r.summary?.overdue,
+								)}
+							/>
+						</>
 					) : (
 						<SupportList
 							rows={
@@ -438,8 +500,9 @@ function Snapshot({
 				<div className="flow">
 					{role === "mentor" ? (
 						<>
-							<MentorPanels />
 							<Reviews compact />
+							<MentorPanels />
+							<Delivery role={role} />
 						</>
 					) : (
 						<>
@@ -479,7 +542,14 @@ function Snapshot({
 									</div>
 								</section>
 							)}
-							{role === "admin" && <Delivery role={role} />}
+							{role === "admin" && (
+								<>
+									<Delivery role={role} />
+									{academy?.integrationSetup && (
+										<PlatformChecks setup={academy.integrationSetup} />
+									)}
+								</>
+							)}
 						</>
 					)}
 				</div>
@@ -521,6 +591,7 @@ export function Overview(props: { role: Role; name: string }) {
 	);
 }
 function OverviewBody({ role, name }: { role: Role; name: string }) {
+	const { talent } = useContext(WorkspaceFeatures);
 	const { t } = useTranslation("shell");
 	const { t: l } = useTranslation("learning");
 	if (role === "learner") return null;
@@ -552,7 +623,7 @@ function OverviewBody({ role, name }: { role: Role; name: string }) {
 				<p>{t(`${role}Intro` as const)}</p>
 			</div>
 			{role === "talent" || role === "evaluator" ? (
-				role === "talent" && import.meta.env.DEV ? (
+				role === "talent" && talent ? (
 					<TalentPool page="overview" />
 				) : (
 					<ReviewOverview talent={role === "talent"} />
@@ -561,5 +632,49 @@ function OverviewBody({ role, name }: { role: Role; name: string }) {
 				<Snapshot workspace={role} />
 			)}
 		</div>
+	);
+}
+function PlatformChecks({
+	setup,
+}: {
+	setup: Record<"github" | "monitoring" | "storage" | "mail", boolean>;
+}) {
+	const { t } = useTranslation("shell");
+	const [result, set] = useState<"busy" | "healthReady" | "healthFailed">();
+	async function check() {
+		set("busy");
+		try {
+			const r = await api.GET("/health/ready", {
+				cache: "no-store",
+				signal: AbortSignal.timeout(8000),
+			});
+			set(r.data?.status === "ready" ? "healthReady" : "healthFailed");
+		} catch {
+			set("healthFailed");
+		}
+	}
+	return (
+		<section className="panel flow">
+			<h2>{t("checksTitle")}</h2>
+			<p>{t("setupOnly")}</p>
+			{(["storage", "mail", "github", "monitoring"] as const).map((k) => (
+				<div className="between" key={k}>
+					<strong>{t(k)}</strong>
+					<span className={setup[k] ? "list-pill" : "list-pill warning"}>
+						{t(setup[k] ? "configured" : "missingConfig")}
+					</span>
+				</div>
+			))}
+			<button
+				className="staff-action"
+				type="button"
+				disabled={result === "busy"}
+				aria-busy={result === "busy"}
+				onClick={check}
+			>
+				{t("healthRetry")}
+			</button>
+			{result && result !== "busy" && <output>{t(result)}</output>}
+		</section>
 	);
 }

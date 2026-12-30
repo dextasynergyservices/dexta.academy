@@ -28,6 +28,13 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import {
+	ActiveFilters,
+	NameOrder,
+	useChoice,
+	useDirectory,
+	useRestoreList,
+} from "../list-tools";
 import { CursorPager, usePageSize } from "../pagination";
 import { address } from "../shell/navigation";
 import { Loading, Problem } from "../shell/states";
@@ -57,17 +64,32 @@ function Directory({
 }) {
 	const { t } = useTranslation("programs");
 	const { t: s } = useTranslation("shell");
-	const [search, setSearch] = useState("");
-	const [status, filter] = useState<Status>("all");
+	const {
+		search,
+		set: setSearch,
+		history,
+		move,
+		snapshot,
+	} = useDirectory(`catalogue.${program}.${track}`);
+	const [status, filter] = useChoice<Status>(
+		program ? "tracks" : "programs",
+		["all", "active", "archived"],
+		"all",
+	);
+	const [sort, order] = useChoice(
+		program ? "trackOrder" : "programOrder",
+		["name", "-name"] as const,
+		"name",
+	);
 	const [size, resize] = usePageSize();
-	const [history, move] = useState<string[]>([]);
 	const [page, show] = useState<Page>();
 	const [parent, select] = useState<CatalogueItem>();
 	const [item, detail] = useState<CatalogueItem>();
 	const [failure, fail] = useState<"error" | "restricted" | "notFound">();
 	const [version, reload] = useState(0);
 	const navigate = useNavigate();
-	const [filters, toggleFilters] = useState(false);
+	useRestoreList(snapshot, !!page);
+	const [filters, toggleFilters] = useState(!!search || status !== "all");
 	const [actions, menu] = useState(false);
 	const [creatingProgram, createProgram] = useState(false);
 	const [mode, open] = useState<Mode>();
@@ -77,7 +99,7 @@ function Directory({
 	useEffect(() => {
 		const controller = new AbortController();
 		const signal = controller.signal;
-		const query = { size, after, status, q: search.trim() };
+		const query = { sort, size, after, status, q: search.trim() };
 		async function load() {
 			busy(true);
 			fail(undefined);
@@ -124,7 +146,7 @@ function Directory({
 			clearTimeout(timer);
 			controller.abort();
 		};
-	}, [program, track, size, after, status, search, version]);
+	}, [program, track, size, after, status, search, version, sort]);
 	const refresh = () => reload((v) => v + 1);
 	if (failure) return <Problem state={failure} retry={refresh} />;
 	if (!page && !item) return <Loading />;
@@ -323,20 +345,35 @@ function Directory({
 									))}
 								</select>
 							</div>
-							{(search || status !== "all") && (
-								<button
-									type="button"
-									onClick={() => {
-										setSearch("");
-										filter("all");
-										move([]);
-									}}
-								>
-									{t("clear")}
-								</button>
-							)}
 						</div>
 					)}
+					<ActiveFilters
+						items={[
+							search && {
+								id: "query",
+								label: search,
+								remove: () => {
+									setSearch("");
+									move([]);
+								},
+							},
+							status !== "all" && {
+								label: t(status),
+								remove: () => {
+									filter("all");
+									move([]);
+								},
+							},
+						]}
+					>
+						<NameOrder
+							value={sort}
+							change={(v) => {
+								order(v);
+								move([]);
+							}}
+						/>
+					</ActiveFilters>
 					<div className="program-grid" aria-busy={loading}>
 						{page.items.map((row) => {
 							const engineering =
@@ -517,6 +554,7 @@ function Editor({
 	const isTrack = item ? !!item.programId : !!program;
 	const archive = mode === "archive";
 	const [code, setCode] = useState(item?.code ?? "");
+	const [previewName, setPreviewName] = useState(item?.name ?? "");
 	const [manual, customize] = useState(false);
 	async function submit(form: FormData) {
 		const value = (key: string) => String(form.get(key) ?? "").trim();
@@ -581,7 +619,10 @@ function Editor({
 				if (!v && !saving) close();
 			}}
 		>
-			<DialogContent className="modal flow program-dialog">
+			<DialogContent
+				mobileEditor={!archive}
+				className="modal flow program-dialog"
+			>
 				<DialogTitle>
 					{archive
 						? t("confirm", { name: item?.name })
@@ -623,6 +664,7 @@ function Editor({
 									defaultValue={item?.name}
 									placeholder={t(isTrack ? "trackPlaceholder" : "programName")}
 									onChange={(e) => {
+										setPreviewName(e.target.value);
 										if (!item && !manual) {
 											const slug = e.target.value
 												.normalize("NFKD")
@@ -696,8 +738,15 @@ function Editor({
 							)}
 						</>
 					)}
+					{!archive && previewName.trim() && (
+						<div className="setup-example">
+							<small>{t("cataloguePreview")}</small>
+							<strong>{previewName.trim()}</strong>
+							<span>{code}</span>
+						</div>
+					)}
 					{error && error !== "duplicate" && <p role="alert">{t(error)}</p>}
-					<div className="cat-actions">
+					<div className="cat-actions dialog-actions">
 						<DialogClose disabled={saving}>{t("cancel")}</DialogClose>
 						<button type="submit" disabled={saving} className="action">
 							{t(

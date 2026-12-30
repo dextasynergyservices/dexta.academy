@@ -1,4 +1,5 @@
 import type { Pathway } from "@dexta/pkg-contracts";
+
 type Lesson = Pathway["lessons"][number];
 const key = (data: Pathway) => `study:${data.enrollment}:${data.version}`;
 export function rememberLesson(data: Pathway, id: string) {
@@ -12,9 +13,18 @@ export function resumeLesson(data: Pathway, lessons: Lesson[], review = false) {
 		last = sessionStorage.getItem(key(data));
 	} catch {}
 	const available = lessons.filter((l) => !l.locked);
+	const open = new Set(
+		data.activities.filter((x) => x.status === "open").map((x) => x.lesson),
+	);
+	const pending = available.filter(
+		(l) => open.has(l.id) && !l.complete && l.checkState !== "review",
+	);
 	return (
-		available.find((l) => l.id === last && !l.complete) ??
-		available.find((l) => !l.complete) ??
+		pending.find((l) => l.id === last) ??
+		pending[0] ??
+		available.find(
+			(l) => open.has(l.id) && !l.complete && l.checkState === "review",
+		) ??
 		(review ? available[0] : undefined)
 	);
 }

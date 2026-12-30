@@ -29,6 +29,13 @@ export class ProgramsController {
 		required: false,
 		description: "Rows per page. Omit for the default batch.",
 	})
+	@ApiQuery({
+		name: "sort",
+		enum: c.nameSort.options,
+		required: false,
+		description:
+			"Sort before pagination. Prefix with - for descending. Reset after when changing sort.",
+	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@ApiQuery({ name: "q", type: String, required: false })
 	@ApiQuery({
@@ -112,6 +119,13 @@ export class ProgramsController {
 		enum: ["10", "20", "50"],
 		required: false,
 		description: "Rows per page. Omit for the default batch.",
+	})
+	@ApiQuery({
+		name: "sort",
+		enum: c.nameSort.options,
+		required: false,
+		description:
+			"Sort before pagination. Prefix with - for descending. Reset after when changing sort.",
 	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@ApiQuery({ name: "q", type: String, required: false })

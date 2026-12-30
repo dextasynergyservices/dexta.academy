@@ -62,8 +62,14 @@ export class ProjectsService {
 				"select " +
 					columns +
 					from +
-					" and ($2::uuid is null or v.id>$2) and ($4 or v.state<>'retired') order by v.id limit $3",
-				[q.program, q.after ?? null, size + 1, q.archive !== "active"],
+					" and ($2::uuid is null or v.id>$2) and ($4 or v.state<>'retired') and ($5::uuid is null or v.id=$5) order by v.id limit $3",
+				[
+					q.program,
+					q.after ?? null,
+					size + 1,
+					q.archive !== "active",
+					q.version ?? null,
+				],
 			);
 			const tracks = await optionRows(
 				tx,

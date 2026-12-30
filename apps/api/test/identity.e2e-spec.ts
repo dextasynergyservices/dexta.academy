@@ -145,7 +145,44 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				pending: 0,
 				items: [],
 			});
+			const search = {
+				size: "10",
+				q: "",
+				unassigned: false,
+				scope: cohort.offerings[0].scope,
+			};
+			const people = (filters: object) =>
+				post("access/people").send({ ...search, ...filters });
+			const learnerAccount = "00000000-0000-4000-8000-000000000011";
+			expect((await people({ q: "LEARNER@" }).expect(200)).body.rows).toEqual([
+				expect.objectContaining({ id: learnerAccount, unassigned: false }),
+			]);
+			expect(
+				(await people({ unassigned: true }).expect(200)).body.rows,
+			).not.toContainEqual(expect.objectContaining({ id: learnerAccount }));
+			const grants = await agent
+				.get("/api/v1/access")
+				.query({ kind: "grants", member: learnerAccount })
+				.expect(200);
+			expect(grants.body.rows.length).toBeGreaterThan(0);
+			expect(
+				grants.body.rows.every(
+					(row: { memberId: string }) => row.memberId === learnerAccount,
+				),
+			).toBe(true);
+			await people({ size: "100" }).expect(422);
+			for (const role of ["learner", "mentor", "talent", "evaluator"]) {
+				as(role, fixture);
+				await people({}).expect(403);
+			}
+			as("lead", other);
+			await people({}).expect(403);
 			as("lead", fixture);
+			await people({ scope: undefined }).expect(403);
+			await people({ unassigned: true }).expect(403);
+			expect((await people({ q: "learner@" }).expect(200)).body.rows).toEqual(
+				[],
+			);
 			const reservation = {
 				scope: cohort.offerings[0].scope,
 				userId: "00000000-0000-4000-8000-000000000011",
@@ -156,6 +193,9 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				post("enrollments").send(reservation),
 			]);
 			expect(claims.map((r) => r.status).sort()).toEqual([200, 409]);
+			expect((await people({ q: "learner@" }).expect(200)).body.rows).toEqual(
+				[],
+			);
 			const enrollment = claims.find((r) => r.status === 200)?.body.id;
 			const change = (action: string, revision: number) =>
 				agent
@@ -544,6 +584,7 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					reason: "Staff check-in",
 				};
 				as("mentor", scope);
+				await agent.get("/api/v1/mentor/questions").expect(200);
 				await agent.get(`/api/v1/${endpoint}?scope=${scope}`).expect(200);
 				const check = await post(endpoint).send(item).expect(200);
 				expect(check.body.checkedIn).toBeTruthy();
@@ -902,6 +943,9 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 					as("admin", fixture);
 					await agent.get(timelinePath).expect(403);
 					await agent.get("/api/v1/talent-cases").expect(403);
+					const comparison = "/api/v1/talent-cases/comparison";
+					const pair = { left: assignment.body.id, right: fixture };
+					await agent.get(comparison).query(pair).expect(403);
 					const talentScope = "00000000-0000-4000-8000-000000000004";
 					as("talent", talentScope);
 					await agent.get(timelinePath).expect(404);
@@ -911,6 +955,23 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 						staffAuthorized: true,
 						grants: [{ scope: talentScope, role: "talent" }],
 					} as Awaited<ReturnType<SessionService["current"]>>);
+					await agent.get(comparison).query(pair).expect(404);
+					await agent
+						.get(comparison)
+						.query({ ...pair, right: pair.left })
+						.expect(404);
+					const assignedPage = (
+						await agent.get("/api/v1/talent-cases/page").expect(200)
+					).body;
+					expect(assignedPage.tracks).toContain(assignedPage.items[0].track);
+					expect(
+						(
+							await agent
+								.get("/api/v1/talent-cases/page")
+								.query({ track: "No assigned track" })
+								.expect(200)
+						).body.total,
+					).toBe(0);
 					const frozen = (await agent.get(timelinePath).expect(200)).body;
 					expect(frozen).toMatchObject({
 						capturedAt: expect.any(String),
@@ -1254,6 +1315,25 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			alertSocket.close();
 			await app.get(Delivery).drain();
 			expect((await notices()).unread).toBe(2);
+			const filteredInbox = (
+				await agent
+					.get("/api/v1/notifications")
+					.query({ kind: "workshop", filter: "unread" })
+					.expect(200)
+			).body;
+			expect(filteredInbox.items).toHaveLength(1);
+			expect(filteredInbox.items[0]).toMatchObject({
+				kind: "workshop",
+				page: "home",
+			});
+			expect(filteredInbox.badges).toContainEqual({
+				role: "learner",
+				page: "home",
+				count: 2,
+			});
+			expect(
+				(await link(filteredInbox.items[0].id).expect(200)).body,
+			).toMatchObject({ page: "home", enrollment: enrollmentId });
 			expect(
 				(
 					await db.query(
@@ -1347,6 +1427,12 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				expect(
 					(await qa(discussionId, "small").expect(200)).body.items,
 				).toHaveLength(1);
+				expect(
+					(await qa().query({ thread }).expect(200)).body.items,
+				).toHaveLength(1);
+				expect(
+					(await qa().query({ thread: randomUUID() }).expect(200)).body.items,
+				).toHaveLength(0);
 				await qa(discussionId.replace(scope, randomUUID()), "small").expect(
 					404,
 				);
@@ -1449,7 +1535,20 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 				const replyNotice = (await notices()).items[0];
 				expect(replyNotice.kind).toBe("reply");
 				expect(JSON.stringify(replyNotice)).not.toContain("Private reply");
-				await link(replyNotice.id).expect(200);
+				const messageLink = (await link(replyNotice.id).expect(200)).body;
+				expect(messageLink).toMatchObject({
+					target: "message",
+					page: "community",
+				});
+				const linkedMessages = (
+					await agent
+						.get(`/api/v1/${direct}/messages`)
+						.query({ message: messageLink.record })
+						.expect(200)
+				).body.items;
+				expect(linkedMessages).toEqual([
+					expect.objectContaining({ body: "Private reply" }),
+				]);
 				const mentionName = (
 					await db.query('select name from "user" where id=$1', [
 						reservation.userId,
@@ -2212,6 +2311,37 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			await agent
 				.get(`/api/v1/channels/track:${capstone.offerings[1].scope}/messages`)
 				.expect(404);
+			const react = { message: ack.message.id, kind: "reaction", emoji: "👍" };
+			const actions = `${room}/message-actions`;
+			for (let i = 0; i < 2; i++) {
+				expect(
+					(await post(actions).send(react).expect(200)).body,
+				).toMatchObject({ mine: "👍", reactions: [{ emoji: "👍", count: 1 }] });
+			}
+			await post(actions)
+				.send({ ...react, emoji: "invalid" })
+				.expect(422);
+			await post(actions)
+				.send({ ...react, emoji: null })
+				.expect(200);
+			await post(actions)
+				.send({ message: react.message, kind: "pin", enabled: true })
+				.expect(200);
+			const pinnedMessages = await agent
+				.get(chatHistory)
+				.query({ pins: "true", q: "sYnThEtIc" })
+				.expect(200);
+			expect(pinnedMessages.body.items).toMatchObject([
+				{ id: react.message, pinned: true, reactions: [] },
+			]);
+			expect(
+				(await agent.get(chatHistory).query({ q: "%" }).expect(200)).body.items,
+			).toEqual([]);
+			await post(
+				`channels/track:${capstone.offerings[0].scope}/message-actions`,
+			)
+				.send(react)
+				.expect(422);
 			await post(`channels/track:${capstone.offerings[0].scope}/messages`)
 				.send({ ...payload, reply: ack.message.id })
 				.expect(422);
@@ -3275,6 +3405,16 @@ describe.runIf(!!isolated)("Isolated identity workflow", () => {
 			verified.close();
 			await once(verified, "close");
 			const me = await agent.get("/api/v1/me").expect(200);
+			expect(me.body.features).toBeUndefined();
+			const configured = await agent
+				.get("/api/v1/me")
+				.set("Accept", "application/json; features=1")
+				.expect(200);
+			expect(configured.body.features).toEqual({
+				talent: true,
+				graduation: true,
+				certificates: true,
+			});
 			expect(me.body.grants).toMatchObject([{ scope, role: "learner" }]);
 			await agent.get("/api/v1/access?kind=invitations").expect(403);
 			await agent
