@@ -14,7 +14,6 @@
 	"noSubmission": "No submitted evidence yet",
 	"allDefences": "Show all assignments",
 	"submittedAt": "Submitted {{date}} WAT",
-
 	"awaitingDefence": "Awaiting evaluation · {{count}}",
 	"unscored": "Awaiting evaluation",
 	"scored": "Evaluated",
@@ -103,6 +102,9 @@
 	"due": "Day 29 · Final delivery",
 	"end": "Days 29–30 · Defence ends",
 	"milestones": "Milestones",
+	"searchTasks": "Find a task or owner",
+	"allTasks": "All statuses",
+	"descending": "Descending order",
 	"tasks": "Tasks",
 	"add": "Add task",
 	"title": "Task name",
@@ -129,5 +131,7 @@
 	"progress": "{{count}} of {{total}} tasks complete",
 	"objectives": "Objectives",
 	"criteria": "Acceptance criteria",
-	"lead": "Choose a teammate together to submit the shared work as team lead."
+	"lead": "Choose a teammate together to submit the shared work as team lead.",
+	"sortTasks": "Sort tasks",
+	"joinDiscussion": "Join team discussion"
 }

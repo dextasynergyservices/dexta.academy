@@ -1,10 +1,10 @@
-import * as React from "react";
 import { Drawer as DialogPrimitive } from "@base-ui/react/drawer";
+import * as React from "react";
+import { useTranslation } from "react-i18next";
 import "./dialog.css";
 import { cn } from "cn";
-
-import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
 	return <DialogPrimitive.Root data-slot="dialog" {...props} />;
@@ -45,10 +45,13 @@ function DialogContent({
 	className,
 	children,
 	showCloseButton = true,
+	mobileEditor = false,
 	...props
 }: DialogPrimitive.Popup.Props & {
 	showCloseButton?: boolean;
+	mobileEditor?: boolean;
 }) {
+	const { t } = useTranslation("shell");
 	const mobile = React.useSyncExternalStore(
 		subscribeMobile,
 		() => window.matchMedia(mobileQuery).matches,
@@ -60,6 +63,7 @@ function DialogContent({
 			<DialogPrimitive.Viewport className="dialog-viewport">
 				<DialogPrimitive.Popup
 					data-slot="dialog-content"
+					data-mobile-editor={mobileEditor || undefined}
 					data-base-ui-swipe-ignore={mobile ? undefined : ""}
 					className={cn("dialog-surface", className)}
 					{...props}
@@ -79,7 +83,7 @@ function DialogContent({
 								}
 							>
 								<XIcon />
-								<span className="sr-only">Close</span>
+								<span className="sr-only">{t("close")}</span>
 							</DialogPrimitive.Close>
 						)}
 					</DialogPrimitive.Content>

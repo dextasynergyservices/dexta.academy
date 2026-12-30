@@ -34,8 +34,6 @@ Every response carries a server-generated `X-Request-Id`. Failures use the same 
 
 The two health reads are public. Interactive documentation at /api/docs and JSON at /api/openapi.json are available only in development on loopback. Production exposes neither. Versioned operations require authenticated scoped access except invitation acceptance, which requires a valid token and challenge.
 
-The [Phase 2 inventory](phase-2.md) covers Better Auth and signed Resend callbacks. GitHub callbacks remain future work.
-
 ## Community WebSocket v1
 
 Open `/api/v1/chat` on the API origin using WSS in production. Use the existing browser session cookie. The upgrade requires the exact configured web Origin. Query parameters, a missing session and a mismatched Origin are rejected. This gateway serves one subscribed channel per socket on one API instance. Discover authorized channel IDs through `GET /api/v1/channels`. Pass the track scope as `scope` for version-pinned curriculum channels. Never use a channel ID as proof of membership.
@@ -118,3 +116,23 @@ These routes use raw signatures or scoped bearer authentication outside the brow
 Support scans prioritize tracks with missing or oldest learner measurements. A scan refreshes unmeasured or stale synthetic enrollments first. A run that finishes after its lease expires returns 503. A failed lease can be retried in the same window. A worker whose lease has been replaced cannot overwrite its successor's result.
 
 For a missing GitHub match, verify the assignment binding and exact submitted commit in the authorized evidence viewer. Check the installation, repository ID and owner/name against the signed delivery. In local testing, replay the matching synthetic push with its original delivery ID. Use the manual metadata check again. A newer branch tip cannot replace submitted evidence. Keep unmatched evidence pending and investigate delivery failures before requesting any live redelivery.
+
+### Chat reactions and personal pins
+
+GET /api/v1/channels/{id}/messages supports literal case-insensitive body search with q, personal filtering with pins=true and the existing before/after cursor. Both filters omit hidden messages. POST /api/v1/channels/{id}/message-actions sets one allowed emoji per writer and message, clears it with null, or sets a private pin with enabled. The response includes the caller's state. Only reaction counts are broadcast after the write and an access check. Replace counts for the matching visible message on receipt. History is authoritative on reload.
+
+```json
+{
+	"v": 1,
+	"event": "reactions.changed",
+	"channelId": "team:00000000-0000-4000-8000-000000000001",
+	"messageId": "00000000-0000-4000-8000-000000000002",
+	"reactions": [{ "emoji": "👍", "count": 2 }]
+}
+```
+
+### Notification centre
+
+The live notification envelopes remain content-free. On connection or change, refresh GET /api/v1/notifications/count for the overall unread total and role/page badges. GET /api/v1/notifications accepts an optional kind alongside filter, size and before. The opaque group value is for presentation within a page only. Each event retains its own ID and read state. Mark-all uses the newest visible unfiltered cursor to protect newer arrivals.
+
+Resolve GET /api/v1/notifications/{id}/destination on each open. The allowlisted destination can include enrollment, target and record. Use the current session to load the destination. A message filter on channel history or a thread filter on the discussion list retrieves older items without traversing every page. Access changes can make previously visible links unavailable.

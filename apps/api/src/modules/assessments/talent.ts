@@ -92,6 +92,38 @@ export class Talent {
 			});
 		});
 	}
+	compare(
+		req: Request,
+		{ left, right }: ReturnType<typeof c.compareCases.parse>,
+	) {
+		requireFeature("TALENT");
+		const auth = this.outcomes.profiles.auth;
+		return auth.storage.db.transaction(async (tx) => {
+			const actor = await auth.sessions.current(req, tx);
+			const scopes = actor.grants
+				.filter((g) => g.role === "talent")
+				.map((g) => g.scope);
+			if (!actor.staffAuthorized || !scopes.length)
+				throw new ForbiddenException();
+			const { rows } = await tx.query(
+				`select t.id,d.snapshot,e.user_id ${assignedCases()} and t.id=any($3::uuid[]) order by array_position($3::uuid[],t.id)`,
+				[actor.id, scopes, [left, right]],
+			);
+			if (rows.length !== 2 || rows[0].user_id === rows[1].user_id)
+				throw new NotFoundException();
+			return c.releasedPair.parse(
+				rows.map(({ id, snapshot: p }) => ({
+					id,
+					name: p.name,
+					track: p.title,
+					overall: p.grade.overall,
+					projects: p.projects,
+					defence: p.capstone.defence,
+					skills: p.skills,
+				})),
+			);
+		});
+	}
 	pool(
 		req: Request,
 		change?: { id: string; body: ReturnType<typeof c.panelDecision.parse> },
@@ -108,13 +140,14 @@ export class Talent {
 				throw new ForbiddenException();
 			const size = Number(query?.size ?? (query ? 20 : 100));
 			const source = `from (select t.id,d.snapshot,coalesce((select review->>'decision' from talent_reviews r where r.case_id=t.id and r.actor=$1 order by revision desc limit 1),'pendingResult') as status ${assignedCases()}) cases
-where ($3::uuid is null or id=$3) and ($4::text is null or status=$4) and strpos(lower((snapshot->>'name')||' '||(snapshot->>'title')),lower($5))>0`;
+where ($3::uuid is null or id=$3) and ($4::text is null or status=$4) and strpos(lower((snapshot->>'name')||' '||(snapshot->>'title')),lower($5))>0 and ($6::text is null or snapshot->>'title'=$6)`;
 			const args = [
 				actor.id,
 				scopes,
 				change?.id ?? query?.selected ?? null,
 				query?.status ?? null,
 				query?.q ?? "",
+				query?.track ?? null,
 			];
 			const rows = change
 				? (
@@ -125,7 +158,7 @@ where ($3::uuid is null or id=$3) and ($4::text is null or status=$4) and strpos
 					).rows
 				: (
 						await tx.query(
-							`select id,snapshot ${source} and ($6::uuid is null or id>$6) order by id limit $7`,
+							`select id,snapshot ${source} and ($7::uuid is null or id>$7) order by id limit $8`,
 							[...args, query?.after ?? null, size + 1],
 						)
 					).rows;
@@ -177,7 +210,7 @@ where ($3::uuid is null or id=$3) and ($4::text is null or status=$4) and strpos
 			const counts = query
 				? (
 						await tx.query(
-							`select count(*)::int total,count(*) filter(where status='pendingResult')::int pending,count(*) filter(where status='shortlist')::int shortlist ${source}`,
+							`select array(select distinct d.snapshot->>'title' ${assignedCases()} order by 1) tracks,count(*)::int total,count(*) filter(where status='pendingResult')::int pending,count(*) filter(where status='shortlist')::int shortlist ${source}`,
 							args,
 						)
 					).rows[0]

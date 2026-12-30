@@ -14,6 +14,7 @@ import {
 import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import { Throttle } from "@nestjs/throttler";
 import type { Request } from "express";
+import { hosted, localOperations } from "../../local-operations.js";
 import { input, operation } from "../../operation.js";
 import { IdentityService } from "./identity.service.js";
 @ApiTags("Identity")
@@ -22,7 +23,70 @@ export class IdentityController {
 	constructor(
 		@Inject(IdentityService) private readonly service: IdentityService,
 	) {}
+	@Post("access/people")
+	@Throttle({ default: { limit: 60, ttl: 60000 } })
+	@operation(
+		"searchAccessPeople",
+		"Find verified accounts by name or email. Administrators may filter for unassigned accounts. An enrollment scope excludes occupied cohort seats. Leads require a managed offering and see only their existing learners",
+		"admin or assigned program lead",
+		c.peoplePage,
+		c.peopleQuery,
+		false,
+		true,
+	)
+	people(@Req() req: Request, @Body() body: unknown) {
+		return this.service.people(req, input(c.peopleQuery, body));
+	}
+	@Post("enrollments/preview")
+	@Throttle({ default: { limit: 120, ttl: 60000 } })
+	@operation(
+		"previewEnrollment",
+		"Review eligible learners and available seats. Selection combines matching filters and included accounts minus exclusions. Use the reviewed revision to confirm. Conflicts require a new selection. An existing individual enrollment returns fieldErrors.selection with alreadyEnrolled",
+		"admin or assigned program lead",
+		c.enrollmentPreviewPage,
+		c.enrollmentPreviewQuery,
+		false,
+		true,
+	)
+	previewEnrollment(@Req() req: Request, @Body() body: unknown) {
+		return this.service.previewEnrollment(
+			req,
+			input(c.enrollmentPreviewQuery, body),
+		);
+	}
+	@Post("enrollments/bulk")
+	@operation(
+		"confirmEnrollment",
+		"Atomically enroll the reviewed set in one track with a reason and an audit entry per learner. A changed set, duplicate or insufficient seats rejects the entire group. Conflict hints in fieldErrors.selection can be alreadyEnrolled, cohortFull, trackFull or insufficientSeats",
+		"admin or assigned program lead",
+		c.enrollmentReceipt,
+		c.bulkEnrollment,
+	)
+	confirmEnrollment(@Req() req: Request, @Body() body: unknown) {
+		return this.service.confirmEnrollment(req, input(c.bulkEnrollment, body));
+	}
 	@Get("access")
+	@ApiQuery({
+		name: "q",
+		type: String,
+		required: false,
+		description: "Search email within permitted records.",
+	})
+	@ApiQuery({ name: "role", enum: c.roleName.options, required: false })
+	@ApiQuery({
+		name: "sort",
+		enum: c.accessSort.options,
+		required: false,
+		description: "Sort before pagination. Prefix with - for descending.",
+	})
+	@ApiQuery({
+		name: "member",
+		type: String,
+		format: "uuid",
+		required: false,
+		description:
+			"Limit current grants to a selected account within the authorized scope.",
+	})
 	@ApiQuery({ name: "kind", enum: ["invitations", "grants"] })
 	@ApiQuery({
 		name: "size",
@@ -46,7 +110,7 @@ export class IdentityController {
 	@Get("me")
 	@operation(
 		"getMe",
-		"Read verified identity and effective grants",
+		"Read verified identity and effective grants. Accept application/json with features=1 to include available workspace features.",
 		"session",
 		c.accountView,
 		undefined,
@@ -59,7 +123,17 @@ export class IdentityController {
 			staffAuthorized: _staffAuthorized,
 			...view
 		} = await this.service.sessions.current(req);
-		return c.accountView.parse(view);
+		if (!req.get("accept")?.includes("features=1"))
+			return c.accountView.parse(view);
+		const local = localOperations();
+		return c.accountView.parse({
+			...view,
+			features: {
+				graduation: local || hosted("GRADUATION"),
+				talent: local || hosted("TALENT"),
+				certificates: local || hosted("CERTIFICATES"),
+			},
+		});
 	}
 	@Get("me/activity")
 	@operation(

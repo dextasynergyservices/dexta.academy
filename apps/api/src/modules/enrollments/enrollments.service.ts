@@ -14,6 +14,7 @@ import { csvField } from "../../local-operations.js";
 import { requestId } from "../../operation.js";
 import { supportFilter } from "../../report-source.js";
 import { reviewRows } from "../../review-page.js";
+import { sortedPage } from "../../sorted-page.js";
 import { SessionService } from "../identity/identity.module.js";
 import { creditOptions } from "./credits.js";
 import { reserveEnrollment } from "./index.js";
@@ -255,16 +256,36 @@ where ${view} and e.state='active'`,
 					),
 		);
 	}
-	list(req: Request, query: z.infer<typeof c.rosterQuery>, id?: string) {
-		return this.run(req, async (tx, a) => {
+	list(
+		req: Request,
+		query: z.infer<typeof c.rosterQuery>,
+		id?: string,
+		workspace?: "admin" | "lead" | "mentor",
+	) {
+		return this.run(req, async (tx, grants) => {
+			const a = workspace
+				? {
+						...grants,
+						admin: workspace === "admin" && grants.admin,
+						lead: workspace === "lead" ? grants.lead : [],
+						mentor: workspace === "mentor" ? grants.mentor : [],
+					}
+				: grants;
+			if (!a.admin && !a.lead.length && !a.mentor.length)
+				throw new ForbiddenException();
 			const size = Number(query.size ?? 20);
 			const { rows } = await tx.query(
-				`select e.id,e.scope_id as scope,u.name,c.name as cohort,t.name as track,e.state,e.revision,(now() at time zone 'Africa/Lagos')::date-c.start_date+1 as day,c.end_date-c.start_date+1 as days,
+				sortedPage(
+					`select e.id,e.scope_id as scope,u.name,c.name as cohort,t.name as track,e.state,e.revision,(now() at time zone 'Africa/Lagos')::date-c.start_date+1 as day,c.end_date-c.start_date+1 as days,
 ${manage} and c.state in ('scheduled','active') and e.user_id<>$4 as "canManage",
 ${manage} and (c.state='active' or (c.state='scheduled' and c.start_date>(now() at time zone 'Africa/Lagos')::date)) and e.state='active' as "canTransfer"
 from ${joins} join enrollments e on e.scope_id=o.id join "user" u on u.id=e.user_id
-where ${view} and ($5::uuid is null or o.id=$5) and ($6::text is null or e.state=$6) and ($7::uuid is null or e.id>$7)
-and ($8::uuid is null or e.id=$8) and strpos(lower(u.name),lower($9))>0 and exists(select 1 from (select e.id) candidate where ${attentionFilter}) order by e.id limit $10`,
+where ${view} and ($5::uuid is null or o.id=$5) and ($6::text is null or e.state=$6)
+and ($8::uuid is null or e.id=$8) and strpos(lower(u.name),lower($9))>0 and exists(select 1 from (select e.id) candidate where ${attentionFilter})`,
+					query.sort,
+					7,
+					10,
+				),
 				[
 					...args(a),
 					query.scope ?? null,
@@ -323,14 +344,18 @@ group by d.day order by d.day`,
 			const { rows } = await tx.query(
 				`select u.name,case when u.email_verified then u.email else '' end as email,c.name as cohort,t.name as track,e.state
 from ${joins} join enrollments e on e.scope_id=o.id join "user" u on u.id=e.user_id
-where o.id=$1 and ($2::text is null or e.state=$2) and strpos(lower(u.name),lower($3))>0 and ${supportFilter} order by e.id`,
+where o.id=$1 and ($2::text is null or e.state=$2) and strpos(lower(u.name),lower($3))>0 and ${supportFilter} and ($5::uuid[] is null or e.id=any($5)) and exists(select 1 from (select e.id) candidate where ${attentionFilter.replaceAll("$11", "$6")}) order by e.id`,
 				[
 					query.scope,
 					query.state ?? null,
 					query.q ?? "",
 					query.support ?? null,
+					query.ids ?? null,
+					query.attention ?? null,
 				],
 			);
+			if (query.ids && rows.length !== query.ids.length)
+				throw new ConflictException();
 			await record(
 				tx,
 				a.actor,

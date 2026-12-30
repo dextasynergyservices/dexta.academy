@@ -318,19 +318,23 @@ function Evaluation({
 					</h3>
 					<small>{rubric.title}</small>
 					{weighting}
-					<h3>{t("teamEvidence")}</h3>
-					<Evidence value={item.shared} />
-					{item.teamScore === null ? (
-						levels("shared")
-					) : (
-						<strong>
-							{t("shared")} · {item.teamScore}
-						</strong>
-					)}
-					<h3>{t("individual")}</h3>
-					<Evidence value={item.personal} />
-					{levels("individual")}
-					{levels("understanding")}
+					<section className="panel flow shared-score">
+						<h3>{t("teamEvidence")}</h3>
+						<Evidence value={item.shared} />
+						{item.teamScore === null ? (
+							levels("shared")
+						) : (
+							<strong>
+								{t("shared")} · {item.teamScore}
+							</strong>
+						)}
+					</section>
+					<section className="panel flow personal-score">
+						<h3>{t("individual")}</h3>
+						<Evidence value={item.personal} />
+						{levels("individual")}
+						{levels("understanding")}
+					</section>
 					<label>
 						{t("rationale")}
 						<textarea name="reason" required minLength={3} maxLength={3000} />

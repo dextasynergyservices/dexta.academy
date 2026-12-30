@@ -13,6 +13,7 @@ import { DatabaseService, hash, record } from "../../database.js";
 import { requireGrading } from "../../grading-access.js";
 import { requestId } from "../../operation.js";
 import { SessionService } from "../identity/identity.module.js";
+import { lookupPublished } from "./lookup.js";
 
 const versions = `select d.id,d.track_id as "trackId",d.kind,d.body->>'title' as title,d.revision,'draft' as state,'' as changelog,null::text as checksum,d.body from content_drafts d
 union all select v.id,v.track_id,v.kind,m.body->>'title',v.version,case when v.retired_at is null then 'published' else 'retired' end,m.changelog,m.checksum,m.body from published_versions v join content_manifests m on m.id=v.id`;
@@ -28,6 +29,22 @@ export class ContentService {
 		@Inject(DatabaseService) private readonly db: DatabaseService,
 		@Inject(SessionService) private readonly sessions: SessionService,
 	) {}
+	search(req: Request, query: z.infer<typeof c.contentLookup>) {
+		return this.db.db.transaction(async (tx) => {
+			const actor = await this.sessions.current(req, tx);
+			const assignments = actor.grants.filter(
+				(g) => g.role === query.workspace,
+			);
+			if (!actor.staffAuthorized || !assignments.length)
+				throw new ForbiddenException();
+			return lookupPublished(
+				tx,
+				query.q,
+				query.workspace === "admin",
+				assignments.map((g) => g.scope),
+			);
+		});
+	}
 	rules(req: Request, change?: z.infer<typeof c.publishRules>) {
 		return this.db.db.transaction(async (tx) => {
 			const actor = await this.sessions.current(req, tx);

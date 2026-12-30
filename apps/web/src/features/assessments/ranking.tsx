@@ -1,9 +1,11 @@
 import { boardSettings, ranking, staffList } from "@dexta/pkg-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { api } from "@/lib/api";
 import { Pagination, usePageSize } from "../pagination";
 import { ScopePicker } from "../shell/track-picker";
+import { CohortComparison } from "./cohort-comparison";
 import { History, TrackReport } from "./track-report";
 import "./style.css";
 export default function Reports({
@@ -65,6 +67,14 @@ export default function Reports({
 				<p role="status">{t(error ? "error" : tracks ? "none" : "loading")}</p>
 			) : (
 				<>
+					{!audit && role !== "mentor" && (
+						<CohortComparison
+							key={scope}
+							tracks={tracks}
+							scope={scope}
+							choose={choose}
+						/>
+					)}
 					{audit ? (
 						<History key={scope} scope={scope} reset={() => choose("")} />
 					) : (
@@ -334,30 +344,26 @@ export function Ranking({
 			{data.enabled && (
 				<>
 					<div className="board-heading">
-						<label>
-							{t(staff ? "boardWindow" : "board")}
-							<select
-								value={filter}
-								onChange={(e) => {
-									go(0);
-									select(e.target.value);
-								}}
-							>
-								<option value="all">{t("cumulative")}</option>
-								{Array.from(new Set(data.choices.map((x) => x.week))).map(
-									(w) => (
-										<option key={w} value={`week-${w}`}>
-											{t("week")} {w}
-										</option>
-									),
-								)}
-								{data.choices.map((x) => (
-									<option key={x.id} value={x.id}>
-										{x.title}
-									</option>
-								))}
-							</select>
-						</label>
+						<ChoiceField
+							label={t(staff ? "boardWindow" : "board")}
+							value={filter}
+							onChange={(e) => {
+								go(0);
+								select(e.target.value);
+							}}
+						>
+							<option value="all">{t("cumulative")}</option>
+							{Array.from(new Set(data.choices.map((x) => x.week))).map((w) => (
+								<option key={w} value={`week-${w}`}>
+									{t("week")} {w}
+								</option>
+							))}
+							{data.choices.map((x) => (
+								<option key={x.id} value={x.id}>
+									{x.title}
+								</option>
+							))}
+						</ChoiceField>
 						{staff && (
 							<button
 								type="button"
@@ -391,6 +397,7 @@ export function Ranking({
 					</div>
 					{data.count > 0 && (
 						<Pagination
+							total={Math.ceil(data.count / Number(size))}
 							index={page}
 							size={size}
 							resize={(v) => {

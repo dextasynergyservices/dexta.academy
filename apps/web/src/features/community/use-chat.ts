@@ -274,6 +274,16 @@ export function useChat(
 					}
 					return;
 				}
+				if (data.event === "reactions.changed") {
+					show((old) =>
+						old.map((m) =>
+							m.id === data.messageId && !m.hidden
+								? { ...m, reactions: data.reactions }
+								: m,
+						),
+					);
+					return;
+				}
 				if (data.event !== "ack" && data.event !== "message.created") return;
 				const msg = data.message;
 				if (
@@ -368,6 +378,10 @@ export function useChat(
 	}
 	return {
 		connection,
+		replace: (message: ChatMessage) =>
+			show((old) =>
+				old.map((m) => (m.id === message.id && !m.hidden ? message : m)),
+			),
 		items,
 		draft,
 		change,

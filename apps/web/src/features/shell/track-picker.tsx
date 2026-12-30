@@ -1,6 +1,8 @@
 import { Check, ChevronsUpDown, CodeXml, Layers3, PenTool } from "lucide-react";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, type ReactNode, useContext, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
+import { ChoiceSearch } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import "../learning/study.css";
 import "./track-picker.css";
@@ -35,6 +37,17 @@ export function TrackPicker({
 	label: string;
 }) {
 	const [open, set] = useState(false);
+	const { t, i18n } = useTranslation("shell");
+	const [query, update] = useState("");
+	const searchable = paths.length >= 5;
+	const matches = searchable
+		? paths.filter((path) =>
+				[path.cohort, path.track]
+					.join(" ")
+					.toLocaleLowerCase(i18n.language)
+					.includes(query.trim().toLocaleLowerCase(i18n.language)),
+			)
+		: paths;
 	const multiple = paths.some((p) => p.id !== current.id);
 	return (
 		<>
@@ -47,7 +60,10 @@ export function TrackPicker({
 				aria-haspopup="dialog"
 				aria-expanded={open}
 				disabled={!online || !multiple}
-				onClick={() => set(true)}
+				onClick={() => {
+					update("");
+					set(true);
+				}}
 			>
 				<TrackIcon track={current.track} />
 				<span>{current.track}</span>
@@ -56,8 +72,10 @@ export function TrackPicker({
 			<Dialog open={open} onOpenChange={set}>
 				<DialogContent>
 					<DialogTitle>{label}</DialogTitle>
+					{searchable && <ChoiceSearch query={query} update={update} />}
 					<div className="path-options">
-						{paths.map((p) => (
+						{!matches.length && <p role="status">{t("noChoices")}</p>}
+						{matches.map((p) => (
 							<button
 								key={p.id}
 								type="button"

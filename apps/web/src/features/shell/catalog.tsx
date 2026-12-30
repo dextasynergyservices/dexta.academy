@@ -1,15 +1,18 @@
 import { useTranslation } from "react-i18next";
+import { Toaster, toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import { StatusLabel } from "@/components/ui/status-label";
 import {
-	TooltipProvider,
 	Tooltip,
 	TooltipContent,
+	TooltipProvider,
 	TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { Toaster, toast } from "sonner";
+import { roles } from "./navigation";
 import { Preferences } from "./preferences";
-import { Skeleton } from "@/components/ui/skeleton";
 export default function Catalog() {
 	const { t } = useTranslation();
 	return (
@@ -46,6 +49,11 @@ export default function Catalog() {
 					))}
 				</div>
 				<div className="panel shadow-sm">{t("surface")}</div>
+				<div className="controls">
+					<StatusLabel tone="success">{t("programActive")}</StatusLabel>
+					<StatusLabel tone="warning">{t("pendingCheck")}</StatusLabel>
+					<StatusLabel tone="error">{t("needsHelp")}</StatusLabel>
+				</div>
 			</section>
 			<Preferences />
 			<form
@@ -63,6 +71,13 @@ export default function Catalog() {
 					{t("date")}
 					<Input id="catalog-date" type="date" required />
 				</label>
+				<ChoiceField label={t("role")} name="role" defaultValue="learner">
+					{roles.map((role) => (
+						<option key={role} value={role}>
+							{t(role)}
+						</option>
+					))}
+				</ChoiceField>
 				<label>
 					<input type="checkbox" required />
 					{t("previewHint")}
@@ -74,7 +89,9 @@ export default function Catalog() {
 					</Tooltip>
 				</TooltipProvider>
 				<Button type="submit">{t("validate")}</Button>
-				<Button disabled>{t("loading")}</Button>
+				<Button disabled aria-busy="true">
+					{t("loading")}
+				</Button>
 				<Toaster />
 			</form>
 			<div className="columns">

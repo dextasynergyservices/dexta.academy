@@ -58,6 +58,13 @@ export const accountView = z.strictObject({
 	theme: theme.nullish(),
 	requiresMfa: z.boolean(),
 	verifiedMfa: z.boolean(),
+	features: z
+		.strictObject({
+			graduation: z.boolean(),
+			talent: z.boolean(),
+			certificates: z.boolean(),
+		})
+		.optional(),
 	enabledMfa: z.boolean(),
 	grants: z.array(grant.extend({ id: z.uuid(), label: z.string() })),
 });
@@ -88,7 +95,71 @@ export const fileList = z.object({
 		}),
 	),
 });
+export const peopleQuery = z.strictObject({
+	q: z.string().trim().max(254),
+	unassigned: z.boolean(),
+	scope: z.uuid().optional(),
+	size: pageSize,
+	after: z.uuid().optional(),
+});
+export const peoplePage = z.strictObject({
+	rows: z.array(
+		z.strictObject({
+			id: z.uuid(),
+			name: z.string(),
+			email,
+			unassigned: z.boolean(),
+		}),
+	),
+	next: z.uuid().nullable(),
+});
+const peopleFilter = peopleQuery.pick({ q: true, unassigned: true });
+export const enrollmentSelection = z
+	.strictObject({
+		scope: z.uuid(),
+		filters: z.array(peopleFilter).max(50),
+		include: z.array(z.uuid()).max(4000),
+		exclude: z.array(z.uuid()).max(4000),
+	})
+	.refine(
+		({ include, exclude }) =>
+			new Set([...include, ...exclude]).size ===
+				include.length + exclude.length &&
+			include.length + exclude.length <= 4000,
+	);
+export const enrollmentPreviewQuery = z.strictObject({
+	selection: enrollmentSelection,
+	filter: peopleFilter,
+	selectedOnly: z.boolean(),
+	size: pageSize,
+	after: z.uuid().optional(),
+});
+export const enrollmentPreviewPage = z.strictObject({
+	rows: z.array(
+		peoplePage.shape.rows.element.extend({ selected: z.boolean() }),
+	),
+	next: z.uuid().nullable(),
+	matching: z.number().int().nonnegative(),
+	excludedMatches: z.array(z.uuid()),
+	count: z.number().int().nonnegative(),
+	available: z.number().int().nonnegative(),
+	full: z.enum(["trackFull", "cohortFull"]).optional(),
+	revision: z.string().length(64),
+});
+export const bulkEnrollment = z.strictObject({
+	selection: enrollmentSelection,
+	revision: enrollmentPreviewPage.shape.revision,
+	reason: z.string().trim().min(3).max(500),
+});
+export const enrollmentReceipt = z.strictObject({
+	count: z.number().int().positive(),
+});
+export const accessSort = z.enum(["email", "-email", "state", "-state"]);
 export const directoryQuery = z.strictObject({
+	q: z.string().trim().max(100).optional(),
+	role: roleName.optional(),
+	sort: accessSort.optional(),
+	member: z.uuid().optional(),
 	kind: z.enum(["invitations", "grants"]),
 	size: pageSize.optional(),
 	after: z.uuid().optional(),

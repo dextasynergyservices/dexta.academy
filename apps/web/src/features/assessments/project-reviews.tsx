@@ -193,7 +193,7 @@ export function ProjectReviews({
 						}
 					}}
 				>
-					<DialogContent className="flow project-evidence">
+					<DialogContent mobileEditor className="flow project-evidence">
 						<DialogTitle>{item.title}</DialogTitle>
 						<strong>{item.learner}</strong>
 						<p>

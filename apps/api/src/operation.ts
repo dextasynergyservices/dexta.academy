@@ -46,6 +46,8 @@ function pagination(id: string) {
 	if (
 		[
 			"listAccess",
+			"searchAccessPeople",
+			"previewEnrollment",
 			"listPrograms",
 			"listProjects",
 			"listTracks",

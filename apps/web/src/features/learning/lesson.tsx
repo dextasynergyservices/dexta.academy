@@ -54,6 +54,8 @@ export function LessonSession({
 	const { t: cohort } = useTranslation("cohorts");
 	const tests = useTests(data.enrollment);
 	const linked = tests.items?.filter((x) => x.lesson === lesson.id);
+	const [focus, focusReader] = useState(false);
+	const [outline, toggleOutline] = useState(true);
 	const [modal, show] = useState(startPractice ? "practice" : "");
 	const [downloading, load] = useState(false);
 	const siblings = data.lessons.filter((l) => l.courseId === lesson.courseId);
@@ -88,7 +90,7 @@ export function LessonSession({
 		}
 	}
 	return (
-		<article className="flow study-reader">
+		<article className="flow study-reader" data-focus={focus}>
 			<button type="button" className="cat-back" onClick={back}>
 				<ArrowLeft size={16} />
 				{t("myLearn")}
@@ -104,6 +106,31 @@ export function LessonSession({
 				<span className="version-pill" title={t("versionLabel")}>
 					v{data.revision}
 				</span>
+			</div>
+			<div className="between reader-strip">
+				{!!lesson.resources.length && (
+					<div>
+						<small>
+							{t("readerMeter", {
+								done: lesson.resources.length - remaining.length,
+								count: lesson.resources.length,
+							})}
+						</small>
+						<progress
+							aria-label={t("materials")}
+							value={lesson.resources.length - remaining.length}
+							max={lesson.resources.length}
+						/>
+					</div>
+				)}
+				<button
+					type="button"
+					className="staff-action"
+					aria-pressed={focus}
+					onClick={() => focusReader(!focus)}
+				>
+					{t(focus ? "readerExit" : "readerFocus")}
+				</button>
 			</div>
 			<div className="reader-layout">
 				<div className="flow reader-body">
@@ -291,40 +318,53 @@ export function LessonSession({
 				</div>
 				<div className="flow reader-side">
 					<section className="lesson-block">
-						<h2>{t("lessonOutline")}</h2>
-						<div className="panel lesson-outline">
-							{siblings.map((item) => (
-								<button
-									key={item.id}
-									type="button"
-									aria-current={item.id === lesson.id ? "step" : undefined}
-									disabled={item.locked || item.id === lesson.id}
-									onClick={() => select(item.id)}
-								>
-									<span className="tile-icon">
+						<h2>
+							<button
+								className="between outline-toggle"
+								type="button"
+								aria-expanded={outline}
+								aria-controls="lesson-map"
+								onClick={() => toggleOutline(!outline)}
+							>
+								{t("lessonOutline")}
+								<ChevronRight size={17} />
+							</button>
+						</h2>
+						<div id="lesson-map" hidden={!outline}>
+							<div className="panel lesson-outline">
+								{siblings.map((item) => (
+									<button
+										key={item.id}
+										type="button"
+										aria-current={item.id === lesson.id ? "step" : undefined}
+										disabled={item.locked || item.id === lesson.id}
+										onClick={() => select(item.id)}
+									>
+										<span className="tile-icon">
+											{item.id === lesson.id ? (
+												<CirclePlay size={18} />
+											) : item.locked ? (
+												<LockKeyhole size={16} />
+											) : item.complete ? (
+												<Check size={16} />
+											) : (
+												<FileText size={18} />
+											)}
+										</span>
+										<span>
+											{item.title}
+											<small>
+												{item.duration} min · {item.module}
+											</small>
+										</span>
 										{item.id === lesson.id ? (
-											<CirclePlay size={18} />
-										) : item.locked ? (
-											<LockKeyhole size={16} />
-										) : item.complete ? (
-											<Check size={16} />
+											<span className="version-pill">{t("currentLesson")}</span>
 										) : (
-											<FileText size={18} />
+											<ChevronRight size={16} />
 										)}
-									</span>
-									<span>
-										{item.title}
-										<small>
-											{item.duration} min · {item.module}
-										</small>
-									</span>
-									{item.id === lesson.id ? (
-										<span className="version-pill">{t("currentLesson")}</span>
-									) : (
-										<ChevronRight size={16} />
-									)}
-								</button>
-							))}
+									</button>
+								))}
+							</div>
 						</div>
 					</section>
 					<section className="lesson-block">

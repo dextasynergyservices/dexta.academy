@@ -5,6 +5,7 @@ import {
 } from "@dexta/pkg-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 export default function Migration({
@@ -109,7 +110,7 @@ export default function Migration({
 						}
 					}}
 				>
-					<DialogContent className="version-migration">
+					<DialogContent mobileEditor className="version-migration">
 						<DialogTitle>
 							{t("migrate")} · {offer.name}
 						</DialogTitle>
@@ -117,26 +118,24 @@ export default function Migration({
 							{item.name} · {t("curriculum")} v{offer.curriculumVersion}
 						</p>
 						<div className="flow">
-							<label>
-								{t("target")}
-								<select
-									value={target}
-									disabled={saving}
-									onChange={(e) => {
-										choose(e.target.value);
-										show(undefined);
-									}}
-								>
-									<option value="">
-										{t(versions.length ? "select" : "none")}
+							<ChoiceField
+								label={t("target")}
+								value={target}
+								disabled={saving}
+								onChange={(e) => {
+									choose(e.target.value);
+									show(undefined);
+								}}
+							>
+								<option value="">
+									{t(versions.length ? "select" : "none")}
+								</option>
+								{versions.map((v) => (
+									<option key={v.id} value={v.id}>
+										v{v.version}
 									</option>
-									{versions.map((v) => (
-										<option key={v.id} value={v.id}>
-											v{v.version}
-										</option>
-									))}
-								</select>
-							</label>
+								))}
+							</ChoiceField>
 							{!preview ? (
 								<button
 									className="action"
@@ -168,29 +167,28 @@ export default function Migration({
 									</p>
 									<p>{t("mapping")}</p>
 									{preview.source.map((l) => (
-										<label key={l.id}>
-											{l.title}
-											<select
-												name={l.id}
-												value={matches[l.id] ?? ""}
-												onChange={(e) =>
-													mapLessons({ ...matches, [l.id]: e.target.value })
-												}
-											>
-												<option value="">{t("skip")}</option>
-												{preview.target.map((v) => (
-													<option
-														key={v.id}
-														value={v.id}
-														disabled={
-															assigned.has(v.id) && matches[l.id] !== v.id
-														}
-													>
-														{v.title}
-													</option>
-												))}
-											</select>
-										</label>
+										<ChoiceField
+											key={l.id}
+											label={l.title}
+											name={l.id}
+											value={matches[l.id] ?? ""}
+											onChange={(e) =>
+												mapLessons({ ...matches, [l.id]: e.target.value })
+											}
+										>
+											<option value="">{t("skip")}</option>
+											{preview.target.map((v) => (
+												<option
+													key={v.id}
+													value={v.id}
+													disabled={
+														assigned.has(v.id) && matches[l.id] !== v.id
+													}
+												>
+													{v.title}
+												</option>
+											))}
+										</ChoiceField>
 									))}
 									<div className="migration-summary" aria-live="polite">
 										{(

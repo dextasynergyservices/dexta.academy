@@ -96,7 +96,22 @@ for (const theme of ["light", "dark"])
 								muted: false,
 							},
 						]);
+					if (path.endsWith("/message-actions")) {
+						const action = req.postDataJSON();
+						return json({
+							...first,
+							pinned: action.enabled,
+							mine: action.emoji,
+							reactions: action.emoji
+								? [{ emoji: action.emoji, count: 1 }]
+								: [],
+						});
+					}
 					if (path.endsWith("/messages")) {
+						if (url.searchParams.has("q"))
+							return json({ items: [earlier], more: false });
+						if (url.searchParams.has("pins"))
+							return json({ items: [{ ...first, pinned: true }], more: false });
 						const cursor = Number(url.searchParams.get("cursor"));
 						if (url.searchParams.get("direction") === "before" && cursor === 2)
 							return json({ items: [earlier], more: false });
@@ -155,6 +170,57 @@ for (const theme of ["light", "dark"])
 				const incoming = page
 					.locator('.chat-message[data-mine="false"]')
 					.first();
+				await expect(
+					page.getByText("Unread messages", { exact: true }),
+				).toBeVisible();
+				const sendButton = page.getByRole("button", { name: "Send message" });
+				for (const height of [844, 490]) {
+					await page.setViewportSize({ width: 390, height });
+					await expect
+						.poll(() =>
+							sendButton.evaluate((button) => {
+								const r = button.getBoundingClientRect();
+								return (
+									r.bottom <=
+										(document.querySelector(".bottom")?.getBoundingClientRect()
+											.top ?? innerHeight) && r.top > 0
+								);
+							}),
+						)
+						.toBe(true);
+				}
+				await page.setViewportSize({ width: 390, height: 844 });
+				await page.getByRole("button", { name: "Expand composer" }).click();
+				await page.getByRole("button", { name: "Collapse composer" }).click();
+				if (await page.evaluate(() => matchMedia("(hover:none)").matches)) {
+					await incoming
+						.getByRole("button", { name: "Message actions for Rita Ellis" })
+						.tap();
+				} else await incoming.hover();
+				await incoming
+					.getByRole("button", { name: "React to message" })
+					.click();
+				await page
+					.getByRole("dialog")
+					.getByRole("button", { name: "👍" })
+					.click();
+				await expect(incoming.locator(".reaction-tally")).toContainText("1");
+				await incoming.hover();
+				await incoming.getByRole("button", { name: "Pin for me" }).click();
+				await expect(incoming.getByText("Pinned")).toBeVisible();
+				await page.getByRole("button", { name: "My pins" }).click();
+				await expect(page.getByRole("dialog")).toContainText(first.body);
+				await page.keyboard.press("Escape");
+				await page
+					.getByRole("button", { name: "Search this conversation" })
+					.click();
+				await page.getByRole("dialog").getByRole("searchbox").fill("Earlier");
+				await page
+					.getByRole("dialog")
+					.getByRole("button", { name: "Search", exact: true })
+					.click();
+				await expect(page.getByRole("dialog")).toContainText(earlier.body);
+				await page.keyboard.press("Escape");
 				await incoming.hover();
 				await page
 					.getByRole("button", { name: /Reply · Rita/ })

@@ -17,7 +17,13 @@ import "./briefs.css";
 
 import { Assign } from "./assign";
 import { BriefForm, type Editing } from "./brief-form";
-export function Briefs({ program }: { program: string }) {
+export function Briefs({
+	program,
+	version,
+}: {
+	program: string;
+	version?: string;
+}) {
 	const { t } = useTranslation("content");
 	const [archived, showArchived] = useState(false);
 	const [page, setPage] = useState<ProjectPage>();
@@ -68,6 +74,7 @@ export function Briefs({ program }: { program: string }) {
 				params: {
 					query: {
 						program,
+						version,
 						archive: archived ? "all" : "active",
 						size,
 						after: history.at(-1),
@@ -78,13 +85,18 @@ export function Briefs({ program }: { program: string }) {
 			.then((r) => {
 				if (ctrl.signal.aborted) return;
 				if (!r.data) return problem(r.response.status);
-				setPage(projectPage.parse(r.data));
+				const data = projectPage.parse(r.data);
+				setPage(data);
+				const picked = data.items.find(
+					(x) => x.id === version && x.state === "published",
+				);
+				if (picked) edit({ id: picked.id, original: picked });
 			})
 			.catch(() => {
 				if (!ctrl.signal.aborted) problem();
 			});
 		return () => ctrl.abort();
-	}, [program, archived, size, history, problem]);
+	}, [program, archived, size, history, problem, version]);
 	function open(next?: Editing) {
 		edit(next);
 		mark(false);
@@ -196,6 +208,11 @@ export function Briefs({ program }: { program: string }) {
 					</button>
 				)}
 			</div>
+			{version && (
+				<Link className="cat-back" to="." hash={`briefs=${program}`}>
+					{t("briefs")}
+				</Link>
+			)}
 			{!pending && issue}
 			{!page ? (
 				error ? (

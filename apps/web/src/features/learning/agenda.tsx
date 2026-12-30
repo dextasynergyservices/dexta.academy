@@ -24,6 +24,11 @@ export function Agenda({ entries }: { entries: Entry[] }) {
 			<div className="desk-heading flow">
 				<h1>{t("calendar")}</h1>
 				<p>{t("agendaIntro")}</p>
+				<strong>
+					{learning("weekSummary", {
+						count: sorted.filter((e) => dateKey(e.date) < end).length,
+					})}
+				</strong>
 			</div>
 			{[true, false].map((week) => {
 				const rows = sorted.filter((e) => dateKey(e.date) < end === week);
@@ -55,7 +60,7 @@ export function Agenda({ entries }: { entries: Entry[] }) {
 								);
 								const content = (
 									<>
-										<span className="item-symbol">
+										<span className="item-symbol" data-event={e.type}>
 											<Icon size={18} />
 										</span>
 										<span className="item-copy">

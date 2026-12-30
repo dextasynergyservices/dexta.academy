@@ -1,4 +1,30 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+
+test("searching a long field preserves its form value and keyboard focus", async ({
+	page,
+}) => {
+	await page.goto("/app/catalog");
+	const field = page.locator("select[name=role]");
+	const toggle = page.locator(".choice-control button");
+	for (const width of [360, 1280]) {
+		await page.setViewportSize({ width, height: 800 });
+		await toggle.click();
+		const dialog = page.getByRole("dialog");
+		const search = dialog.getByRole("searchbox");
+		await search.fill("no-such-role");
+		await expect(dialog.getByRole("status")).toBeVisible();
+		await search.fill(width === 360 ? "mentor" : "admin");
+		await search.press("ArrowDown");
+		await page.keyboard.press("Enter");
+		await expect(dialog).toHaveCount(0);
+		await expect(toggle).toBeFocused();
+		expect(
+			await field.evaluate(
+				(el: HTMLSelectElement) => el.form && new FormData(el.form).get("role"),
+			),
+		).toBe(width === 360 ? "mentor" : "admin");
+	}
+});
 test("isolates practice drafts and clears them on account change", async ({
 	page,
 }) => {
@@ -64,9 +90,11 @@ test("responsive role previews", async ({ page }) => {
 		if (role !== "learner") {
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.getByRole("button", { name: "More", exact: true }).click();
-			await expect(
-				page.getByRole("dialog").getByRole("link").first(),
-			).toBeVisible();
+			const sheet = page.getByRole("dialog");
+			await expect(sheet).toBeVisible();
+			await expect(sheet.getByRole("link")).toHaveCount(0);
+			await sheet.locator(".nav-heading").first().click();
+			await expect(sheet.getByRole("link").first()).toBeVisible();
 			await page.keyboard.press("Escape");
 			await expect(page.getByRole("dialog")).toHaveCount(0);
 		}
@@ -80,8 +108,10 @@ test("switches theme and preview language, restores a local practice draft", asy
 	await page.getByRole("link", { name: "Resume lesson" }).click();
 	await page.locator("textarea").fill("Synthetic reflection");
 	await page.context().setOffline(true);
-	await expect(page.locator("textarea")).toBeHidden();
+	await expect(page.locator(".network-note")).toContainText("offline");
+	await expect(page.locator("textarea")).toBeVisible();
 	await page.context().setOffline(false);
+	await expect(page.locator(".network-note")).toContainText("Back online");
 	await expect(page.locator("textarea")).toBeVisible();
 	await expect(page.locator("textarea")).toHaveValue("Synthetic reflection");
 	await page.getByRole("button", { name: "Save draft" }).click();

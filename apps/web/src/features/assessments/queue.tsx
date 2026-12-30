@@ -3,8 +3,10 @@ import { Link } from "@tanstack/react-router";
 import { ChevronRight, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { StatusLabel } from "@/components/ui/status-label";
 import { api } from "@/lib/api";
 import { displayDate } from "../learning/month";
+import { ActiveFilters, useChoice, useReturnScroll } from "../list-tools";
 import { CursorPager, usePageSize } from "../pagination";
 import { address } from "../shell/navigation";
 import { ScopePicker } from "../shell/track-picker";
@@ -48,54 +50,77 @@ export function useQueueView<
 >(rows: T[], resetPage: () => void) {
 	const { t } = useTranslation("assessments");
 	const [query, search] = useState("");
-	const [order, sort] = useState<"order" | "oldest" | "newest" | "byName">(
+	const [order, sort] = useChoice(
+		"queueOrder",
+		["order", "newest", "oldest", "byName"] as const,
 		"order",
 	);
 	const visible = rows;
 	const controls = (
-		<div className="queue-controls">
-			<label>
-				<Search size={17} aria-hidden="true" />
-				<input
-					type="search"
-					aria-label={t("searchQueue")}
-					placeholder={t("findReview")}
-					value={query}
-					maxLength={100}
+		<>
+			<div className="queue-controls">
+				<label>
+					<Search size={17} aria-hidden="true" />
+					<input
+						type="search"
+						aria-label={t("searchQueue")}
+						placeholder={t("findReview")}
+						value={query}
+						maxLength={100}
+						onChange={(e) => {
+							resetPage();
+							search(e.target.value);
+						}}
+					/>
+				</label>
+				<select
+					aria-label={t("sortQueue")}
+					value={order}
 					onChange={(e) => {
-						resetPage();
-						search(e.target.value);
+						const v = e.target.value;
+						if (
+							v === "order" ||
+							v === "oldest" ||
+							v === "newest" ||
+							v === "byName"
+						) {
+							resetPage();
+							sort(v);
+						}
 					}}
-				/>
-			</label>
-			<select
-				aria-label={t("sortQueue")}
-				value={order}
-				onChange={(e) => {
-					const v = e.target.value;
-					if (
-						v === "order" ||
-						v === "oldest" ||
-						v === "newest" ||
-						v === "byName"
-					) {
-						resetPage();
-						sort(v);
-					}
-				}}
-			>
-				{(["order", "oldest", "newest", "byName"] as const).map((key) => (
-					<option key={key} value={key}>
-						{t(key)}
-					</option>
-				))}
-			</select>
-			<small role="status">
-				{visible.length
-					? t("resultCount", { count: visible.length })
-					: t("noMatches")}
-			</small>
-		</div>
+				>
+					{(["order", "oldest", "newest", "byName"] as const).map((key) => (
+						<option key={key} value={key}>
+							{t(key)}
+						</option>
+					))}
+				</select>
+				<small role="status">
+					{visible.length
+						? t("resultCount", { count: visible.length })
+						: t("noMatches")}
+				</small>
+			</div>
+			<ActiveFilters
+				items={[
+					query && {
+						id: "query",
+						label: query,
+						remove: () => {
+							search("");
+							resetPage();
+						},
+					},
+					order !== "order" && {
+						label: t(order),
+						remove: () => {
+							sort("order");
+							resetPage();
+						},
+					},
+				]}
+			/>
+		</>
 	);
 	return {
 		q: query,
@@ -151,8 +176,10 @@ export function ReviewRow({
 				})}{" "}
 				WAT
 			</time>
-			<span className="queue-state" data-reviewed={item.reviewed}>
-				{t(item.reviewed ? "reviewed" : "awaitingReview")}
+			<span className="queue-state">
+				<StatusLabel tone={item.reviewed ? "success" : "warning"}>
+					{t(item.reviewed ? "reviewed" : "awaitingReview")}
+				</StatusLabel>
 			</span>
 			<span className="staff-action">
 				{t("review")} <ChevronRight size={15} aria-hidden="true" />
@@ -166,7 +193,11 @@ export function Oversight() {
 	const [tracks, list] =
 		useState<ReturnType<typeof staffList.parse>["scopes"]>();
 	const [scope, pick] = useState("");
-	const [filter, setFilter] = useState<Filter>("all");
+	const [filter, setFilter] = useChoice<Filter>(
+		"queueStatus",
+		["pending", "reviewed", "all"],
+		"all",
+	);
 	const [size, resize] = usePageSize();
 	const [history, move] = useState<string[]>([]);
 	const page = history.length,
@@ -178,6 +209,7 @@ export function Oversight() {
 	const { q, order } = view;
 	const [expanded, expand] = useState(false);
 	const [selected, inspect] = useState<List["rows"][number]>();
+	useReturnScroll(!!selected);
 	useEffect(() => {
 		const ctrl = new AbortController();
 		api
@@ -321,6 +353,20 @@ export function Oversight() {
 						</p>
 					) : (
 						<>
+							<div className="between">
+								<strong role="status">
+									{t("matchingReviews", { count: data.total })}
+								</strong>
+								{!expanded && (q || order !== "order") && (
+									<button
+										type="button"
+										className="jump-link"
+										onClick={() => expand(true)}
+									>
+										{q || t(order)}
+									</button>
+								)}
+							</div>
 							<div hidden={!expanded}>{view.controls}</div>
 							<div className="dashboard-list review-rows">
 								{!data.rows.length && <p>{t("clear")}</p>}

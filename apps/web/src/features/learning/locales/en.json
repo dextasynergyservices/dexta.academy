@@ -222,7 +222,6 @@
 	"selfPaced": "Self-paced",
 	"nextLesson": "Next lesson",
 	"chapter": "In this course",
-
 	"home": "Your learning",
 	"intro": "Continue where you left off.",
 	"nothing": "No active pathway yet. Your cohort lead will share the schedule.",
@@ -297,5 +296,22 @@
 	"window": "Activity schedule updated",
 	"conflicts": "Overlaps another activity",
 	"ready": "All scheduled lessons completed",
-	"requiredInfo": "Confirm required materials and save your practice reflection to finish this lesson."
+	"requiredInfo": "Confirm required materials and save your practice reflection to finish this lesson.",
+	"planTitle": "Today’s plan",
+	"planProgress": "{{done}} of {{count}} required lessons complete",
+	"planMore": "Show all ({{count}})",
+	"planLess": "Show less",
+	"planReflection": "Write your reflection",
+	"planProjectRetry": "Retry loading project deadlines",
+	"modulePath": "Module progress",
+	"planDue": "Due {{date}}",
+	"planOverdue": "Overdue since {{date}}",
+	"weekSummary": "Next seven days · {{count}} events",
+	"stagePrepare": "Prepare",
+	"stageSubmit": "Submit",
+	"stageReview": "Review",
+	"stageResult": "Decision",
+	"readerFocus": "Focus mode",
+	"readerExit": "Show study tools",
+	"readerMeter": "{{done}} of {{count}} resources confirmed"
 }

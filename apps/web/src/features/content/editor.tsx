@@ -473,7 +473,12 @@ export function Preview({ body }: { body: ContentBody }) {
 						<div key={m.id} className="flow">
 							<h4>{m.title}</h4>
 							{m.lessons.map((l) => (
-								<article key={l.id} className="flow">
+								<article
+									key={l.id}
+									id={`edit-${l.id}`}
+									tabIndex={-1}
+									className="flow"
+								>
 									<h2>{l.title}</h2>
 									<p>{l.objectives}</p>
 									<p>{l.instructions}</p>

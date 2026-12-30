@@ -175,6 +175,21 @@ export class OutcomesController {
 	) {
 		return this.t.assign(req, id, input(c.assignCandidate, body));
 	}
+	@Get("talent-cases/comparison")
+	@ApiQuery({ name: "left", type: String, format: "uuid" })
+	@ApiQuery({ name: "right", type: String, format: "uuid" })
+	@operation(
+		"compareAssignedCases",
+		"Read two distinct currently assigned graduation snapshots without recommendation data",
+		"assigned talent reviewer",
+		c.releasedPair,
+		undefined,
+		false,
+		true,
+	)
+	compare(@Req() req: Request, @Query() q: unknown) {
+		return this.t.compare(req, input(c.compareCases, q));
+	}
 	@Get("talent-cases/:id/timeline")
 	@operation(
 		"candidateTimeline",
@@ -193,6 +208,12 @@ export class OutcomesController {
 	}
 	@Get("talent-cases/page")
 	@ApiQuery({ name: "after", type: String, required: false })
+	@ApiQuery({
+		name: "track",
+		type: String,
+		required: false,
+		description: "Exact assigned track title from the available track filters.",
+	})
 	@ApiQuery({ name: "selected", type: String, required: false })
 	@ApiQuery({ name: "size", enum: ["10", "20", "50"], required: false })
 	@ApiQuery({ name: "q", type: String, required: false })

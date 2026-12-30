@@ -11,6 +11,7 @@ import type { Request } from "express";
 import type { z } from "zod";
 import { DatabaseService, record } from "../../database.js";
 import { requestId } from "../../operation.js";
+import { sortedPage } from "../../sorted-page.js";
 import { SessionService } from "../identity/identity.module.js";
 
 type Access = { actor: string; admin: boolean; programs: string[] };
@@ -81,9 +82,14 @@ export class ProgramsService {
 				: a.admin;
 			const size = Number(filter.size ?? 20);
 			const { rows } = await tx.query(
-				`${select[kind]} where ${kind === "program" ? "($1::uuid is null and ($2::boolean or p.id=any($3::uuid[])))" : "p.program_id=$1::uuid and ($2::boolean or p.program_id=any($3::uuid[]))"}
-and ($4::uuid is null or p.id>$4) and strpos(lower(p.code||' '||p.name),lower($5))>0
-and ($6='all' or ($6='archived')=(p.archived_at is not null ${kind === "track" ? "or owner.archived_at is not null" : ""})) order by p.id limit $7`,
+				sortedPage(
+					`${select[kind]} where ${kind === "program" ? "($1::uuid is null and ($2::boolean or p.id=any($3::uuid[])))" : "p.program_id=$1::uuid and ($2::boolean or p.program_id=any($3::uuid[]))"}
+and strpos(lower(p.code||' '||p.name),lower($5))>0
+and ($6='all' or ($6='archived')=(p.archived_at is not null ${kind === "track" ? "or owner.archived_at is not null" : ""}))`,
+					filter.sort,
+					4,
+					7,
+				),
 				[
 					filter.programId ?? null,
 					a.admin,

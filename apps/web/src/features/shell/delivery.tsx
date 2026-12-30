@@ -1,4 +1,9 @@
-import { type RosterRow, schedule, staffList } from "@dexta/pkg-contracts";
+import {
+	type RosterRow,
+	schedule,
+	staffList,
+	unansweredPreview,
+} from "@dexta/pkg-contracts";
 import { Link } from "@tanstack/react-router";
 import {
 	ArrowUpRight,
@@ -16,6 +21,7 @@ import { Agenda } from "../learning/agenda";
 import { displayDate } from "../learning/month";
 import { Workshops } from "../learning/workshops";
 import { ScopePicker } from "../shell/track-picker";
+import { useRead } from "../teams/data";
 import { address, type Role } from "./navigation";
 import { Loading, Problem } from "./states";
 
@@ -210,7 +216,8 @@ function Releases({ scope, role }: { scope: string; role: Role }) {
 						: ClipboardCheck;
 			return (
 				<Link
-					className="dashboard-item"
+					className="dashboard-item release-step"
+					data-release={a.status}
 					key={a.id}
 					to={address(role, "calendar")}
 					hash={`scope=${scope}&activity=${a.id}`}
@@ -307,27 +314,45 @@ function WorkshopAgenda({ staff }: { staff: Staff }) {
 	);
 }
 export function MentorPanels() {
-	const { t } = useTranslation("shell");
+	const { t, i18n } = useTranslation("shell");
+	const list = useRead(
+		"unanswered",
+		(signal) =>
+			api.GET("/api/v1/mentor/questions", { signal, cache: "no-store" }),
+		unansweredPreview,
+	);
 	return (
-		<div className="flow">
-			{(["community", "reviews"] as const).map((page) => {
-				const questions = page === "community";
-				const Icon = questions ? MessagesSquare : ClipboardCheck;
-				return (
-					<section key={page} className="panel flow">
-						<div className="between">
-							<h2>{t(questions ? "mentorQuestions" : "mentorAssignments")}</h2>
-							<Icon size={20} />
-						</div>
-						<p>{t(questions ? "noDiscussion" : "noReviews")}</p>
-						<Link className="jump-link" to={address("mentor", page)}>
-							{t(page)}
-							<ArrowUpRight size={16} />
-						</Link>
-					</section>
-				);
-			})}
-		</div>
+		<section className="panel flow">
+			<div className="between">
+				<h2>{t("mentorQuestions")}</h2>
+				<MessagesSquare size={20} />
+			</div>
+			{list.state}
+			{list.data?.length === 0 && <p>{t("questionsClear")}</p>}
+			{list.data?.map((x) => (
+				<Link
+					className="dashboard-item"
+					to={address("mentor", "community")}
+					hash={`channel=${x.room}&questions=open`}
+					key={x.room}
+				>
+					<span className="item-copy">
+						<strong>{x.title}</strong>
+						<small>
+							{t("openQuestions", {
+								count: x.count,
+								date: displayDate(x.oldest, i18n.language),
+							})}
+						</small>
+					</span>
+					<ArrowUpRight size={16} />
+				</Link>
+			))}
+			<Link className="jump-link" to={address("mentor", "community")}>
+				{t("community")}
+				<ArrowUpRight size={16} />
+			</Link>
+		</section>
 	);
 }
 export function ActivitySummary({
@@ -341,16 +366,29 @@ export function ActivitySummary({
 	const { t: c } = useTranslation("cohorts");
 	const tracks = new Map<
 		string,
-		{ name: string; total: number; done: number; count: number }
+		{
+			name: string;
+			total: number;
+			done: number;
+			count: number;
+			support: number;
+			pending: number;
+			cohort: string;
+		}
 	>();
 	for (const row of rows) {
 		const item = tracks.get(row.scope) ?? {
 			name: row.track,
+			cohort: row.cohort,
+			support: 0,
+			pending: 0,
 			count: 0,
 			total: 0,
 			done: 0,
 		};
 		item.count++;
+		if (row.summary?.overdue || row.summary?.blockers) item.support++;
+		item.pending += row.summary?.pendingReview ?? 0;
 		item.total += row.summary?.total ?? 0;
 		item.done += row.summary?.completed ?? 0;
 		tracks.set(row.scope, item);
@@ -380,6 +418,20 @@ export function ActivitySummary({
 							</span>
 							<span className="item-copy">
 								<strong>{item.name}</strong>
+								<small>{item.cohort}</small>
+								{item.total > 0 && (
+									<progress
+										aria-label={item.name}
+										max={item.total}
+										value={item.done}
+									/>
+								)}
+								<small>
+									{t("scopeStats", {
+										count: item.support,
+										pending: item.pending,
+									})}
+								</small>
 								<small>
 									{t("membersCount", { n: item.count })} ·{" "}
 									{item.total

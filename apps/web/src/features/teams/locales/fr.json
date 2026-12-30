@@ -1,4 +1,7 @@
 {
+	"searchTasks": "Rechercher une tâche ou un responsable",
+	"allTasks": "Tous les statuts",
+	"descending": "Ordre décroissant",
 	"bookSession": "Planifier la soutenance",
 	"editSession": "Reprogrammer la soutenance",
 	"cancelSession": "Annuler la soutenance",
@@ -14,7 +17,6 @@
 	"noSubmission": "Aucun travail soumis",
 	"allDefences": "Toutes les soutenances",
 	"submittedAt": "Dépôt le {{date}} WAT",
-
 	"awaitingDefence": "En attente d’évaluation · {{count}}",
 	"unscored": "En attente d’évaluation",
 	"scored": "Évaluée",
@@ -129,5 +131,7 @@
 	"progress": "{{count}} tâches terminées sur {{total}}",
 	"objectives": "Objectifs",
 	"criteria": "Critères d’acceptation",
-	"lead": "Choisissez ensemble le membre responsable du dépôt commun."
+	"lead": "Choisissez ensemble le membre responsable du dépôt commun.",
+	"sortTasks": "Trier les tâches",
+	"joinDiscussion": "Rejoindre la discussion"
 }

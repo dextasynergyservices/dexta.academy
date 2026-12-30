@@ -185,6 +185,17 @@
 	font-weight: 600;
 	padding-block: 10px;
 }
+.task-tools {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)) 44px;
+	gap: 0.5rem;
+}
+.task-tools button {
+	border: 1px solid var(--border);
+}
+.task-tools button:where(:disabled) {
+	opacity: 0.5;
+}
 .tm table {
 	width: 100%;
 	border-collapse: collapse;
@@ -203,6 +214,17 @@
 	width: 32%;
 }
 @container (max-width: 660px) {
+	.task-tools {
+		grid-template-columns: repeat(2, minmax(0, 1fr)) 44px;
+	}
+	.task-tools input {
+		grid-column: 1 / -1;
+	}
+	.tm td[data-label]::before {
+		content: attr(data-label) " · ";
+		color: var(--muted-foreground);
+		font-size: 0.8rem;
+	}
 	.tm table,
 	.tm tbody,
 	.tm tr,

@@ -32,6 +32,13 @@ class ProjectsController {
 	@Get()
 	@ApiQuery({ name: "program", format: "uuid", type: String })
 	@ApiQuery({
+		name: "version",
+		format: "uuid",
+		type: String,
+		required: false,
+		description: "Show a specific version in this authorized program.",
+	})
+	@ApiQuery({
 		name: "size",
 		enum: ["10", "20", "50"],
 		required: false,

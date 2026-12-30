@@ -329,6 +329,26 @@ for (const theme of ["light", "dark"])
 				role = "learner";
 				await page.goto(`${base}/app/home#team`);
 				await expect(page.getByText("Review flow")).toBeVisible();
+				const search = page.getByRole("searchbox", {
+					name: "Find a task or owner",
+				});
+				await search.fill("no match");
+				await expect(page.getByText("Review flow")).toHaveCount(0);
+				await search.fill("morgan");
+				await expect(page.getByText("Review flow")).toBeVisible();
+				const statusFilter = page.getByRole("combobox", {
+					name: "Status",
+					exact: true,
+				});
+				await statusFilter.selectOption("blocked");
+				await expect(page.getByText("Review flow")).toHaveCount(0);
+				await statusFilter.selectOption("");
+				await page.getByLabel("Sort tasks").selectOption("owner");
+				await page.getByRole("button", { name: "Descending order" }).click();
+				await expect(
+					page.locator('table[aria-label="Tasks"] th[aria-sort="descending"]'),
+				).toHaveText("Owner");
+				await search.clear();
 				await page.goto(`${base}/app/teams`);
 				await page.reload();
 				await expect(page.getByText("Review flow")).toBeVisible();

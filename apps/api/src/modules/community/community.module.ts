@@ -56,6 +56,19 @@ class CommunityController {
 	}
 	@Get(":id/messages")
 	@room()
+	@ApiQuery({
+		name: "q",
+		type: String,
+		required: false,
+		description: "Literal message text, up to 100 characters",
+	})
+	@ApiQuery({
+		name: "pins",
+		enum: ["true"],
+		required: false,
+		description: "Only your pinned messages",
+	})
+	@ApiQuery({ name: "message", type: String, format: "uuid", required: false })
 	@ApiQuery({ name: "cursor", type: String, required: false })
 	@ApiQuery({ name: "direction", enum: ["before", "after"], required: false })
 	@operation(
@@ -77,6 +90,29 @@ class CommunityController {
 			input(c.channelId, id),
 			input(c.chatQuery, query),
 		);
+	}
+	@Post(":id/message-actions")
+	@room()
+	@operation(
+		"setMessageAction",
+		"Set or clear a personal pin or one emoji reaction on a visible message. Repeating the same state is idempotent. Reactions require write permission and broadcast counts only.",
+		scope,
+		c.chatMessage,
+		c.messageAction,
+	)
+	async action(
+		@Req() req: Request,
+		@Param("id") id: string,
+		@Body() body: unknown,
+	) {
+		const change = input(c.messageAction, body);
+		const message = await this.messages.action(
+			req,
+			input(c.channelId, id),
+			change,
+		);
+		if (change.kind === "reaction") this.gateway.reactions(message);
+		return message;
 	}
 	@Post(":id/messages")
 	@room()

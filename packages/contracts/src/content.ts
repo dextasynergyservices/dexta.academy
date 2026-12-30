@@ -147,3 +147,25 @@ export type ContentBody = z.infer<typeof contentBody>;
 export type Curriculum = z.infer<typeof curriculum>;
 export type Lesson = z.infer<typeof lesson>;
 export type Version = z.infer<typeof versionDetail>;
+
+export const contentLookup = z.strictObject({
+	workspace: z.enum(["admin", "lead"]),
+	q: z.string().trim().min(2).max(100),
+});
+export const contentMatches = z.strictObject({
+	more: z.boolean(),
+	items: z
+		.array(
+			z.strictObject({
+				kind: z.enum(["course", "lesson", "project"]),
+				id: z.uuid(),
+				title: label,
+				program: z.uuid(),
+				context: z.string(),
+				track: z.uuid().nullable(),
+				version: z.uuid(),
+				revision: z.number().int().positive(),
+			}),
+		)
+		.max(10),
+});

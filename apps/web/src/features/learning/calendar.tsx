@@ -1,8 +1,9 @@
-import { ScopePicker } from "../shell/track-picker";
-import { Workshops } from "./workshops";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
+import { ScopePicker } from "../shell/track-picker";
 import { CalendarPanel, dateKey, displayDate } from "./month";
+import { Workshops } from "./workshops";
 import "./study.css";
 import {
 	type Activity,
@@ -217,8 +218,9 @@ export default function Calendar({ admin }: { admin: boolean }) {
 						)}
 						{filters && matches.length > 0 && (
 							<div className="flow">
-								<select
-									aria-label={t("releaseOptions")}
+								<ChoiceField
+									label={t("releaseOptions")}
+									hideLabel
 									value={detail?.id ?? ""}
 									onChange={(e) => selectDetail(e.target.value)}
 								>
@@ -228,7 +230,7 @@ export default function Calendar({ admin }: { admin: boolean }) {
 											{a.title}
 										</option>
 									))}
-								</select>
+								</ChoiceField>
 								{detail && (
 									<>
 										<Times activity={detail} />
@@ -544,40 +546,38 @@ function WindowForm({
 						}}
 					>
 						{mode === "new" && (
-							<label>
-								{t("activityName")}
-								<select required name="lesson">
-									<option value="">{t("select")}</option>
-									{data.lessons
-										.filter(
-											(l) => !data.activities.some((a) => a.lesson === l.id),
-										)
-										.map((l) => (
-											<option key={l.id} value={l.id}>
-												{l.title}
-											</option>
-										))}
-								</select>
-							</label>
+							<ChoiceField label={t("activityName")} required name="lesson">
+								<option value="">{t("select")}</option>
+								{data.lessons
+									.filter(
+										(l) => !data.activities.some((a) => a.lesson === l.id),
+									)
+									.map((l) => (
+										<option key={l.id} value={l.id}>
+											{l.title}
+										</option>
+									))}
+							</ChoiceField>
 						)}
 						{mode === "overrides" && (
 							<>
-								<label>
-									{t(teams?.length ? "audience" : "student")}
-									<select required name="enrollment">
-										<option value="">{t("select")}</option>
-										{teams?.map((team) => (
-											<option key={team.id} value={`team:${team.id}`}>
-												{t("team")} · {team.title}
-											</option>
-										))}
-										{learners.map((l) => (
-											<option key={l.id} value={l.id}>
-												{l.name}
-											</option>
-										))}
-									</select>
-								</label>
+								<ChoiceField
+									label={t(teams?.length ? "audience" : "student")}
+									required
+									name="enrollment"
+								>
+									<option value="">{t("select")}</option>
+									{teams?.map((team) => (
+										<option key={team.id} value={`team:${team.id}`}>
+											{t("team")} · {team.title}
+										</option>
+									))}
+									{learners.map((l) => (
+										<option key={l.id} value={l.id}>
+											{l.name}
+										</option>
+									))}
+								</ChoiceField>
 								{next && (
 									<button type="button" onClick={() => move(next)}>
 										{t("more")}

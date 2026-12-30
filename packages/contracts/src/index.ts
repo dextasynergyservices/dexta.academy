@@ -49,6 +49,7 @@ export * from "./discussions.js";
 export * from "./notifications.js";
 export type { operations, paths } from "./openapi.gen.js";
 export * from "./outcomes.js";
+export { nameSort, rosterSort } from "./pagination.js";
 export * from "./projects.js";
 export * from "./reporting.js";
 export * from "./teams.js";

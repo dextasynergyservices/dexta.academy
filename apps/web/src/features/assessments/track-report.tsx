@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { ActiveFilters, useChoice } from "../list-tools";
 import { CursorPager, usePageSize } from "../pagination";
 import { address } from "../shell/navigation";
 import { Loading, Problem } from "../shell/states";
@@ -316,6 +317,7 @@ export function TrackReport({
 	return (
 		<section className="track-report flow">
 			<form
+				key={JSON.stringify([q, support])}
 				className="report-tools"
 				onChange={() => changed(true)}
 				onSubmit={(e) => {
@@ -336,10 +338,15 @@ export function TrackReport({
 					aria-label={t("filterName")}
 					placeholder={t("filterName")}
 					name="q"
+					defaultValue={q}
 					maxLength={100}
 				/>
 				{local && (
-					<select name="support" aria-label={t("supportTitle")}>
+					<select
+						defaultValue={support ?? ""}
+						name="support"
+						aria-label={t("supportTitle")}
+					>
 						<option value="">{t("allActive")}</option>
 						<option value="open">{t("openSupport")}</option>
 						<option value="paused">{t("pausedSupport")}</option>
@@ -372,6 +379,27 @@ export function TrackReport({
 					</button>
 				)}
 			</form>
+			<ActiveFilters
+				items={[
+					q && {
+						id: "query",
+						label: q,
+						remove: () => {
+							query("");
+							changed(false);
+							page([]);
+						},
+					},
+					support && {
+						label: t(support === "open" ? "openSupport" : "pausedSupport"),
+						remove: () => {
+							filterSupport(undefined);
+							changed(false);
+							page([]);
+						},
+					},
+				]}
+			/>
 			{dirty && <small role="status">{t("applyReport")}</small>}
 			{error ? (
 				<p role="alert">
@@ -549,7 +577,11 @@ export function History({
 	const [size, resize] = usePageSize();
 	const [cursors, page] = useState<string[]>([]);
 	const after = cursors.at(-1);
-	const [topic, pick] = useState("");
+	const [topic, pick] = useChoice(
+		"auditTopic",
+		["", ...auditTopic.options] as const,
+		"",
+	);
 	const [day, changeDate] = useState("");
 	const [data, set] = useState<ReturnType<typeof auditPage.parse>>();
 	const [error, fail] = useState(false);
@@ -590,7 +622,7 @@ export function History({
 					<select
 						value={topic}
 						onChange={(e) => {
-							pick(e.target.value);
+							pick(auditTopic.safeParse(e.target.value).data ?? "");
 							page([]);
 						}}
 					>
@@ -628,6 +660,24 @@ export function History({
 				<Link to={address("admin", "settings")}>{t("accountLink")}</Link>
 				<Link to={address("admin", "access")}>{t("accessLink")}</Link>
 			</div>
+			<ActiveFilters
+				items={[
+					topic && {
+						label: t(`auditTopic_${topic}` as const),
+						remove: () => {
+							pick("");
+							page([]);
+						},
+					},
+					day && {
+						label: day,
+						remove: () => {
+							changeDate("");
+							page([]);
+						},
+					},
+				]}
+			/>
 			{error ? (
 				<p role="alert">
 					{t("error")}{" "}

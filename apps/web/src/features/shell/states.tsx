@@ -1,9 +1,26 @@
+import type { Issue } from "@/lib/feedback";
+import "./feedback.css";
 import { Link } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
+import {
+	AlertCircle,
+	CircleCheck,
+	Clock,
+	Inbox,
+	LockKeyhole,
+	WifiOff,
+} from "lucide-react";
 import { useEffect, useState } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Inbox, WifiOff, LockKeyhole, Clock, AlertCircle } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
+export function Success({ children }: { children: React.ReactNode }) {
+	return (
+		<output className="saved-notice">
+			<CircleCheck size={18} aria-hidden />
+			{children}
+		</output>
+	);
+}
 export type ProblemState =
 	| "offline"
 	| "error"
@@ -12,8 +29,7 @@ export type ProblemState =
 	| "closed"
 	| "notFound"
 	| "timeout";
-export function Loading() {
-	const { t } = useTranslation();
+export function Loading({ layout = "dashboard" }: { layout?: Layout } = {}) {
 	const [expired, setExpired] = useState(false);
 	useEffect(() => {
 		const timer = setTimeout(() => setExpired(true), 10000);
@@ -21,16 +37,67 @@ export function Loading() {
 	}, []);
 	if (expired)
 		return <Problem state="timeout" retry={() => location.reload()} />;
+	return <Placeholder layout={layout} />;
+}
+type Layout = "dashboard" | "rows" | "table" | "profile" | "lesson" | "form";
+export function Placeholder({ layout }: { layout: Layout }) {
+	const { t } = useTranslation();
+	const row = layout === "table" || layout === "rows";
 	return (
-		<section aria-busy="true" className="flow">
-			<output className="sr-only">{t("loading")}</output>
-			<Skeleton className="h-10 w-2/5" />
-			<div className="columns">
-				<Skeleton className="h-64" />
-				<Skeleton className="h-64" />
-			</div>
-			<Skeleton className="h-44" />
-		</section>
+		<div
+			className="loading-shape"
+			data-layout={layout}
+			role="status"
+			aria-busy="true"
+			aria-label={t("loading")}
+		>
+			{layout !== "rows" && <Skeleton className="shape-title" />}
+			{layout === "dashboard" && (
+				<div className="shape-metrics">
+					{[1, 2, 3].map((n) => (
+						<Skeleton key={n} />
+					))}
+				</div>
+			)}
+			{layout === "profile" && <Skeleton className="shape-portrait" />}
+			{layout === "form" && <Skeleton className="shape-title" />}
+			{layout === "table" && <Skeleton className="shape-bar" />}
+			{(row ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => (
+				<div className="shape-row" key={n}>
+					{row && <Skeleton className="shape-avatar" />}
+					<div>
+						<Skeleton />
+						<Skeleton />
+					</div>
+					{layout === "table" && (
+						<>
+							<Skeleton />
+							<Skeleton />
+						</>
+					)}
+				</div>
+			))}
+		</div>
+	);
+}
+export function Feedback({
+	error,
+	retry,
+}: {
+	error: Issue;
+	retry?: () => void;
+}) {
+	const { t } = useTranslation();
+	return (
+		<div className="issue-panel" role="alert">
+			<AlertCircle size={18} aria-hidden />
+			<span>{t(error)}</span>
+			{retry && error !== "denied" && error !== "sessionExpired" && (
+				<button className="under" type="button" onClick={retry}>
+					{t("retry")}
+				</button>
+			)}
+		</div>
 	);
 }
 export function Problem({
@@ -65,7 +132,9 @@ export function Problem({
 								? "closedHint"
 								: state === "restricted"
 									? "denied"
-									: "timeout",
+									: state === "timeout"
+										? "readTimeout"
+										: "readFailed",
 				)}
 			</p>
 			{retry ? (

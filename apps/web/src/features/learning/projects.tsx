@@ -1,5 +1,5 @@
 import type { Pathway } from "@dexta/pkg-contracts";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { BriefcaseBusiness, CodeXml, Diamond, Pencil } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -39,8 +39,10 @@ export default function Challenges({
 	const teams = useTeams(data.enrollment);
 	const { t: verdict } = useTranslation("decisions");
 	const { t: teamText } = useTranslation("teams");
+	const navigate = useNavigate();
 	const [work, inspect] = useState("");
-	const activeWork = projects.items?.find((v) => v.id === work);
+	const target = new URLSearchParams(focus).get("project");
+	const activeWork = projects.items?.find((v) => v.id === (target ?? work));
 	const pinned = new URLSearchParams(focus).get("assignment");
 	const practical = (
 		tests.items?.filter((v) => v.kind === "practical") ?? []
@@ -185,6 +187,7 @@ export default function Challenges({
 					work={activeWork}
 					scope={data.scope}
 					close={() => {
+						if (target) void navigate({ to: ".", hash: "", replace: true });
 						inspect("");
 						projects.refresh();
 					}}

@@ -60,7 +60,8 @@ test("learning resumes from pending confirmations without exposing future conten
 		await page.route(/^https:\/\//, (r) => r.abort());
 		await page.route("**/api/v1/**", (r) => {
 			const path = new URL(r.request().url()).pathname;
-			if (path.endsWith("/teams")) return r.fulfill({ json: [] });
+			if (path.endsWith("/teams") || path.endsWith("/projects"))
+				return r.fulfill({ json: [] });
 			if (path.endsWith("/me"))
 				return r.fulfill({
 					json: {
@@ -263,6 +264,10 @@ test("learning resumes from pending confirmations without exposing future conten
 		);
 		await page.goto("http://127.0.0.1:5203/app/home");
 		await expect(
+			page.getByRole("heading", { name: "Today’s plan" }),
+		).toBeVisible();
+		await expect(page.locator(".daily-plan .plan-line").first()).toBeVisible();
+		await expect(
 			page.getByRole("button", { name: "Resume lesson" }),
 		).toBeVisible();
 		for (const width of [360, 390, 430, 768, 1024, 1280, 1440, 1920]) {
@@ -407,6 +412,18 @@ test("learning resumes from pending confirmations without exposing future conten
 			fullPage: true,
 			animations: "disabled",
 		});
+		await page.keyboard.press("Control+k");
+		const palette = page.getByRole("combobox", { name: "Search workspace" });
+		await palette.fill("javascript");
+		await expect(
+			page.getByRole("option", { name: /JavaScript fundamentals/ }),
+		).toBeVisible();
+		await palette.fill("Functions");
+		await page.getByRole("option", { name: /Functions and scope/ }).click();
+		await expect(page).toHaveURL(new RegExp(`/app/learn#${lesson}`));
+		await expect(
+			page.getByRole("button", { name: "Read notes" }),
+		).toBeVisible();
 		await page.goto("http://127.0.0.1:5203/app/home");
 		await page.getByRole("button", { name: "Resume lesson" }).click();
 		await page.getByRole("button", { name: "Read notes" }).click();

@@ -10,9 +10,12 @@ import { ArrowUpRight, ChevronRight, LockKeyhole } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { ActiveFilters } from "../list-tools";
 import { CursorPager, usePageSize } from "../pagination";
+import { useWorkCount } from "../shell/groups";
 import { address } from "../shell/navigation";
 import { AcademicTime } from "./academic-time";
+import { CandidateComparison } from "./candidate-comparison";
 import { CompetencyTimeline } from "./competency-timeline";
 import { Confirm, Rating } from "./outcomes";
 import "./talent.css";
@@ -29,10 +32,14 @@ export function TalentPool({ page }: { page: TalentPage }) {
 	const [size, resize] = usePageSize();
 	const [q, search] = useState("");
 	const [stats, counts] = useState<ReturnType<typeof candidatePage.parse>>();
+	useWorkCount(q ? undefined : stats?.pending);
 	const after = history.at(-1);
 	const [items, set] = useState<Candidate[]>();
 	const selection = useLocation({ select: (l) => l.hash });
 	const [initial, open] = useState("");
+	const [track, setTrack] = useState("");
+	const [pair, selectPair] = useState<string[]>([]);
+	const [comparing, compare] = useState(false);
 	const [filter, choose] = useState("");
 	const [failed, fail] = useState(false),
 		[tick, bump] = useState(0);
@@ -46,6 +53,7 @@ export function TalentPool({ page }: { page: TalentPage }) {
 						size,
 						after,
 						q: page === "candidates" ? q : "",
+						track: page === "candidates" ? track || undefined : undefined,
 						status: page === "candidates" ? filter || undefined : undefined,
 						selected:
 							page === "evidence" &&
@@ -71,7 +79,7 @@ export function TalentPool({ page }: { page: TalentPage }) {
 		return () => {
 			live = false;
 		};
-	}, [tick, page, selection, q, size, filter, after]);
+	}, [tick, page, selection, q, size, filter, track, after]);
 
 	if (failed)
 		return (
@@ -184,48 +192,149 @@ export function TalentPool({ page }: { page: TalentPage }) {
 				)}
 			</div>
 			{!overview && (
-				<input
-					type="search"
-					aria-label={s("candidateSearch")}
-					placeholder={s("candidateSearch")}
-					maxLength={100}
-					value={q}
-					onChange={(e) => {
-						move([]);
-						search(e.target.value);
-					}}
+				<div className="case-filter">
+					<label>
+						<select
+							aria-label={t("roleTrack")}
+							value={track}
+							onChange={(e) => {
+								move([]);
+								setTrack(e.target.value);
+							}}
+						>
+							<option value="">{t("roleTrack")}</option>
+							{stats.tracks?.map((x) => (
+								<option key={x}>{x}</option>
+							))}
+						</select>
+					</label>
+					<input
+						type="search"
+						aria-label={s("candidateSearch")}
+						placeholder={s("candidateSearch")}
+						maxLength={100}
+						value={q}
+						onChange={(e) => {
+							move([]);
+							search(e.target.value);
+						}}
+					/>
+				</div>
+			)}
+			{!overview && (
+				<ActiveFilters
+					items={[
+						track && {
+							id: "track",
+							label: track,
+							remove: () => {
+								move([]);
+								setTrack("");
+							},
+						},
+						q && {
+							id: "query",
+							label: q,
+							remove: () => {
+								search("");
+								move([]);
+							},
+						},
+						filter && {
+							label:
+								filter === "pendingResult"
+									? t("awaitingPanel")
+									: t(recommendationState.parse(filter)),
+							remove: () => {
+								choose("");
+								move([]);
+							},
+						},
+					]}
 				/>
 			)}
-			<div className="dashboard-list">
+			{!overview && (
+				<div className="panel between compare-controls">
+					<div>
+						<strong aria-live="polite">
+							{t("selectionCount", { count: pair.length })}
+						</strong>
+						<p>{t("compareHelp")}</p>
+					</div>
+					{pair.length > 0 && (
+						<button type="button" onClick={() => selectPair([])}>
+							{t("removeCompare")}
+						</button>
+					)}
+					<button
+						className="staff-action"
+						type="button"
+						disabled={pair.length !== 2}
+						onClick={() => compare(true)}
+					>
+						{t("compareTwo")}
+					</button>
+					{comparing && pair[0] && pair[1] && (
+						<CandidateComparison
+							left={pair[0]}
+							right={pair[1]}
+							close={() => compare(false)}
+						/>
+					)}
+				</div>
+			)}
+			<div className={overview ? "dashboard-list" : "candidate-grid"}>
 				{!visible.length && <p role="status">{t("none")}</p>}
 				{visible.map((x) => (
-					<Link
-						className="dashboard-item talent-row"
-						key={x.id}
-						to={address("talent", "evidence")}
-						hash={x.id}
-					>
-						<span className="desk-avatar">
-							{x.name
-								.split(/\s+/)
-								.slice(0, 2)
-								.map((word) => word[0])
-								.join("")}
-						</span>
-						<span className="item-copy">
-							<strong>{x.name}</strong>
-							<small>
-								{x.track} ·{" "}
-								{overview
-									? s("approvedReview")
-									: `${t("overall")} ${x.overall.toFixed(2)}%`}
-							</small>
-						</span>
-						<span className="talent-state">
-							{x.history.length ? t(statusOf(x)) : t("awaitingPanel")}
-							<ChevronRight size={16} aria-hidden />
-						</span>
-					</Link>
+					<article key={x.id} className={overview ? "" : "panel"}>
+						<Link
+							className="dashboard-item talent-row"
+							to={address("talent", "evidence")}
+							hash={x.id}
+						>
+							<span className="desk-avatar">
+								{x.name
+									.split(/\s+/)
+									.slice(0, 2)
+									.map((word) => word[0])
+									.join("")}
+							</span>
+							<span className="item-copy">
+								<strong>{x.name}</strong>
+								<small>
+									{x.track} ·{" "}
+									{overview
+										? s("approvedReview")
+										: `${t("overall")} ${x.overall.toFixed(2)}%`}
+								</small>
+							</span>
+							<span className="talent-state">
+								{x.history.length ? t(statusOf(x)) : t("awaitingPanel")}
+								<ChevronRight size={16} aria-hidden />
+							</span>
+						</Link>
+						{!overview && (
+							<label className="case-choice">
+								<input
+									type="checkbox"
+									aria-label={t("chooseCompare", { name: x.name })}
+									checked={pair.includes(x.id)}
+									disabled={pair.length >= 2 && !pair.includes(x.id)}
+									onChange={() =>
+										selectPair((prev) =>
+											prev.includes(x.id)
+												? prev.filter((id) => id !== x.id)
+												: [...prev, x.id],
+										)
+									}
+								/>
+								{t("compareTwo")}
+								<small>
+									{t("defence")} · {x.defence}%
+								</small>
+							</label>
+						)}
+					</article>
 				))}
 			</div>
 			{!overview && (
@@ -296,7 +405,7 @@ function Recommendation({
 	return (
 		<article>
 			<h3>
-				<LockKeyhole size={16} aria-hidden /> {s("recommendation")}
+				<LockKeyhole size={16} aria-hidden /> {t("privateOnly")}
 			</h3>
 			<form
 				key={person.history.length}
@@ -338,27 +447,33 @@ function Recommendation({
 					}
 				}}
 			>
-				<div className="talent-ratings">
-					{criteria.map((k) => (
-						<Rating key={k} name={k} label={t(k)} />
-					))}
-				</div>
-				<label>
-					{s("recommendation")}
-					<select required name="decision" defaultValue="">
-						<option value="">—</option>
-						{recommendationState.options.map((x) => (
-							<option key={x} value={x}>
-								{t(x)}
-							</option>
+				<fieldset disabled={busy} className="panel flow">
+					<legend>{t("recordTraits")}</legend>
+					<div className="talent-ratings">
+						{criteria.map((k) => (
+							<Rating key={k} name={k} label={t(k)} />
 						))}
-					</select>
-				</label>
-				<label>
-					{t("privateReason")}
-					<textarea name="rationale" minLength={3} maxLength={800} required />
-				</label>
-				<Confirm reason={false} />
+					</div>
+				</fieldset>
+				<fieldset disabled={busy} className="panel flow">
+					<legend>{t("caseAction")}</legend>
+					<label>
+						{s("recommendation")}
+						<select required name="decision" defaultValue="">
+							<option value="">—</option>
+							{recommendationState.options.map((x) => (
+								<option key={x} value={x}>
+									{t(x)}
+								</option>
+							))}
+						</select>
+					</label>
+					<label>
+						{t("privateReason")}
+						<textarea name="rationale" minLength={3} maxLength={800} required />
+					</label>
+					<Confirm reason={false} />
+				</fieldset>
 				{failed && <p role="alert">{t("reviewError")}</p>}
 				<small>{t("recordOnly")}</small>
 				<button type="submit" disabled={busy}>
@@ -366,10 +481,10 @@ function Recommendation({
 				</button>
 			</form>
 			{success && <p role="status">{t("reviewSaved")}</p>}
-			<h3>{t("panelHistory")}</h3>
+			<h3>{t("recordTimeline")}</h3>
 			{!person.history.length && <small>{t("noReview")}</small>}
 			{person.history.map((h) => (
-				<details key={h.revision}>
+				<details className="recommendation-line" key={h.revision}>
 					<summary>
 						#{h.revision} · {t(h.review.decision)} ·{" "}
 						<AcademicTime stamp={h.date} dateOnly />

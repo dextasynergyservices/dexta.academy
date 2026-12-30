@@ -6,6 +6,7 @@ import {
 } from "@dexta/pkg-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { api } from "@/lib/api";
 
 const levels = ["zero", "one", "two", "three", "four"];
@@ -68,22 +69,20 @@ export function Rubrics({
 		<div className="flow">
 			{error && <p role="alert">{t("conflict")}</p>}
 			{choose && (
-				<label>
-					{t("rubric")}
-					<select
-						value={selected ?? ""}
-						onChange={(e) => choose(e.target.value || null)}
-					>
-						<option value="">—</option>
-						{list
-							.filter((x) => x.publish)
-							.map((x) => (
-								<option key={x.id} value={x.id}>
-									{x.body.title} · v{x.revision}
-								</option>
-							))}
-					</select>
-				</label>
+				<ChoiceField
+					label={t("rubric")}
+					value={selected ?? ""}
+					onChange={(e) => choose(e.target.value || null)}
+				>
+					<option value="">—</option>
+					{list
+						.filter((x) => x.publish)
+						.map((x) => (
+							<option key={x.id} value={x.id}>
+								{x.body.title} · v{x.revision}
+							</option>
+						))}
+				</ChoiceField>
 			)}
 			<details>
 				<summary>{t("rubrics")}</summary>

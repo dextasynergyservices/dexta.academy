@@ -70,3 +70,51 @@ test("mobile sheets handle touch dismissal, scrolling and nested dialogs", async
 	await page.mouse.click(16, 16);
 	await expect(sheet).toHaveCount(0);
 });
+
+test("tab taps restore scroll and a simulated keyboard keeps sheets in view", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 360, height: 520 });
+	await page.emulateMedia({ reducedMotion: "reduce" });
+	await page.goto("/app/home");
+	const bottom = page.locator("nav.bottom");
+	await expect(page.locator("main h1")).toBeVisible();
+	const targets = await bottom
+		.locator("a,button")
+		.evaluateAll((nodes) => nodes.map((n) => [n.clientWidth, n.clientHeight]));
+	expect(targets.length).toBe(6);
+	for (const [width, height] of targets) {
+		expect(width).toBeGreaterThanOrEqual(44);
+		expect(height).toBeGreaterThanOrEqual(44);
+	}
+	await page.evaluate(() => window.scrollTo(0, 165));
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(165);
+	await bottom.locator("a").last().tap();
+	await expect(page).toHaveURL(/profile$/);
+	await bottom.locator("a").first().tap();
+	await expect(page).toHaveURL(/home$/);
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(165);
+	await bottom.locator("a").first().tap();
+	await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+	await page.getByRole("button", { name: "Preferences" }).tap();
+	const dialog = page.getByRole("dialog");
+	await expect(dialog).toBeVisible();
+	await page.evaluate(() => {
+		const v = window.visualViewport;
+		if (!v) throw Error();
+		Object.defineProperty(v, "height", { value: 300, configurable: true });
+		v.dispatchEvent(new Event("resize"));
+	});
+	await expect(bottom).toBeHidden();
+	await expect
+		.poll(() => dialog.evaluate((el) => el.getBoundingClientRect().bottom))
+		.toBeLessThanOrEqual(300);
+	await page.evaluate(() => {
+		const v = window.visualViewport;
+		if (!v) throw Error();
+		Reflect.deleteProperty(v, "height");
+		v.dispatchEvent(new Event("resize"));
+	});
+	await page.keyboard.press("Escape");
+	await expect(bottom).toBeVisible();
+});

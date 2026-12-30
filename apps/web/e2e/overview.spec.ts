@@ -129,6 +129,9 @@ test("role overviews show only relevant progress and fit narrow screens", async 
 				},
 			}),
 		);
+		await page.route("**/api/v1/mentor/questions", (r) =>
+			r.fulfill({ json: [] }),
+		);
 		await page.route("**/api/v1/staff/totals", (r) =>
 			r.fulfill({
 				json: {
@@ -520,6 +523,19 @@ test("role overviews show only relevant progress and fit narrow screens", async 
 			if (role === "mentor" || role === "admin" || role === "lead") {
 				await page.goto(`http://127.0.0.1:5206/admin/${role}/reports`);
 				await expect(page.locator(".report-metrics")).toContainText("75%");
+				const compare = page.locator(".scope-comparison");
+				if (role === "lead") {
+					await compare.locator("summary").click();
+					await compare.locator("select").selectOption(releases[0]);
+					await expect(compare.getByText("75%", { exact: true })).toHaveCount(
+						2,
+					);
+					await expect(
+						compare.getByRole("button", { name: "Open full report" }),
+					).toBeVisible();
+					await checkLayout(page, "cohort-compare");
+					await compare.locator("summary").click();
+				} else if (role === "mentor") await expect(compare).toHaveCount(0);
 				if (role === "mentor") {
 					await expect(page.locator(".report-metrics")).toContainText("66.7%");
 					await expect(page.getByRole("button", { name: /CSV/ })).toHaveCount(
@@ -567,7 +583,10 @@ test("role overviews show only relevant progress and fit narrow screens", async 
 					});
 					await expect(page.locator(".report-metrics")).toBeVisible();
 				}
-				await page.getByText("Two days without progress").click();
+				await page
+					.locator("summary")
+					.filter({ hasText: "No recent progress" })
+					.click();
 				await expect(page.getByLabel("Follow-up plan")).toBeVisible();
 				await page.evaluate(() =>
 					window.scrollTo({ top: 0, behavior: "instant" }),

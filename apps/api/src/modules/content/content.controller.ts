@@ -24,6 +24,26 @@ export class ContentController {
 	constructor(
 		@Inject(ContentService) private readonly service: ContentService,
 	) {}
+	@Get("content/search")
+	@ApiQuery({ name: "workspace", enum: ["admin", "lead"] })
+	@ApiQuery({
+		name: "q",
+		type: String,
+		description:
+			"Literal case-insensitive title fragment, 2 to 100 characters.",
+	})
+	@operation(
+		"searchPublishedContent",
+		"Find up to ten matching published courses, lessons and projects in active programs. Narrow the query when more is true. Titles and identifiers only.",
+		scope,
+		c.contentMatches,
+		undefined,
+		false,
+		true,
+	)
+	search(@Req() req: Request, @Query() query: unknown) {
+		return this.service.search(req, input(c.contentLookup, query));
+	}
 	@Get("business-policies")
 	@operation(
 		"businessRules",

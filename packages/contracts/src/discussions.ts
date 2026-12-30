@@ -7,6 +7,7 @@ const id = z.uuid(),
 	body = sendChat.shape.body;
 export const roomInput = z.strictObject({ room: channelId });
 export const threadQuery = roomInput.extend({
+	thread: id.optional(),
 	search: z.string().trim().max(100).optional(),
 	sort: z.enum(["recent", "answered", "open"]).optional(),
 	size: pageSize.optional(),
@@ -35,6 +36,14 @@ export const threadItem = z.strictObject({
 	resolved: z.boolean(),
 	answers: z.number().int().nonnegative(),
 });
+export const unansweredPreview = z.array(
+	z.strictObject({
+		room: channelId,
+		title: z.string(),
+		count: z.number().int().positive(),
+		oldest: z.iso.datetime(),
+	}),
+);
 export const discussionPage = z.strictObject({
 	items: z.array(threadItem),
 	next: id.nullable(),

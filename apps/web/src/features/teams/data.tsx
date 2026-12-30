@@ -1,16 +1,16 @@
-import { type TeamSummary, teamList } from "@dexta/pkg-contracts";
+import {
+	type TeamSpace,
+	type TeamSummary,
+	teamList,
+} from "@dexta/pkg-contracts";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 
-function problem(status?: number) {
-	if (!navigator.onLine) return "offline";
-	if (status === 403 || status === 404 || status === 401) return "denied";
-	if (status === 409) return "conflict";
-	if (status === 422) return "invalid";
-	return "error";
-}
-type Issue = ReturnType<typeof problem>;
+import { type Issue, issue, RequestFailure } from "@/lib/feedback";
+import { Feedback, Placeholder } from "../shell/states";
+
 type Result = { data?: unknown; response: Response };
 export function useRead<T>(
 	key: string,
@@ -38,11 +38,14 @@ export function useRead<T>(
 					set(
 						r.data
 							? { key: query, data: schema.parse(r.data) }
-							: { key: query, error: problem(r.response.status) },
+							: {
+									key: query,
+									error: issue(new RequestFailure(r.response.status)),
+								},
 					);
 			})
-			.catch(() => {
-				if (!controller.signal.aborted) set({ key: query, error: problem() });
+			.catch((e) => {
+				if (!controller.signal.aborted) set({ key: query, error: issue(e) });
 			});
 		return () => controller.abort();
 	}, [query, schema]);
@@ -58,39 +61,37 @@ export function useRead<T>(
 	};
 }
 function ReadState({ error, retry }: { error?: Issue; retry: () => void }) {
-	const { t } = useTranslation("teams");
 	return error ? (
-		<div role="alert">
-			{t(error)}{" "}
-			<button type="button" className="action" onClick={retry}>
-				{t("retry")}
-			</button>
-		</div>
+		<Feedback error={error} retry={retry} />
 	) : (
-		<div className="panel skeleton" role="status">
-			{t("loading")}
-		</div>
+		<Placeholder layout="rows" />
 	);
 }
 export function useWrite(saved: () => void) {
-	const { t } = useTranslation("teams");
+	const lock = useRef(false);
 	const [error, fail] = useState<Issue>();
 	const [busy, wait] = useState(false);
 	async function send(request: () => Promise<Result>) {
-		if (busy) return;
+		if (lock.current) return;
+		lock.current = true;
 		fail(undefined);
 		wait(true);
 		try {
 			const r = await request();
-			if (!r.response.ok) fail(problem(r.response.status));
-			else saved();
-		} catch {
-			fail(problem());
+			if (!r.response.ok) {
+				fail(issue(new RequestFailure(r.response.status), true));
+				return;
+			}
+		} catch (e) {
+			fail(issue(e, true));
+			return;
 		} finally {
+			lock.current = false;
 			wait(false);
 		}
+		saved();
 	}
-	return { send, busy, error: error && <p role="alert">{t(error)}</p> };
+	return { send, busy, error: error && <Feedback error={error} /> };
 }
 export function useTeams(enrollment: string) {
 	return useRead<TeamSummary[]>(
@@ -108,15 +109,35 @@ export function TeamTeaser({ enrollment }: { enrollment: string }) {
 	const { data, state } = useTeams(enrollment);
 	return (
 		state ?? (
-			<p>
+			<div className="flow">
 				{data?.length
-					? data.map((x) => `${x.name} · ${x.title}`).join(", ")
+					? data.map((x) => (
+							<div key={x.id}>
+								<strong>{x.name}</strong> · {x.title}
+								{x.status !== "scheduled" && (
+									<Link
+										className="jump-link"
+										to="/app/$page"
+										params={{ page: "community" }}
+										hash={`channel=team:${x.id}`}
+									>
+										{t("joinDiscussion")} →
+									</Link>
+								)}
+							</div>
+						))
 					: t("empty")}
-			</p>
+			</div>
 		)
 	);
 }
-export function People({ team }: { team: TeamSummary }) {
+export function People({
+	team,
+	tasks,
+}: {
+	team: TeamSummary;
+	tasks?: TeamSpace["tasks"];
+}) {
 	const { t } = useTranslation("teams");
 	return (
 		<ul className="tm-people">
@@ -135,10 +156,33 @@ export function People({ team }: { team: TeamSummary }) {
 							{m.track === m.role ? m.track : `${m.track} · ${m.role}`}
 						</small>
 						<p>{m.responsibility}</p>
+						{tasks && m.active && (
+							<MemberTasks
+								tasks={tasks.filter((x) => x.owner === m.enrollment)}
+							/>
+						)}
 					</div>
 					<small>{t(m.active ? "assigned" : "inactive")}</small>
 				</li>
 			))}
 		</ul>
+	);
+}
+function MemberTasks({ tasks }: { tasks: TeamSpace["tasks"] }) {
+	const { t } = useTranslation("teams");
+	const count = tasks.filter((x) => x.status === "done").length;
+	const blocked = tasks.filter((x) => x.status === "blocked").length;
+	return (
+		<div className="member-work">
+			<small>
+				{tasks.length
+					? t("progress", { count, total: tasks.length })
+					: t("noTasks")}
+				{blocked > 0 && ` · ${t("blocked")} ${blocked}`}
+			</small>
+			{tasks.length > 0 && (
+				<progress aria-label={t("tasks")} value={count} max={tasks.length} />
+			)}
+		</div>
 	);
 }

@@ -211,7 +211,34 @@ export function ProjectEvidence({
 				if (!v) dismiss();
 			}}
 		>
-			<DialogContent className="project-evidence flow">
+			<DialogContent mobileEditor className="project-evidence flow">
+				<ol className="stage-track">
+					{(
+						[
+							"stagePrepare",
+							"stageSubmit",
+							"stageReview",
+							"stageResult",
+						] as const
+					).map((stage, i) => {
+						const at = last?.result
+							? 3
+							: last?.underReview || (last?.submitted && !last.feedback)
+								? 2
+								: draft
+									? 1
+									: 0;
+						return (
+							<li
+								key={stage}
+								aria-current={at === i ? "step" : undefined}
+								data-reached={i <= at}
+							>
+								{l(stage)}
+							</li>
+						);
+					})}
+				</ol>
 				<div className="brief-intro flow">
 					<div className="brief-meta">
 						<span>
@@ -274,7 +301,7 @@ export function ProjectEvidence({
 				{work.history
 					.filter((r) => r.submitted)
 					.map((r) => (
-						<details key={r.id}>
+						<details className="attempt-line" key={r.id}>
 							<summary>
 								{t("workAttempt", { number: r.attempt })} ·{" "}
 								{new Date(r.submitted ?? "").toLocaleString(undefined, {
@@ -290,6 +317,14 @@ export function ProjectEvidence({
 							<p>{r.reflection}</p>
 							<p>{r.disclosure}</p>
 							<p>{r.feedback}</p>
+							{r.result && (
+								<p>
+									<strong>
+										{verdict(r.result.decision)} · {r.result.score}%
+									</strong>{" "}
+									{r.result.feedback}
+								</p>
+							)}
 						</details>
 					))}
 				{draft?.submitted ? (
@@ -421,7 +456,7 @@ export function ProjectEvidence({
 							</label>
 						</fieldset>
 						{editable && !confirm && (
-							<>
+							<div className="work-controls">
 								<button type="button" disabled={busy} onClick={() => persist()}>
 									{t("save")}
 								</button>
@@ -447,7 +482,7 @@ export function ProjectEvidence({
 								>
 									{t("sendWork")}
 								</button>
-							</>
+							</div>
 						)}
 						{confirm && (
 							<>

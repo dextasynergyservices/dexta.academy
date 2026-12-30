@@ -26,7 +26,8 @@ test("production caches only public assets and keeps private routes restricted o
 			page.getByRole("heading", { name: "Welcome back" }),
 		).toBeVisible();
 		await page.goto(`${origin}/app/home`);
-		await expect(page.getByText("Access restricted")).toBeVisible();
+		await expect(page.getByText(/connection was interrupted/)).toBeVisible();
+		await expect(page.getByRole("navigation")).toHaveCount(0);
 		const urls = await page.evaluate(async () => {
 			const requests = await Promise.all(
 				(await caches.keys()).map(async (name) =>
@@ -235,7 +236,7 @@ test("production enforces role routes and renders scoped management tools", asyn
 		release();
 		await expect(page.getByText(/Upload cancelled/)).toBeVisible();
 		await submit.click();
-		await expect(page.getByText(/We could not complete/)).toBeVisible();
+		await expect(page.getByText(/Upload could not be confirmed/)).toBeVisible();
 		expect(completions).toBe(0);
 		await submit.click();
 		await expect.poll(() => completions).toBe(1);
@@ -298,7 +299,7 @@ test("production enforces role routes and renders scoped management tools", asyn
 				await header.evaluate((el) => el.scrollWidth <= el.clientWidth),
 			).toBe(true);
 			if (width >= 960) {
-				await expect(header.getByText("Find a page")).toBeVisible();
+				await expect(header.getByText("Search workspace")).toBeVisible();
 				await expect(
 					header.getByRole("link", { name: "Profile" }),
 				).toBeVisible();
@@ -317,7 +318,9 @@ test("production enforces role routes and renders scoped management tools", asyn
 		).toBeVisible();
 		await page.keyboard.press("Escape");
 		await header.getByRole("button", { name: "Search" }).click();
-		await expect(page.getByRole("searchbox")).toBeVisible();
+		await expect(
+			page.getByRole("combobox", { name: "Search workspace" }),
+		).toBeVisible();
 		await page.keyboard.press("Escape");
 		await header.getByRole("button", { name: "Switch to dark mode" }).click();
 		await expect(page.locator("html")).toHaveClass(/dark/);
@@ -406,9 +409,11 @@ test("production enforces role routes and renders scoped management tools", asyn
 		role = "admin";
 		await page.goto(`${host}/admin/admin/access`);
 		await expect(
-			page.getByRole("heading", { name: "Invite members" }),
+			page.getByRole("heading", { name: "Current access" }),
 		).toBeVisible();
-		await page.getByRole("button", { name: "Current access" }).click();
+		await expect(
+			page.getByRole("button", { name: "Invitations", exact: true }),
+		).toHaveCount(0);
 		await expect(page.getByText("Active", { exact: true })).toBeVisible();
 		await page
 			.getByText("Active", { exact: true })
@@ -422,17 +427,23 @@ test("production enforces role routes and renders scoped management tools", asyn
 		).toBeVisible();
 		await page.keyboard.press("Escape");
 		await page
-			.getByRole("button", { name: "Invite user", exact: true })
+			.getByRole("button", { name: "Invite users", exact: true })
 			.click();
 		await expect(
-			page.getByRole("dialog", { name: "Invite user" }).getByLabel("Email"),
+			page
+				.getByRole("dialog", { name: "Invite users" })
+				.getByRole("textbox", { name: "Email address", exact: true }),
 		).toBeVisible();
+		await page.getByRole("tab", { name: "Bulk invite" }).click();
+		await expect(page.getByLabel("Email addresses")).toBeVisible();
+		await page.getByRole("tab", { name: "History" }).click();
+		await expect(page.getByText("Expired", { exact: true })).toBeVisible();
 		await page.keyboard.press("Escape");
 		await page.route("**/api/v1/me", (route) =>
 			route.fulfill({ status: 401, json: {} }),
 		);
 		await page.reload();
-		await expect(page.getByText(/Session ended/)).toBeVisible();
+		await expect(page.getByText(/session has expired/)).toBeVisible();
 		await expect(page.getByText("demo@example.invalid")).toHaveCount(0);
 		await page.screenshot({
 			path: "../../docs/evidence/v15/session-ended.png",

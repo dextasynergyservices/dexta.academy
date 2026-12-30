@@ -70,13 +70,21 @@ export function Questions({
 		};
 	}, [room.id]);
 	const [q, query] = useState("");
-	const [sort, order] = useState<"recent" | "answered" | "open">("recent");
+	const [sort, order] = useState<"recent" | "answered" | "open">(() =>
+		new URLSearchParams(location.hash.slice(1)).get("questions") === "open"
+			? "open"
+			: "recent",
+	);
 	const [size, resize] = usePageSize();
 	const [before, advance] = useState<string[]>([]);
-	const [focus, select] = useState("");
+	const [linked, openLinked] = useState(
+		() => new URLSearchParams(location.hash.slice(1)).get("post") ?? undefined,
+	);
+	const [focus, select] = useState(linked ?? "");
 	const [body, set] = useState("");
 	const [reported, notify] = useState(false);
 	const filters = {
+		thread: linked,
 		room: room.id,
 		search: q,
 		sort,
@@ -105,7 +113,10 @@ export function Questions({
 					<button
 						type="button"
 						aria-label={t("back")}
-						onClick={() => select("")}
+						onClick={() => {
+							openLinked(undefined);
+							select("");
+						}}
 					>
 						<ArrowLeft size={18} />
 					</button>
@@ -125,7 +136,8 @@ export function Questions({
 			<ModerationNotice room={room} />
 			{reported && <p role="status">{t("reported")}</p>}
 			{list.state}
-			{list.data && !item && (
+			{list.data && linked && !item && <p role="alert">{chat("denied")}</p>}
+			{list.data && !item && !linked && (
 				<>
 					<form
 						className="qa-search"

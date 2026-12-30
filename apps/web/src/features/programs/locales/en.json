@@ -61,5 +61,6 @@
 	"invalid": "Use 2–32 uppercase letters, numbers, hyphens or underscores. Start with a letter.",
 	"mapping": "Competencies",
 	"none": "No competencies linked",
-	"page": "Page {{page}}"
+	"page": "Page {{page}}",
+	"cataloguePreview": "Catalogue preview"
 }

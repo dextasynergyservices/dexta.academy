@@ -73,6 +73,19 @@ export function GraduationReview({ data }: { data: Status }) {
 	] as const;
 	return (
 		<>
+			<div className="score-guide">
+				<strong>
+					{t("requirementsMet", {
+						count: gates.filter((g) => g[1]).length,
+						total: gates.length,
+					})}
+				</strong>
+				<progress
+					max={gates.length}
+					value={gates.filter((g) => g[1]).length}
+					aria-label={t("readinessTitle")}
+				/>
+			</div>
 			<ul className="outcome-gates">
 				{gates.map(([label, met, detail], i) => {
 					const Icon = met ? CircleCheck : Clock3;

@@ -1,0 +1,122 @@
+.loading-shape {
+	display: grid;
+	gap: 16px;
+	min-width: 0;
+	padding: 12px 2px;
+	align-content: start;
+}
+.loading-shape [data-slot="skeleton"] {
+	height: 12px;
+	border-radius: 10px;
+	background: color-mix(in srgb, var(--foreground) 9%, transparent);
+}
+.loading-shape .shape-title {
+	width: 42%;
+	height: 28px;
+}
+.loading-shape .shape-bar {
+	height: 44px;
+}
+.shape-row,
+.shape-metrics {
+	display: flex;
+	gap: 14px;
+	align-items: center;
+}
+.shape-metrics [data-slot="skeleton"] {
+	height: 96px;
+	flex: 1;
+}
+.shape-row > div:not([data-slot]) {
+	flex: 2;
+	display: grid;
+	gap: 9px;
+}
+.shape-row > div > div:last-child {
+	width: 68%;
+}
+.loading-shape .shape-avatar,
+.loading-shape .shape-portrait {
+	width: 38px;
+	height: 38px;
+	border-radius: 50%;
+}
+.loading-shape .shape-portrait {
+	width: 82px;
+	height: 82px;
+}
+.shape-row > [data-slot]:not(.shape-avatar) {
+	flex: 1;
+}
+.loading-shape:not([data-layout="lesson"]) .shape-row {
+	border: 1px solid var(--border);
+	padding: 14px;
+	border-radius: 16px;
+}
+.loading-shape[data-layout="form"] .shape-row {
+	padding: 22px;
+}
+.loading-shape[data-layout="lesson"] .shape-row {
+	padding-block: 12px;
+}
+.issue-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	border: 1px solid var(--border);
+	border-inline-start: 3px solid var(--destructive);
+	background: var(--card);
+	color: var(--foreground);
+	padding: 12px 16px;
+	border-radius: 12px;
+	font-size: 0.88rem;
+	line-height: 1.55;
+}
+.issue-panel > span {
+	flex: 1 1 150px;
+	overflow-wrap: anywhere;
+}
+.issue-panel > button {
+	min-height: 44px;
+	font-weight: 700;
+}
+.issue-panel > svg,
+.field-hint-error {
+	color: var(--destructive);
+}
+@media (max-width: 620px) {
+	.shape-row > [data-slot]:not(.shape-avatar) {
+		display: none;
+	}
+	.shape-metrics {
+		gap: 6px;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.loading-shape [data-slot="skeleton"] {
+		animation: none;
+	}
+}
+
+.saved-notice {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	line-height: 1.5;
+	padding: 12px 16px;
+	font-size: 0.88rem;
+	font-weight: 600;
+	color: var(--success);
+	background: var(--success-bg);
+	border-radius: 12px;
+}
+.saved-notice svg {
+	flex: none;
+}
+.invite-bulk progress,
+.enroll-flow progress {
+	width: 100%;
+	height: 7px;
+	accent-color: var(--primary);
+}
