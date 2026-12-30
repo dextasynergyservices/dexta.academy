@@ -8,7 +8,9 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { api } from "@/lib/api";
+import { ActiveFilters } from "../list-tools";
 import { useListWindow } from "../pagination";
 import { People, useRead } from "./data";
 import { ScheduleDialog, TeamAppointment } from "./defence-schedule";
@@ -16,7 +18,7 @@ import { Observations } from "./observations";
 import { Pairing } from "./pairing";
 import { Tasks } from "./tasks";
 import "./teams.css";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Submission } from "./submission";
 
 export default function Teams({
@@ -29,24 +31,32 @@ export default function Teams({
 	enrollment?: string;
 }) {
 	const { t } = useTranslation("teams");
+	const hash = useLocation({ select: (l) => l.hash });
+	const team = new URLSearchParams(hash).get("team") ?? undefined;
+	const { t: copy } = useTranslation("shell");
 	const [term, search] = useState("");
-	const pager = useListWindow(JSON.stringify([enrollment, mentor, term]));
+	const pager = useListWindow(JSON.stringify([enrollment, mentor, term, team]));
 	const list = useRead(
 		pager.key,
 		(signal) =>
 			enrollment
 				? api.GET("/api/v1/learning/{id}/teams", {
-						params: { path: { id: enrollment }, query: pager.query },
+						params: {
+							path: { id: enrollment },
+							query: { ...pager.query, team },
+						},
 						signal,
 					})
 				: mentor
 					? api.GET("/api/v1/teams/assigned", {
 							signal,
-							params: { query: pager.query },
+							params: { query: { ...pager.query, team } },
 						})
 					: api.GET("/api/v1/teams", {
 							signal,
-							params: { query: { ...pager.query, q: term } },
+							params: {
+								query: { ...pager.query, team, q: team ? undefined : term },
+							},
 						}),
 		teamList,
 	);
@@ -57,10 +67,13 @@ export default function Teams({
 	const [selected, pick] = useState(initial ?? "");
 	const { t: learning } = useTranslation("learning");
 	const [saved, notify] = useState(false);
-	const current =
-		pager.rows(list.data)?.find((x) => x.id === selected) ?? list.data?.[0];
+	const current = team
+		? list.data?.find((x) => x.id === team)
+		: (pager.rows(list.data)?.find((x) => x.id === selected) ?? list.data?.[0]);
 	const manage = !mentor && !enrollment;
-	const matches = pager.rows(list.data);
+	const matches = team
+		? list.data?.filter((x) => x.id === team)
+		: pager.rows(list.data);
 	return (
 		<section className="tm flow">
 			{!enrollment && (
@@ -86,12 +99,17 @@ export default function Teams({
 			)}
 			{saved && <p role="status">{t("saved")}</p>}
 			{enrollment && !current && <h1>{learning("teamSpace")}</h1>}
+			{team && (
+				<Link className="cat-back" to="." hash="">
+					{copy("allTeamsNav")}
+				</Link>
+			)}
 			{list.state}
 			{list.data && !current && <p className="panel">{t("empty")}</p>}
 			{manage ? (
 				<>
 					<div className="team-find">
-						{(term || !!list.data?.length) && (
+						{!team && (term || !!list.data?.length) && (
 							<input
 								type="search"
 								maxLength={100}
@@ -105,6 +123,19 @@ export default function Teams({
 							<p role="status">{t("noTeam")}</p>
 						)}
 					</div>
+					{!team && (
+						<ActiveFilters
+							items={[
+								term && {
+									label: term,
+									remove: () => {
+										search("");
+										pager.reset();
+									},
+								},
+							]}
+						/>
+					)}
 					<div className="tm-cards">
 						{matches?.map((x) => (
 							<article key={x.id} className="panel flow">
@@ -147,25 +178,23 @@ export default function Teams({
 				current && (
 					<>
 						{matches && matches.length > 1 && (
-							<label>
-								{t("team")}
-								<select
-									value={current.id}
-									onChange={(e) => pick(e.target.value)}
-								>
-									{matches.map((x) => (
-										<option key={x.id} value={x.id}>
-											{x.name} · {x.title}
-										</option>
-									))}
-								</select>
-							</label>
+							<ChoiceField
+								label={t("team")}
+								value={current.id}
+								onChange={(e) => pick(e.target.value)}
+							>
+								{matches.map((x) => (
+									<option key={x.id} value={x.id}>
+										{x.name} · {x.title}
+									</option>
+								))}
+							</ChoiceField>
 						)}
 						<Space id={current.id} key={current.id} />
 					</>
 				)
 			)}
-			{pager.controls(list.data)}
+			{!team && pager.controls(list.data)}
 			{manage && appointment && (
 				<ScheduleDialog
 					team={appointment}
@@ -341,7 +370,7 @@ function Space({ id }: { id: string }) {
 				</section>
 				<section className="panel flow">
 					<h2>{t(mentor ? "mine" : "members")}</h2>
-					<People team={x} />
+					<People team={x} tasks={x.tasks} />
 					<p>
 						{t("mentor")} · {x.mentor.name}
 					</p>

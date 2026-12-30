@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
+import { z } from "zod";
 import { input, operation } from "../../operation.js";
 import { CohortsService } from "./cohorts.service.js";
 
@@ -25,10 +26,23 @@ export class CohortsController {
 	) {}
 	@Get("cohorts")
 	@ApiQuery({
+		name: "workspace",
+		enum: ["admin", "lead"],
+		required: false,
+		description: "Narrow search to the selected authorized role.",
+	})
+	@ApiQuery({
 		name: "size",
 		enum: ["10", "20", "50"],
 		required: false,
 		description: "Rows per page. Omit for the default batch.",
+	})
+	@ApiQuery({
+		name: "sort",
+		enum: c.nameSort.options,
+		required: false,
+		description:
+			"Sort before pagination. Prefix with - for descending. Reset after when changing sort.",
 	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@ApiQuery({
@@ -49,7 +63,13 @@ export class CohortsController {
 		true,
 	)
 	list(@Req() req: Request, @Query() query: unknown) {
-		return this.service.list(req, input(c.cohortFilter, query));
+		const { workspace, ...filters } = input(
+			c.cohortFilter.extend({
+				workspace: z.enum(["admin", "lead"]).optional(),
+			}),
+			query,
+		);
+		return this.service.list(req, filters, workspace);
 	}
 	@Get("programs/:id/offerings")
 	@operation(

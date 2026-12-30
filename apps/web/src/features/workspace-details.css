@@ -1,0 +1,462 @@
+.shell .daily-plan {
+	display: grid;
+	gap: 10px;
+	min-width: 0;
+	padding: clamp(16px, 2vw, 26px);
+}
+.shell .daily-plan h2 {
+	font: 600 1.45rem var(--font-display);
+}
+.daily-plan :where(.between) > strong {
+	font: 600 1.5rem var(--font-metric);
+}
+.shell
+	:where(
+		.daily-plan,
+		.skill-meter,
+		.member-work,
+		.reader-strip,
+		.track-activity,
+		.score-guide
+	)
+	progress {
+	display: block;
+	width: 100%;
+	height: 7px;
+	min-width: 0;
+	accent-color: var(--foreground);
+	border: 0;
+	border-radius: 8px;
+	overflow: hidden;
+}
+.shell
+	:where(
+		.daily-plan,
+		.skill-meter,
+		.member-work,
+		.reader-strip,
+		.track-activity,
+		.score-guide
+	)
+	progress::-webkit-progress-bar {
+	background: var(--muted);
+}
+.shell
+	:where(
+		.daily-plan,
+		.skill-meter,
+		.member-work,
+		.reader-strip,
+		.track-activity,
+		.score-guide
+	)
+	progress::-webkit-progress-value {
+	background: var(--foreground);
+	border-radius: 8px;
+}
+.shell .plan-line {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-items: center;
+	text-align: start;
+	gap: 12px;
+	padding: 13px 5px;
+	border-top: 1px solid var(--border);
+	overflow-wrap: anywhere;
+}
+.plan-line small,
+.member-work small,
+.reader-strip small,
+.daily-plan > small {
+	display: block;
+	margin-block: 4px;
+	color: var(--muted-foreground);
+	font-size: 0.81rem;
+}
+.shell .plan-line[data-done="true"] .tile-icon {
+	background: var(--success-bg);
+	color: var(--success);
+}
+.shell .plan-line:hover,
+.module-path button:where(:hover) {
+	background: var(--muted);
+}
+.shell .module-path {
+	border-top: 1px solid var(--border);
+	padding-top: 8px;
+	font-size: 0.85rem;
+}
+.module-path summary {
+	cursor: pointer;
+	padding-block: 8px;
+	font-weight: 600;
+}
+.module-path button {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	text-align: left;
+	gap: 8px;
+	width: 100%;
+	padding: 10px;
+	min-height: 44px;
+}
+.reader-strip > div {
+	flex: 1;
+	min-width: 120px;
+}
+.shell .outline-toggle {
+	width: 100%;
+	text-align: start;
+}
+.outline-toggle[aria-expanded="true"] svg {
+	transform: rotate(90deg);
+}
+.shell .study-reader[data-focus="true"] .reader-layout {
+	display: block;
+	max-width: 74ch;
+	margin-inline: auto;
+}
+.shell .study-reader[data-focus="true"] .reader-side {
+	display: none;
+}
+.shell .study-reader[data-focus="true"] .reading {
+	font-size: 1.25rem;
+	line-height: 1.8;
+}
+.shell .stage-track {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 6px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+.shell .stage-track li {
+	padding-top: 8px;
+	border-top: 4px solid var(--border);
+	color: var(--muted-foreground);
+	font-size: 0.78rem;
+	overflow-wrap: anywhere;
+}
+.shell .stage-track li[data-reached="true"] {
+	border-color: var(--foreground);
+	color: var(--foreground);
+}
+.stage-track [aria-current] {
+	font-weight: 750;
+}
+.shell .attempt-line {
+	padding: 10px 14px;
+	border-left: 3px solid var(--border);
+	background: var(--muted);
+	border-radius: 4px 12px 12px 4px;
+	overflow-wrap: anywhere;
+}
+.attempt-line summary {
+	cursor: pointer;
+	font-weight: 600;
+}
+.shell .member-work {
+	margin-top: 10px;
+}
+.shell .skill-meter {
+	display: grid;
+	grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+	gap: 12px;
+	align-items: center;
+	font-size: 0.875rem;
+	overflow-wrap: anywhere;
+}
+.skill-meter strong {
+	font-family: var(--font-metric);
+}
+.shell .thread-jump {
+	justify-self: center;
+	align-self: center;
+	margin: 5px auto;
+	padding: 9px 16px;
+	border-radius: 24px;
+	background: var(--foreground);
+	color: var(--background);
+	font-size: 0.8rem;
+	font-weight: 600;
+}
+.shell .chat-compose textarea {
+	field-sizing: content;
+	max-height: 9rem;
+	overflow: auto;
+}
+.message-limit {
+	display: block;
+	text-align: end;
+	color: var(--muted-foreground);
+}
+.shell .item-symbol[data-event="task"] {
+	background: var(--warning-bg);
+	color: var(--warning);
+}
+.shell .item-symbol[data-event="assessment"] {
+	background: var(--success-bg);
+	color: var(--success);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.daily-plan,
+	.module-path[open] > button,
+	.thread-jump,
+	.skill-meter {
+		animation: enter-detail 0.22s ease-out both;
+	}
+	.plan-line svg,
+	.outline-toggle svg {
+		transition: transform 0.2s ease-out;
+	}
+	.plan-line:hover > svg {
+		transform: translateX(3px);
+	}
+}
+@keyframes enter-detail {
+	from {
+		opacity: 0;
+		transform: translateY(5px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+.quick-attention {
+	font-size: 0.81rem;
+	color: var(--muted-foreground);
+	margin: 0 10px 12px;
+	padding-inline-start: 12px;
+	border-inline-start: 2px solid var(--border);
+}
+.quick-attention summary,
+.recommendation-line summary {
+	cursor: pointer;
+	padding-block: 9px;
+}
+.quick-attention progress,
+.pair-grid progress {
+	accent-color: var(--foreground);
+	width: 100%;
+	height: 7px;
+}
+.track-activity progress {
+	margin-block: 8px;
+}
+.shell .release-step {
+	position: relative;
+	border-inline-start: 2px solid var(--border);
+	padding-inline-start: 18px;
+	margin-inline-start: 7px;
+}
+.release-step::before,
+.audit-list > details::before,
+.recommendation-line::before {
+	content: "";
+	width: 10px;
+	height: 10px;
+	position: absolute;
+	inset-inline-start: -6px;
+	border-radius: 50%;
+	background: var(--muted-foreground);
+	box-shadow: 0 0 0 4px var(--background);
+}
+.release-step[data-release="open"]::before {
+	background: var(--success);
+}
+.audit-list > details,
+.recommendation-line {
+	position: relative;
+	border-inline-start: 2px solid var(--border);
+	padding-inline-start: 20px;
+	margin-inline-start: 8px;
+}
+.audit-list > details::before,
+.recommendation-line::before {
+	top: 24px;
+}
+.audit-list > details[open]::before,
+.recommendation-line[open]::before {
+	background: var(--foreground);
+}
+.shell .score-guide {
+	display: grid;
+	gap: 9px;
+}
+.score-guide small {
+	color: var(--muted-foreground);
+}
+.shell .shared-score {
+	border-top: 3px solid var(--muted-foreground);
+}
+.shell .personal-score {
+	border-top: 3px solid var(--foreground);
+}
+.review-switch {
+	display: none;
+}
+@media (min-width: 768px) {
+	.shell .evaluation-columns {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		align-items: start;
+	}
+	.evaluation-columns .score-guide {
+		position: sticky;
+		top: 76px;
+		z-index: 2;
+		box-shadow: 0 6px 18px #0000000a;
+	}
+}
+@media (max-width: 767px) {
+	.review-switch {
+		display: flex;
+		gap: 4px;
+		padding: 4px;
+		border-radius: 14px;
+		background: var(--muted);
+	}
+	.review-switch button {
+		flex: 1;
+		min-height: 44px;
+		border-radius: 10px;
+		font-weight: 600;
+	}
+	.review-switch button[aria-pressed="true"] {
+		background: var(--foreground);
+		color: var(--background);
+	}
+	.shell .evaluation-columns[data-panel="proof"] > section:last-child,
+	.shell .evaluation-columns[data-panel="scoring"] > section:first-child {
+		display: none;
+	}
+}
+.case-filter,
+.candidate-grid,
+.pair-grid {
+	display: grid;
+	gap: 14px;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+.shell .candidate-grid article {
+	display: grid;
+	gap: 12px;
+	padding: 14px;
+	min-width: 0;
+}
+.shell .candidate-grid article:has(:checked) {
+	border-color: var(--foreground);
+	box-shadow: inset 0 0 0 1px var(--foreground);
+}
+.shell .candidate-grid .talent-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	gap: 10px;
+}
+.candidate-grid .talent-state {
+	grid-column: 2;
+	justify-content: space-between;
+}
+.shell .candidate-grid .case-choice {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+	border-top: 1px solid var(--border);
+	padding: 12px 4px 0;
+	font-size: 0.82rem;
+	cursor: pointer;
+	min-height: 44px;
+}
+.shell .case-choice input[type="checkbox"] {
+	width: 19px;
+	height: 19px;
+	accent-color: var(--foreground);
+}
+.case-choice small {
+	margin-inline-start: auto;
+}
+.case-choice small,
+.compare-controls p,
+.pair-grid small {
+	color: var(--muted-foreground);
+	font-size: 0.8rem;
+}
+.compare-controls {
+	flex-wrap: wrap;
+	gap: 12px;
+}
+.compare-controls > div {
+	flex: 1 1 240px;
+}
+.modal.graduate-pair {
+	width: min(92vw, 860px);
+	max-width: 100%;
+}
+.pair-grid {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: clamp(8px, 2vw, 24px);
+	overflow-wrap: anywhere;
+}
+.pair-grid section {
+	min-width: 0;
+	border: 1px solid var(--border);
+	border-radius: 16px;
+	padding: clamp(9px, 2vw, 22px);
+}
+.pair-grid section > div {
+	display: grid;
+	gap: 5px;
+	margin-block: 12px;
+	border-top: 1px solid var(--border);
+	padding-block: 12px;
+	font-size: 0.87rem;
+}
+.pair-grid section > div:first-of-type strong {
+	font: 600 1.4rem var(--font-metric);
+}
+@media (max-width: 640px) {
+	.modal.graduate-pair {
+		width: 100%;
+		padding-inline: 14px;
+	}
+}
+.scope-comparison summary {
+	cursor: pointer;
+	font-weight: 700;
+	padding-block: 6px;
+}
+.scope-comparison[open] > :not(summary) {
+	margin-top: 14px;
+}
+.scope-comparison > p {
+	color: var(--muted-foreground);
+	font-size: 0.87rem;
+}
+.scope-comparison .pair-grid section > div {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+}
+.setup-example,
+.outline-counts {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 6px;
+	border-radius: 12px;
+	background: var(--muted);
+	padding: 16px;
+	overflow-wrap: anywhere;
+	font-size: 0.86rem;
+}
+.outline-counts {
+	grid-template-columns: repeat(auto-fit, minmax(78px, 1fr));
+}
+.outline-counts dd {
+	font: 600 1.4rem var(--font-metric);
+}

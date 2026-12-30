@@ -79,6 +79,19 @@ export function CompetencyTimeline({ person }: { person: Packet }) {
 							{skill.current
 								? t("verifiedLevel", { level: skill.current })
 								: t("unverifiedSkill")}
+							{skill.current > 0 && (
+								<progress
+									style={{
+										display: "block",
+										width: "100%",
+										accentColor: "var(--foreground)",
+										height: 7,
+									}}
+									aria-label={skill.skill}
+									value={skill.current}
+									max={4}
+								/>
+							)}
 						</strong>
 					</span>
 				);

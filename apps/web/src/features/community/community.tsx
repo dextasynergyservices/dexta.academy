@@ -6,7 +6,7 @@ import {
 	Bell,
 	BellOff,
 	BookOpen,
-	ChevronDown,
+	Ellipsis,
 	Hash,
 	MessageCircle,
 	RefreshCw,
@@ -15,6 +15,7 @@ import {
 	X,
 } from "lucide-react";
 import {
+	Fragment,
 	useCallback,
 	useEffect,
 	useLayoutEffect,
@@ -25,18 +26,15 @@ import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { ModerationNotice, Questions } from "../discussions/questions";
 import { Report, Reports } from "../discussions/reports";
-import {
-	AttachmentPicker,
-	DirectBlock,
-	Download,
-	Notices,
-} from "../discussions/sharing";
+import { AttachmentPicker, DirectBlock, Notices } from "../discussions/sharing";
 import { useLocalPage } from "../pagination";
 import { ScopePicker } from "../shell/track-picker";
 import { useRead } from "../teams/data";
 import { Composer, MessageText } from "./composer";
+import { Actions, FilePreview, MessageBrowser } from "./message-tools";
 import { type Memory, useChat } from "./use-chat";
 import "./community.css";
+import "./conversation.css";
 
 export default function Community({
 	account,
@@ -167,6 +165,9 @@ export default function Community({
 								: x.title}
 					</strong>
 					<small>
+						{id !== x.id &&
+							(memory.drafts.get(x.id)?.body.trim() ||
+								memory.drafts.get(x.id)?.file) && <b>{t("draft")} · </b>}
 						{x.kind === "track" && !management ? `${x.title} · ` : ""}
 						{x.kind === "announcements" && `${x.title} · `}
 						{x.context}
@@ -189,22 +190,24 @@ export default function Community({
 	};
 	return (
 		<section ref={frame} className="chat-page flow" data-room={!!target}>
-			<ScopePicker
-				label={t("study")}
-				all={t("select")}
-				options={(list.data ?? [])
-					.filter((x) => x.kind === "track")
-					.map((x) => ({
-						id: x.id.split(":")[1],
-						name: `${x.context} · ${x.title}`,
-					}))}
-				value={track ?? ""}
-				choose={(id) => {
-					expand(id);
-					if (kind === "course" || kind === "lesson")
-						void navigate({ to: ".", hash: "" });
-				}}
-			/>
+			<div className="chat-scope">
+				<ScopePicker
+					label={t("study")}
+					all={t("select")}
+					options={(list.data ?? [])
+						.filter((x) => x.kind === "track")
+						.map((x) => ({
+							id: x.id.split(":")[1],
+							name: `${x.context} · ${x.title}`,
+						}))}
+					value={track ?? ""}
+					choose={(id) => {
+						expand(id);
+						if (kind === "course" || kind === "lesson")
+							void navigate({ to: ".", hash: "" });
+					}}
+				/>
+			</div>
 			<div className="chat-heading">
 				<h1>
 					{t(
@@ -272,7 +275,7 @@ export default function Community({
 					selected.kind === "lesson" || selected.kind === "course" ? (
 						<Questions
 							refresh={refresh}
-							key={selected.id}
+							key={hash}
 							room={selected}
 							account={account}
 						/>
@@ -344,8 +347,22 @@ function Conversation({
 	const input = useRef<HTMLTextAreaElement>(null);
 	const box = useRef<HTMLDivElement>(null);
 	const [bottom, pin] = useState(true);
+	const [tools, showTools] = useState<string>();
+	const [anchor, setAnchor] = useState<number>();
+	const unseen =
+		anchor === undefined
+			? 0
+			: items.filter(
+					(x) => x.cursor > anchor && x.author !== account && !x.hidden,
+				).length;
 	const [error, fail] = useState(false);
 	const last = items.at(-1)?.cursor ?? 0;
+	const [initialUnread] = useState(room.unread);
+	const [boundary, setBoundary] = useState<number>();
+	useEffect(() => {
+		if (connection === "online" && boundary === undefined)
+			setBoundary(Math.max(0, last - initialUnread));
+	}, [last, connection, boundary, initialUnread]);
 	const seen = useRef(0);
 	const latest = useRef(0);
 	const position = useRef<{ height: number; top: number } | null>(null);
@@ -361,6 +378,15 @@ function Conversation({
 			el.scrollTop = el.scrollHeight;
 		latest.current = last;
 	}, [last, bottom, pending, chat.loading]);
+	useLayoutEffect(() => {
+		const el = box.current;
+		if (!el || !bottom) return;
+		const observer = new ResizeObserver(() => {
+			el.scrollTop = el.scrollHeight;
+		});
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [bottom]);
 	const update = useCallback(
 		async (cursor: number, muted?: boolean) => {
 			try {
@@ -398,9 +424,14 @@ function Conversation({
 	}, [bottom, last, connection, update]);
 	const time = new Intl.DateTimeFormat(i18n.language, {
 		timeZone: "Africa/Lagos",
-		dateStyle: "short",
+
 		timeStyle: "short",
 	});
+	const date = new Intl.DateTimeFormat(i18n.language, {
+		timeZone: "Africa/Lagos",
+		dateStyle: "medium",
+	});
+	const today = date.format(Date.now());
 	const reply = (m: ChatMessage) => {
 		change({ ...draft, reply: m });
 		input.current?.focus();
@@ -412,7 +443,7 @@ function Conversation({
 	}
 	return (
 		<section className="chat-thread">
-			<header className="chat-row">
+			<div className="chat-row thread-heading">
 				<Link className="chat-back" to="." hash="" aria-label={t("back")}>
 					<ArrowLeft size={19} />
 				</Link>
@@ -423,6 +454,11 @@ function Conversation({
 						{t(connection)}
 					</small>
 				</div>
+				<MessageBrowser
+					room={id}
+					replace={chat.replace}
+					writable={room.writable}
+				/>
 				<button
 					type="button"
 					aria-label={t(room.muted ? "unmute" : "mute")}
@@ -440,8 +476,22 @@ function Conversation({
 						}}
 					/>
 				)}
-			</header>
+			</div>
 			<ModerationNotice room={room} />
+			{!bottom && (
+				<button
+					type="button"
+					className="thread-jump"
+					onClick={() => {
+						const el = box.current;
+						if (el) el.scrollTop = el.scrollHeight;
+						pin(true);
+						setAnchor(undefined);
+					}}
+				>
+					{unseen ? t("newMessages", { count: unseen }) : t("jumpLatest")} ↓
+				</button>
+			)}
 			{error && (
 				<button type="button" onClick={() => update(last)}>
 					{t("marker")} {t("retry")}
@@ -454,7 +504,9 @@ function Conversation({
 				ref={box}
 				onScroll={(e) => {
 					const el = e.currentTarget;
-					pin(el.scrollHeight - el.scrollTop - el.clientHeight < 35);
+					const atEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 35;
+					pin(atEnd);
+					setAnchor((old) => (atEnd ? undefined : (old ?? last)));
 				}}
 			>
 				{chat.more && (
@@ -489,75 +541,143 @@ function Conversation({
 				{!items.length && connection === "online" && (
 					<p className="chat-empty">{t("first")}</p>
 				)}
-				{items.map((m) =>
-					m.hidden ? (
-						<p key={m.id} className="qa-label">
-							{d("deleted")}
-						</p>
-					) : (
-						<article
-							key={m.id}
-							className="chat-message"
-							data-mine={m.author === account}
-						>
-							<span className="chat-icon" aria-hidden="true">
-								{m.name
-									.split(" ")
-									.slice(0, 2)
-									.map((x) => x[0])
-									.join("")}
-							</span>
-							<div>
-								<div className="chat-by">
-									<strong>{m.name}</strong>
-									<time dateTime={m.at}>{time.format(new Date(m.at))} WAT</time>
-									{m.author === account && <small>{t("sent")}</small>}
+				{items.map((m, i) => {
+					const prior = items[i - 1];
+					const day = date.format(new Date(m.at));
+					const newDay = !prior || date.format(new Date(prior.at)) !== day;
+					const unread =
+						(boundary !== undefined &&
+							m.cursor === boundary + 1 &&
+							initialUnread > 0) ||
+						(anchor !== undefined && m.cursor === anchor + 1 && !initialUnread);
+					const grouped =
+						!!prior &&
+						!newDay &&
+						!unread &&
+						!prior.hidden &&
+						prior.author === m.author &&
+						!m.reply &&
+						Date.parse(m.at) - Date.parse(prior.at) < 300000;
+					return (
+						<Fragment key={m.id}>
+							{newDay && (
+								<div className="thread-day">
+									<time dateTime={m.at}>
+										{day === today ? t("today") : day}
+									</time>
 								</div>
-								{m.file && <Download id={m.id} />}
-								{m.quote && <blockquote>{m.quote}</blockquote>}
-								<p>
-									<MessageText text={m.body} />
+							)}
+							{unread && (
+								<div className="thread-day unread-line">{t("unreadLine")}</div>
+							)}
+							{m.hidden ? (
+								<p key={m.id} className="qa-label">
+									{d("deleted")}
 								</p>
-							</div>
-							<div className="chat-tools">
-								{room.writable && (
-									<>
+							) : (
+								<article
+									key={m.id}
+									className="chat-message"
+									data-grouped={grouped}
+									data-mine={m.author === account}
+								>
+									<span className="chat-icon" aria-hidden="true">
+										{m.name
+											.split(" ")
+											.slice(0, 2)
+											.map((x) => x[0])
+											.join("")}
+									</span>
+									<div>
+										<div className="chat-by">
+											<strong>{m.name}</strong>
+											{m.pinned && <small>{t("pinned")}</small>}
+											<time dateTime={m.at}>
+												{time.format(new Date(m.at))} WAT
+											</time>
+											{m.author === account && <small>{t("sent")}</small>}
+										</div>
+										{m.file && <FilePreview item={m} />}
+										{m.quote && (
+											<blockquote>
+												{m.quoteName && <b>{m.quoteName}</b>}
+												{m.quote}
+											</blockquote>
+										)}
+										<p>
+											<MessageText text={m.body} />
+										</p>
+										{!!m.reactions?.length && (
+											<div className="reaction-tally">
+												{m.reactions.map((r) => (
+													<span data-mine={r.emoji === m.mine} key={r.emoji}>
+														{r.emoji} {r.count}
+													</span>
+												))}
+											</div>
+										)}
+									</div>
+									<div className="chat-tools" data-open={tools === m.id}>
 										<button
 											type="button"
-											aria-label={`${t("reply")} · ${m.name}`}
-											onClick={() => reply(m)}
+											className="touch-actions"
+											aria-expanded={tools === m.id}
+											aria-label={t("actions", { name: m.name })}
+											onClick={() =>
+												showTools(tools === m.id ? undefined : m.id)
+											}
 										>
-											<Reply size={16} />
+											<Ellipsis size={18} />
 										</button>
-										<button
-											type="button"
-											aria-label={`${t("mention")} · ${m.name}`}
-											onClick={() => {
-												change({
-													...draft,
-													body: `${draft.body} @${m.name} `
-														.trimStart()
-														.slice(0, 2000),
-												});
-												input.current?.focus();
-											}}
-										>
-											<AtSign size={16} />
-										</button>
-									</>
-								)}
-								{m.author !== account && (
-									<Report
-										target={{ kind: "message", target: m.id }}
-										refresh={refresh}
-									/>
-								)}
-							</div>
-						</article>
-					),
-				)}
+										<Actions
+											item={m}
+											replace={chat.replace}
+											writable={room.writable}
+										/>
+										{room.writable && (
+											<>
+												<button
+													type="button"
+													aria-label={`${t("reply")} · ${m.name}`}
+													onClick={() => reply(m)}
+												>
+													<Reply size={16} />
+												</button>
+												<button
+													type="button"
+													aria-label={`${t("mention")} · ${m.name}`}
+													onClick={() => {
+														change({
+															...draft,
+															body: `${draft.body} @${m.name} `
+																.trimStart()
+																.slice(0, 2000),
+														});
+														input.current?.focus();
+													}}
+												>
+													<AtSign size={16} />
+												</button>
+											</>
+										)}
+										{m.author !== account && (
+											<Report
+												target={{ kind: "message", target: m.id }}
+												refresh={refresh}
+											/>
+										)}
+									</div>
+								</article>
+							)}
+						</Fragment>
+					);
+				})}
 				{outbox.map((m) => (
-					<article className="chat-wait" key={m.clientMessageId}>
+					<article
+						className="chat-wait"
+						data-status={m.status}
+						key={m.clientMessageId}
+					>
 						<p>{m.body}</p>
 						<small role="status">{t(m.status)}</small>
 						{m.status !== "pending" && (
@@ -581,18 +701,6 @@ function Conversation({
 					</article>
 				))}
 			</div>
-			{!bottom && (
-				<button
-					className="chat-latest"
-					type="button"
-					onClick={() =>
-						box.current?.scrollTo({ top: box.current.scrollHeight })
-					}
-				>
-					<ChevronDown size={16} />
-					{t("new")}
-				</button>
-			)}
 			{room.writable ? (
 				<form
 					onSubmit={(e) => {
@@ -601,7 +709,7 @@ function Conversation({
 					}}
 				>
 					{draft.reply && (
-						<div className="chat-row">
+						<div className="chat-row reply-strip">
 							<small>
 								{draft.reply.name} · {draft.reply.body.slice(0, 90)}
 							</small>

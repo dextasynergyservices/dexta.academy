@@ -3,8 +3,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { origin } from "./auth.js";
 import { R2 } from "./modules/files/r2.js";
 import {
-	localPasswordLogin,
 	localStaffFixture,
+	passwordLoginMode,
 } from "./modules/identity/local-login.js";
 import { Turnstile } from "./modules/identity/turnstile.js";
 
@@ -27,12 +27,23 @@ describe("provider boundaries", () => {
 			extra = {},
 			email = "learner@example.invalid",
 		) =>
-			localPasswordLogin(
+			passwordLoginMode(
 				{ ...env, ...changes },
 				peer,
 				{ ...headers, ...extra },
 				email,
-			);
+			) === "fixture";
+		expect(passwordLoginMode(env, "::1", headers, "typo@example.invalid")).toBe(
+			"reject",
+		);
+		expect(
+			passwordLoginMode(
+				{ ...env, NODE_ENV: "production" },
+				"::1",
+				headers,
+				"typo@example.invalid",
+			),
+		).toBe("challenge");
 		expect(allowed()).toBe(true);
 		for (const n of [0, 1, 4, 5, 8, 9]) {
 			const email = `phase3-${n}@example.invalid`;

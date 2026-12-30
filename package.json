@@ -12,9 +12,10 @@
 		"packages/*"
 	],
 	"scripts": {
-		"dev": "bun run build:packages && bun run --parallel --filter '@dexta/app-*' dev",
-		"dev:web": "bun run --filter @dexta/pkg-contracts build && bun run --filter @dexta/app-web dev",
-		"dev:api": "bun run --filter @dexta/app-api dev",
+		"dev": "bun scripts/dev.ts all",
+		"dev:web": "bun scripts/dev.ts web",
+		"dev:api": "bun scripts/dev.ts api",
+		"dev:stop": "bun scripts/dev.ts stop",
 		"build:packages": "bun run --sequential --filter '@dexta/pkg-*' build",
 		"build": "bun run build:packages && bun run --parallel --filter '@dexta/app-*' build",
 		"format": "biome format .",

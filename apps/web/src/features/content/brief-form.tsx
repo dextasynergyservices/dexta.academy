@@ -6,6 +6,7 @@ import {
 import { Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 export type Editing = {
 	id: string;
 	original?: ProjectVersion;
@@ -102,18 +103,20 @@ export function BriefForm({
 					</div>
 				</fieldset>
 				<div className="author-grid">
-					<label>
-						{t("briefRubric")}
-						<select name="rubric" required defaultValue={b?.rubric ?? ""}>
-							<option value="">{t("select")}</option>
-							{page.rubrics.map((r) => (
-								<option key={r.id} value={r.id}>
-									{r.title} · {r.cohort} ·{" "}
-									{page.tracks.find((track) => track.id === r.track)?.title}
-								</option>
-							))}
-						</select>
-					</label>
+					<ChoiceField
+						label={t("briefRubric")}
+						name="rubric"
+						required
+						defaultValue={b?.rubric ?? ""}
+					>
+						<option value="">{t("select")}</option>
+						{page.rubrics.map((r) => (
+							<option key={r.id} value={r.id}>
+								{r.title} · {r.cohort} ·{" "}
+								{page.tracks.find((track) => track.id === r.track)?.title}
+							</option>
+						))}
+					</ChoiceField>
 					<label>
 						{t("briefAI")}
 						<select name="ai" required defaultValue={b?.ai ?? ""}>
@@ -175,17 +178,18 @@ export function BriefForm({
 										<option value="team">{t("briefTeam")}</option>
 									</select>
 								</label>
-								<label>
-									{t("track")}
-									<select name={`${key}track`} defaultValue={d?.track ?? ""}>
-										<option value="">{t("briefAll")}</option>
-										{page.tracks.map((track) => (
-											<option key={track.id} value={track.id}>
-												{track.title}
-											</option>
-										))}
-									</select>
-								</label>
+								<ChoiceField
+									label={t("track")}
+									name={`${key}track`}
+									defaultValue={d?.track ?? ""}
+								>
+									<option value="">{t("briefAll")}</option>
+									{page.tracks.map((track) => (
+										<option key={track.id} value={track.id}>
+											{track.title}
+										</option>
+									))}
+								</ChoiceField>
 							</div>
 							<label>
 								{t("briefInstructions")}

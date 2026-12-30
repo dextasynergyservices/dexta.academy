@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { pageSize } from "./pagination.js";
+import { nameSort, pageSize } from "./pagination.js";
 
 const code = z.string().regex(/^[A-Z][A-Z0-9_-]{1,31}$/);
 const detail = {
@@ -53,6 +53,7 @@ export const cataloguePage = z.strictObject({
 });
 export const catalogueQuery = z.strictObject({
 	size: pageSize.optional(),
+	sort: nameSort.optional(),
 	after: z.uuid().optional(),
 	q: z.string().trim().max(100).optional(),
 	status: z.enum(["all", "active", "archived"]).optional(),

@@ -1,19 +1,22 @@
-import { useTheme } from "@/lib/appearance";
-import { api, apiOrigin } from "@/lib/api";
-import { purgeDrafts } from "@/lib/drafts";
 import { accountView } from "@dexta/pkg-contracts";
 import type { z } from "zod";
+import i18n, { preference, resolveLocale } from "@/i18n";
+import { api, apiOrigin } from "@/lib/api";
+import { useTheme } from "@/lib/appearance";
+import { purgeDrafts } from "@/lib/drafts";
+import { ensureOk, RequestFailure } from "@/lib/feedback";
 import { address, pages } from "../shell/navigation";
-import i18n, { resolveLocale, preference } from "@/i18n";
 export type Member = z.infer<typeof accountView>;
 export async function me() {
 	const { data, response } = await api.GET("/api/v1/me", {
+		headers: { Accept: "application/json; features=1" },
 		signal: AbortSignal.timeout(9000),
 	});
 	if (response.status === 401) {
 		await purgeDrafts().catch(() => {});
 		throw Error("SESSION_ENDED");
 	}
+	ensureOk(response);
 	const member = accountView.parse(data);
 	if (member.theme) useTheme.getState().setTheme(member.theme);
 	const language = resolveLocale(preference("locale"), member.locale);
@@ -28,7 +31,7 @@ export async function auth(path: string, body: object = {}) {
 		body: JSON.stringify(body),
 		signal: AbortSignal.timeout(15000),
 	});
-	if (!response.ok) throw Error("Access unavailable");
+	ensureOk(response);
 	return (await response.json()) as {
 		mfa: boolean;
 		totpURI?: string;
@@ -49,8 +52,13 @@ export function landing(member: Member) {
 	const role = member.grants[0]?.role;
 	if (role) location.replace(address(role, pages(role)[0]));
 }
-export function checked<T>(result: { data?: T; error?: unknown }): T {
-	if (!result.data || result.error) throw Error("Request failed");
+export function checked<T>(result: {
+	data?: T;
+	error?: unknown;
+	response?: Response;
+}): T {
+	if (!result.data || result.error)
+		throw new RequestFailure(result.response?.status ?? 0);
 	return result.data;
 }
 export const previewMode =

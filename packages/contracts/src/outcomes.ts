@@ -167,7 +167,12 @@ export const candidateList = z.array(
 	}),
 );
 
+export const compareCases = z.strictObject({ left: id, right: id });
+export const releasedPair = z
+	.array(candidateList.element.omit({ history: true }))
+	.length(2);
 export const candidateQuery = z.strictObject({
+	track: z.string().trim().min(1).max(300).optional(),
 	after: id.optional(),
 	size: pageSize.optional(),
 	selected: id.optional(),
@@ -175,6 +180,7 @@ export const candidateQuery = z.strictObject({
 	q: z.string().trim().max(100).optional(),
 });
 export const candidatePage = z.strictObject({
+	tracks: z.array(z.string()).optional(),
 	items: candidateList,
 	next: id.nullable(),
 	total: z.number(),

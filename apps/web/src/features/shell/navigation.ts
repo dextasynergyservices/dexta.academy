@@ -7,6 +7,7 @@ import {
 	ContactRound,
 	FileText,
 	GraduationCap,
+	Group,
 	History,
 	Home,
 	Layers,
@@ -35,7 +36,7 @@ export const icons = {
 	defence: Presentation,
 	programs: Library,
 	content: FileText,
-	cohorts: Users,
+	cohorts: Group,
 	calendar: CalendarDays,
 	reports: ChartNoAxesCombined,
 	graduation: GraduationCap,
@@ -109,7 +110,7 @@ export function navKey(role: Role, page: Page) {
 	if (page === "teams" && role === "mentor") return "myTeams";
 	if (page === "candidates") return "pool";
 	if (page === "programs") return "programTracks";
-	if (page === "cohorts") return "cohortRoster";
+	if (page === "content") return "curriculumNav";
 	if (page === "calendar") return "releaseNav";
 	if (page === "access") return "adminAccess";
 	if (page === "audit") return "adminLog";

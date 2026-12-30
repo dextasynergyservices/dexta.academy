@@ -1,4 +1,4 @@
-import { createAcademyClient, type ApiError } from "@dexta/pkg-contracts";
+import { type ApiError, createAcademyClient } from "@dexta/pkg-contracts";
 export const apiOrigin = new URL(
 	import.meta.env.VITE_API_BASE_URL ||
 		(import.meta.env.DEV ? "http://localhost:3000" : location.origin),
@@ -24,7 +24,7 @@ api.use({
 			response.status === 401 &&
 			new URL(request.url).pathname !== "/api/v1/me"
 		)
-			window.dispatchEvent(new Event("academy-session"));
+			window.dispatchEvent(new Event("academy-unauthorized"));
 		const requestId = response.headers.get("X-Request-Id");
 		if (
 			response.status >= 500 &&

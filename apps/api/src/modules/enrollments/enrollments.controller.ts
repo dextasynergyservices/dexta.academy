@@ -13,6 +13,7 @@ import {
 } from "@nestjs/common";
 import { ApiQuery, ApiTags } from "@nestjs/swagger";
 import type { Request } from "express";
+import { z } from "zod";
 import { input, operation } from "../../operation.js";
 import { EnrollmentsService } from "./enrollments.service.js";
 
@@ -60,6 +61,13 @@ export class EnrollmentsController {
 		required: false,
 		description: "Rows per page. Omit for the default batch.",
 	})
+	@ApiQuery({
+		name: "sort",
+		enum: c.rosterSort.options,
+		required: false,
+		description:
+			"Sort before pagination. Prefix with - for descending. Reset after when changing sort.",
+	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@operation(
 		"cohortDashboard",
@@ -86,6 +94,13 @@ export class EnrollmentsController {
 		enum: ["10", "20", "50"],
 		required: false,
 		description: "Rows per page. Omit for the default batch.",
+	})
+	@ApiQuery({
+		name: "sort",
+		enum: c.rosterSort.options,
+		required: false,
+		description:
+			"Sort before pagination. Prefix with - for descending. Reset after when changing sort.",
 	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@operation(
@@ -171,10 +186,23 @@ export class EnrollmentsController {
 	}
 	@Get("enrollments")
 	@ApiQuery({
+		name: "workspace",
+		enum: ["admin", "lead", "mentor"],
+		required: false,
+		description: "Narrow roster search to one granted staff role.",
+	})
+	@ApiQuery({
 		name: "size",
 		enum: ["10", "20", "50"],
 		required: false,
 		description: "Rows per page. Omit for the default batch.",
+	})
+	@ApiQuery({
+		name: "sort",
+		enum: c.rosterSort.options,
+		required: false,
+		description:
+			"Sort before pagination. Prefix with - for descending. Reset after when changing sort.",
 	})
 	@ApiQuery({ name: "after", type: String, format: "uuid", required: false })
 	@ApiQuery({ name: "scope", type: String, format: "uuid", required: false })
@@ -195,7 +223,13 @@ export class EnrollmentsController {
 		true,
 	)
 	list(@Req() req: Request, @Query() query: unknown) {
-		return this.service.list(req, input(c.rosterQuery, query));
+		const { workspace, ...filters } = input(
+			c.rosterQuery.extend({
+				workspace: z.enum(["admin", "lead", "mentor"]).optional(),
+			}),
+			query,
+		);
+		return this.service.list(req, filters, undefined, workspace);
 	}
 	@Post("enrollments/:id/transfer-preview")
 	@operation(

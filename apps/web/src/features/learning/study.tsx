@@ -1,9 +1,7 @@
 import type { Pathway } from "@dexta/pkg-contracts";
-import { TrackIcon } from "../shell/track-picker";
 import { Link, useNavigate } from "@tanstack/react-router";
 import {
 	ArrowLeft,
-	ArrowUpRight,
 	BookOpen,
 	BriefcaseBusiness,
 	CalendarDays,
@@ -21,14 +19,17 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { TestPage, Tests, useTests } from "../assessments/learner";
 import { Ranking } from "../assessments/ranking";
+import { TrackIcon } from "../shell/track-picker";
 import { TeamTeaser } from "../teams/data";
 import Teams from "../teams/workspace";
 import { Agenda } from "./agenda";
-import { Itinerary } from "./itinerary";
 import { completion } from "./completion";
+import { DailyPlan } from "./daily-plan";
+import { Itinerary } from "./itinerary";
 import { CalendarPanel, dateKey, displayDate, plusDays } from "./month";
 import "./study.css";
 import "./lesson.css";
@@ -71,13 +72,6 @@ export function Study({
 		Math.round((Date.parse(today) - Date.parse(data.start)) / 86400000) + 1;
 	const hour = (new Date().getUTCHours() + 1) % 24;
 	const { releases, required, done, percent } = completion(data);
-	const active = data.lessons
-		.filter((l) => !l.locked && !l.complete)
-		.sort((a, b) =>
-			(releases.get(a.id)?.due ?? "").localeCompare(
-				releases.get(b.id)?.due ?? "",
-			),
-		);
 	const next = resumeLesson(data, data.lessons);
 	const [date, pickDate] = useState(
 		today >= data.start && today <= data.end ? today : data.start,
@@ -511,26 +505,13 @@ export function Study({
 									</div>
 								</article>
 							)}
-							<section>
-								<div className="between study-section">
-									<h2>{t("todayWork")}</h2>
-									<button
-										type="button"
-										className="quiet"
-										onClick={() => select("activities")}
-									>
-										{t("full")} <ArrowUpRight size={15} />
-									</button>
-								</div>
-								<div className="study-list">
-									<Tests compact tests={tests} select={openActivity} />
-									{active.length ? (
-										active.map(row)
-									) : tests.items?.some((x) => x.status === "open") ? null : (
-										<p className="panel">{t("noWork")}</p>
-									)}
-								</div>
-							</section>
+							<DailyPlan
+								data={data}
+								today={today}
+								select={select}
+								tests={tests}
+								openActivity={openActivity}
+							/>
 							<section className="home-block">
 								<h2>{t("teamProject")}</h2>
 								<div className="panel flow">
@@ -709,17 +690,18 @@ export function Study({
 										showFilter(false);
 									}}
 								>
-									<label>
-										{t("course")}
-										<select name="course" defaultValue={course}>
-											<option value="">{t("allCourses")}</option>
-											{courses.map(([id, c]) => (
-												<option key={id} value={id}>
-													{c}
-												</option>
-											))}
-										</select>
-									</label>
+									<ChoiceField
+										label={t("course")}
+										name="course"
+										defaultValue={course}
+									>
+										<option value="">{t("allCourses")}</option>
+										{courses.map(([id, c]) => (
+											<option key={id} value={id}>
+												{c}
+											</option>
+										))}
+									</ChoiceField>
 									<label>
 										{t("statusFilter")}
 										<select name="status" defaultValue={status}>
@@ -844,6 +826,27 @@ export function Study({
 											/>
 											<small>{counts(finished, all.length)}</small>
 										</div>
+										<details className="module-path">
+											<summary>{t("modulePath")}</summary>
+											{[...new Set(all.map((l) => l.moduleId))].map((key) => {
+												const group = all.filter((l) => l.moduleId === key);
+												const target = resumeLesson(data, group, true);
+												return (
+													<button
+														type="button"
+														key={key}
+														disabled={!target}
+														onClick={() => target && select(target.id)}
+													>
+														<span>{group[0].module}</span>
+														<small>
+															{group.filter((l) => l.complete).length}/
+															{group.length}
+														</small>
+													</button>
+												);
+											})}
+										</details>
 										{(search || status !== "all") && (
 											<div className="study-list">{list.map(row)}</div>
 										)}

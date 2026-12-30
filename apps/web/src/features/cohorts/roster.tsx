@@ -5,6 +5,7 @@ import {
 	projectTotals,
 	type RosterRow,
 	roster,
+	rosterSort,
 	staffList,
 	transferPreview,
 } from "@dexta/pkg-contracts";
@@ -23,7 +24,9 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { askDiscard } from "@/components/ui/discard";
 import {
 	DropdownMenu,
 	DropdownMenuContent,
@@ -31,12 +34,22 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
+import { ensureOk, type Issue, issue } from "@/lib/feedback";
 import { LearnerSupport } from "../assessments/track-report";
+import { FilterSheet } from "../filter-sheet";
 import { Directory } from "../identity/directory";
+import {
+	ActiveFilters,
+	Columns,
+	SortLabel,
+	useChoice,
+	useReturnScroll,
+} from "../list-tools";
 import { CursorPager, usePageSize } from "../pagination";
 import { address, type Role } from "../shell/navigation";
-import { Loading, Problem } from "../shell/states";
+import { Feedback, Loading, Problem, Success } from "../shell/states";
 import { ScopePicker } from "../shell/track-picker";
+import { EnrollmentPicker } from "./enrollment-picker";
 import { Evidence, useEvidence } from "./progress-evidence";
 import "../programs/catalogue.css";
 
@@ -51,9 +64,12 @@ export default function Roster({
 	mentor: boolean;
 	role: Role;
 }) {
-	const { t } = useTranslation("cohorts");
+	const { t } = useTranslation(["cohorts", "identity"]);
 	const [scopes, assign] = useState<Scopes>([]);
 	const hash = useLocation({ select: (l) => l.hash });
+	const [targetScope, setTargetScope] = useState("");
+	const [enrollmentNotice, notifyEnrollment] = useState("");
+
 	const [scope, choose] = useState(
 		() => new URLSearchParams(hash).get("scope") ?? "",
 	);
@@ -62,20 +78,38 @@ export default function Roster({
 			learner: id,
 			...(scope ? { scope } : {}),
 		}).toString();
-	const [quick, refine] = useState<
-		"allRows" | "delayed" | "blocked" | "awaiting"
-	>("allRows");
+	const groups = ["allRows", "delayed", "blocked", "awaiting"] as const;
+	const [quick, refine] = useChoice("attention", groups, "allRows");
+	const [sort, order] = useChoice("rosterSort", rosterSort.options, "name");
+	const [progressColumn, progressChoice] = useChoice(
+		"progress",
+		["show", "hide"] as const,
+		"show",
+	);
+	const [reviewColumn, reviewChoice] = useChoice(
+		"reviews",
+		["show", "hide"] as const,
+		"show",
+	);
+	const [marked, mark] = useState<string[]>([]);
 	const [loading, markLoading] = useState(true);
 	const [q, search] = useState("");
-	const [state, filter] = useState<RosterRow["state"]>();
+	const [status, filter] = useChoice(
+		"status",
+		["", ...enrollmentState.options] as const,
+		"",
+	);
+	const state = status || undefined;
 	const [size, resize] = usePageSize();
 	const [pages, move] = useState<string[]>([]);
 	const [data, show] = useState<ReturnType<typeof roster.parse>>();
-	const [error, fail] = useState(false);
+	const [error, fail] = useState<Issue>();
+	const [detailError, failDetail] = useState<Issue>();
 	const { t: s } = useTranslation("shell");
 
 	const follow = new URLSearchParams(hash).get("learner");
 	const detailed = new URLSearchParams(hash).get("view") === "progress";
+	useReturnScroll(!!follow);
 	const evidence = useEvidence(follow);
 	const [profile, inspect] = useState<RosterRow>();
 	const [counts, setCounts] = useState<{
@@ -128,6 +162,7 @@ export default function Roster({
 	const [support, openSupport] = useState<RosterRow>();
 	const supportScope = scopes.find((x) => x.id === support?.scope);
 	const navigate = useNavigate();
+
 	const [filters, toggleFilters] = useState(false);
 	const [phone, setPhone] = useState(
 		() => matchMedia("(max-width: 767px)").matches,
@@ -137,6 +172,7 @@ export default function Roster({
 		const resize = () => {
 			menu(undefined);
 			setPhone(media.matches);
+			toggleFilters(false);
 		};
 		media.addEventListener("change", resize);
 		return () => media.removeEventListener("change", resize);
@@ -209,6 +245,7 @@ export default function Roster({
 	}
 	const [invite, showInvite] = useState(false);
 	const [selected, select] = useState<RosterRow>();
+	const [dirtyEnrollment, dirty] = useState(false);
 	const [mode, open] = useState<Mode>();
 	const [version, bump] = useState(0);
 	const [saving, busy] = useState(false);
@@ -220,7 +257,13 @@ export default function Roster({
 		report(false);
 		try {
 			const result = await api.POST("/api/v1/enrollments/export", {
-				body: { scope, q, state },
+				body: {
+					scope,
+					q,
+					state,
+					ids: marked.length ? marked : undefined,
+					attention: quick === "allRows" ? undefined : quick,
+				},
 			});
 			if (!result.data) throw Error();
 			const link = document.createElement("a");
@@ -241,12 +284,19 @@ export default function Roster({
 	useEffect(() => {
 		const ctrl = new AbortController();
 		markLoading(true);
+		fail(undefined);
+		const signal = AbortSignal.any([ctrl.signal, AbortSignal.timeout(15000)]);
 		const timer = setTimeout(async () => {
 			try {
 				const [members, assignments] = await Promise.all([
 					api.GET("/api/v1/enrollments", {
 						params: {
 							query: {
+								sort,
+								workspace:
+									role === "admin" || role === "lead" || role === "mentor"
+										? role
+										: undefined,
 								q,
 								state,
 								attention: quick === "allRows" ? undefined : quick,
@@ -255,28 +305,34 @@ export default function Roster({
 								after,
 							},
 						},
-						signal: ctrl.signal,
+						signal,
 						cache: version ? "reload" : "no-store",
 					}),
-					api.GET("/api/v1/staff", { signal: ctrl.signal }),
+					api.GET("/api/v1/staff", { signal }),
 				]);
 				if (ctrl.signal.aborted) return;
+				ensureOk(members.response);
+				ensureOk(assignments.response);
 				assign(staffList.parse(assignments.data).scopes);
 				show(roster.parse(members.data));
 				markLoading(false);
-				fail(false);
-			} catch {
-				if (!ctrl.signal.aborted) fail(true);
+				fail(undefined);
+			} catch (e) {
+				if (!ctrl.signal.aborted) {
+					markLoading(false);
+					fail(issue(e));
+				}
 			}
 		}, 200);
 		return () => {
 			clearTimeout(timer);
 			ctrl.abort();
 		};
-	}, [q, scope, state, quick, size, after, version]);
+	}, [q, scope, state, quick, size, after, version, role, sort]);
 	useEffect(() => {
 		menu(undefined);
 		inspect(undefined);
+		failDetail(undefined);
 		if (!follow) return;
 		const ctrl = new AbortController();
 		api
@@ -287,13 +343,14 @@ export default function Roster({
 			})
 			.then((r) => {
 				if (!ctrl.signal.aborted) {
+					ensureOk(r.response);
 					const row = roster.parse(r.data).items[0];
 					if (!row) throw Error();
 					inspect(row);
 				}
 			})
-			.catch(() => {
-				if (!ctrl.signal.aborted) fail(true);
+			.catch((e) => {
+				if (!ctrl.signal.aborted) failDetail(issue(e));
 			});
 		return () => ctrl.abort();
 	}, [follow, version]);
@@ -325,41 +382,34 @@ export default function Roster({
 		select(undefined);
 	}
 	async function submit(form: FormData) {
-		if (!mode || saving || (mode === "transfer" && !plan)) return;
+		if (mode === "enroll" || !mode || saving || (mode === "transfer" && !plan))
+			return;
 		const reason = String(form.get("reason"));
 		const destination = form.get("destination")?.toString();
 		busy(true);
 		warn(false);
 		try {
 			const result =
-				mode === "enroll"
-					? await api.POST("/api/v1/enrollments", {
-							body: {
-								scope: String(form.get("scope")),
-								userId: String(form.get("userId")).trim(),
-								reason,
-							},
-						})
-					: selected &&
-						(await api.PATCH("/api/v1/enrollments/{id}", {
-							params: { path: { id: selected.id } },
-							body: {
-								reason,
-								action: mode,
-								revision: selected.revision,
-								credit:
-									mode === "transfer" && plan?.source && plan.target
-										? {
-												source: plan.source,
-												target: plan.target,
-												matches: Object.entries(mapping)
-													.filter(([, to]) => to)
-													.map(([from, to]) => ({ from, to })),
-											}
-										: undefined,
-								destination,
-							},
-						}));
+				selected &&
+				(await api.PATCH("/api/v1/enrollments/{id}", {
+					params: { path: { id: selected.id } },
+					body: {
+						reason,
+						action: mode,
+						revision: selected.revision,
+						credit:
+							mode === "transfer" && plan?.source && plan.target
+								? {
+										source: plan.source,
+										target: plan.target,
+										matches: Object.entries(mapping)
+											.filter(([, to]) => to)
+											.map(([from, to]) => ({ from, to })),
+									}
+								: undefined,
+						destination,
+					},
+				}));
 			if (!result?.data) throw Error();
 			close();
 			move([]);
@@ -375,11 +425,57 @@ export default function Roster({
 	const destinations = available.filter(
 		(s) => s.id !== selected?.scope && s.cohortId === owner?.cohortId,
 	);
-	if (error) return <Problem state="error" retry={() => bump((v) => v + 1)} />;
-	if (!data) return <Loading />;
+	const failure = detailError ?? error;
+	if (failure)
+		return <Feedback error={failure} retry={() => bump((v) => v + 1)} />;
+	if (!data) return <Loading layout="table" />;
 	if (follow && profile?.id !== follow) return <Loading />;
-	const groups = ["allRows", "delayed", "blocked", "awaiting"] as const;
 	const visible = data.items;
+	const selectable = !mentor && available.some((x) => x.id === scope);
+	const checked = visible.filter((row) => marked.includes(row.id)).length;
+	const remaining = visible.filter((row) => !marked.includes(row.id));
+	const resetPage = () => {
+		move([]);
+		mark([]);
+	};
+	const filtersApplied = Boolean(q || scope || state || quick !== "allRows");
+	const sortLabel = (field: "name" | "track" | "state", label: string) => (
+		<SortLabel
+			label={label}
+			direction={
+				sort === field ? "asc" : sort === `-${field}` ? "desc" : undefined
+			}
+			change={() => {
+				order(sort === field ? `-${field}` : field);
+				move([]);
+			}}
+		/>
+	);
+	const selectPage = (
+		<label className="mark-page">
+			<input
+				type="checkbox"
+				disabled={
+					loading ||
+					!visible.length ||
+					(checked !== visible.length && marked.length + remaining.length > 500)
+				}
+				ref={(node) => {
+					if (node)
+						node.indeterminate = checked > 0 && checked < visible.length;
+				}}
+				checked={!!visible.length && checked === visible.length}
+				onChange={(e) =>
+					mark(
+						e.target.checked
+							? [...marked, ...remaining.map((row) => row.id)]
+							: marked.filter((id) => !visible.some((row) => row.id === id)),
+					)
+				}
+			/>
+			{s("selectPage")}
+		</label>
+	);
 	const progress = profile?.summary;
 	const attention = !!(
 		progress?.blockers ||
@@ -643,7 +739,7 @@ export default function Roster({
 						value={scope}
 						choose={(id) => {
 							choose(id);
-							move([]);
+							resetPage();
 						}}
 					/>
 					<div className="cat-head roster-toolbar">
@@ -652,18 +748,7 @@ export default function Roster({
 							<h1>{s(mentor ? "myLearners" : "cohortRoster")}</h1>
 							<p>{t(mentor ? "assignedIntro" : "manageIntro")}</p>
 						</div>
-						{(mentor || phone) && (
-							<button
-								type="button"
-								aria-expanded={filters}
-								aria-controls="mentor-filters"
-								onClick={() => toggleFilters(!filters)}
-							>
-								{t("filters")}
-								{(q || scope || state || quick !== "allRows") &&
-									` (${visible.length})`}
-							</button>
-						)}
+
 						{!mentor && (
 							<button
 								className="action"
@@ -685,14 +770,26 @@ export default function Roster({
 							<button
 								type="button"
 								className="roster-enroll"
-								onClick={() => open("enroll")}
+								onClick={() => {
+									notifyEnrollment("");
+									setTargetScope(
+										available.find((x) => x.id === scope)?.id ??
+											(available.length === 1 ? available[0].id : ""),
+									);
+
+									open("enroll");
+								}}
 							>
 								<UserPlus size={16} />
 								{t("enroll")}
 							</button>
 						)}
 					</div>
-					<div id="mentor-filters" hidden={(mentor || phone) && !filters}>
+					{!mentor && !loading && available.length === 0 && (
+						<p className="panel">{t("needsCohort")}</p>
+					)}
+					{enrollmentNotice && <Success>{enrollmentNotice}</Success>}
+					<div id="mentor-filters" className="list-toolbar">
 						<div className="flow">
 							<div className="cat-head">
 								<input
@@ -703,198 +800,356 @@ export default function Roster({
 									value={q}
 									onChange={(e) => {
 										search(e.target.value);
-										move([]);
+										resetPage();
 									}}
 								/>
-								<select
-									aria-label={t("all")}
-									value={state ?? ""}
-									onChange={(e) => {
-										filter(enrollmentState.safeParse(e.target.value).data);
-										move([]);
-									}}
-								>
-									<option value="">{t("all")}</option>
-									{enrollmentState.options.map((s) => (
-										<option key={s} value={s}>
-											{t(s)}
-										</option>
-									))}
-								</select>
-							</div>
-							<div className="roster-groups">
-								{groups.map((key) => (
-									<button
-										type="button"
-										key={key}
-										aria-pressed={quick === key}
-										onClick={() => {
-											move([]);
-											refine(key);
+								{!phone && (
+									<select
+										aria-label={t("all")}
+										value={state ?? ""}
+										onChange={(e) => {
+											filter(
+												enrollmentState.safeParse(e.target.value).data ?? "",
+											);
+											resetPage();
 										}}
 									>
-										{t(key)}
-									</button>
-								))}
+										<option value="">{t("all")}</option>
+										{enrollmentState.options.map((s) => (
+											<option key={s} value={s}>
+												{t(s)}
+											</option>
+										))}
+									</select>
+								)}
 							</div>
-						</div>
-					</div>
-					{!mentor &&
-						(!phone || filters) &&
-						available.some((s) => s.id === scope) && (
-							<div className="cat-actions">
+							{mentor && !phone && (
 								<button
 									type="button"
-									disabled={saving}
-									onClick={() => void exportRoster()}
+									className="list-option"
+									aria-expanded={filters}
+									aria-controls="attention-tabs"
+									onClick={() => toggleFilters(!filters)}
 								>
-									{t("export")}
+									{t("filters")}
 								</button>
-								<small>{t("exportFields")}</small>
-								{downloadError && <p role="alert">{t("error")}</p>}
-							</div>
-						)}
+							)}
+							{phone ? (
+								<FilterSheet
+									apply={resetPage}
+									groups={[
+										{
+											label: t("filterByState"),
+											value: status,
+											options: (["", ...enrollmentState.options] as const).map(
+												(value) => ({ value, label: t(value || "all") }),
+											),
+											change: (value) =>
+												filter(enrollmentState.safeParse(value).data ?? ""),
+										},
+										{
+											label: t("filterByProgress"),
+											value: quick,
+											options: groups.map((value) => ({
+												value,
+												label: t(value),
+											})),
+											change: (value) =>
+												refine(
+													groups.find((key) => key === value) ?? "allRows",
+												),
+										},
+									]}
+								/>
+							) : (
+								<div hidden={mentor && !filters} id="attention-tabs">
+									<div className="roster-groups">
+										{groups.map((key) => (
+											<button
+												type="button"
+												key={key}
+												aria-pressed={quick === key}
+												onClick={() => {
+													resetPage();
+													refine(key);
+												}}
+											>
+												{t(key)}
+											</button>
+										))}
+									</div>
+								</div>
+							)}
+						</div>
+					</div>
+					<ActiveFilters
+						items={[
+							q && {
+								id: "query",
+								label: q,
+								remove: () => {
+									search("");
+									resetPage();
+								},
+							},
+							state && {
+								label: t(state),
+								remove: () => {
+									filter("");
+									resetPage();
+								},
+							},
+							scope && {
+								label: scopes.find((x) => x.id === scope)?.name ?? t("scope"),
+								remove: () => {
+									choose("");
+									resetPage();
+								},
+							},
+							quick !== "allRows" && {
+								label: t(quick),
+								remove: () => {
+									refine("allRows");
+									resetPage();
+								},
+							},
+						]}
+					>
+						<select
+							className="sort-mobile"
+							aria-label={s("sortRecords")}
+							value={sort}
+							onChange={(e) => {
+								order(rosterSort.parse(e.target.value));
+								move([]);
+							}}
+						>
+							{rosterSort.options.map((key, i) => (
+								<option key={key} value={key}>
+									{s(
+										(
+											[
+												"nameUp",
+												"nameDown",
+												"trackUp",
+												"trackDown",
+												"stateUp",
+												"stateDown",
+											] as const
+										)[i],
+									)}
+								</option>
+							))}
+						</select>
+						<Columns
+							options={[
+								{
+									label: t("completionRate"),
+									visible: progressColumn === "show",
+									toggle: () =>
+										progressChoice(progressColumn === "show" ? "hide" : "show"),
+								},
+								...(mentor
+									? []
+									: [
+											{
+												label: t("checksDue"),
+												visible: reviewColumn === "show",
+												toggle: () =>
+													reviewChoice(
+														reviewColumn === "show" ? "hide" : "show",
+													),
+											},
+										]),
+							]}
+						/>
+					</ActiveFilters>
+					{selectable && (
+						<div className="list-selection">
+							{selectPage}
+							{marked.length > 0 && (
+								<>
+									<strong aria-live="polite">
+										{s("selectedRows", { count: marked.length })}
+									</strong>
+									<button type="button" onClick={() => mark([])}>
+										{s("clearSelection")}
+									</button>
+								</>
+							)}
+							{marked.length + remaining.length > 500 && (
+								<small>{s("selectionMax")}</small>
+							)}
+							<button
+								className="staff-action"
+								type="button"
+								disabled={saving || loading || !visible.length}
+								onClick={() => void exportRoster()}
+							>
+								{marked.length ? s("exportSelected") : t("export")}
+							</button>
+							<small>{t("exportFields")}</small>
+							{downloadError && <p role="alert">{t("error")}</p>}
+						</div>
+					)}
 					{!!version && <p role="status">{t("changeSaved")}</p>}
 					{loading && <p role="status">{t("refreshing")}</p>}
-					{(mentor
-						? Array.from(new Set(visible.map((row) => row.track)))
-						: [""]
-					).map((track) => (
-						<section key={track} className="flow">
-							{mentor && <h2>{track}</h2>}
-							<div className="cat-list roster-sheet" aria-busy={loading}>
-								<div className="roster-line roster-labels">
-									<span>{t("student")}</span>
-									{!mentor && <span>{s("track")}</span>}
-									<span>{t("completionRate")}</span>
-									{!mentor && (
-										<span className="roster-score">{t("checksDue")}</span>
+					<div
+						className="cat-list roster-sheet"
+						data-pick={selectable}
+						data-progress={progressColumn}
+						data-reviews={reviewColumn}
+						aria-busy={loading}
+					>
+						<div className="roster-line roster-labels">
+							{sortLabel("name", t("student"))}
+							{sortLabel("track", s("track"))}
+							<span className="roster-meter">{t("completionRate")}</span>
+							{!mentor && (
+								<span className="roster-score">{t("checksDue")}</span>
+							)}
+							{sortLabel("state", t("standing"))}
+						</div>
+						{visible.map((row) => {
+							const summary = row.summary;
+							const percent = summary?.total
+								? Math.round((100 * summary.completed) / summary.total)
+								: null;
+							return (
+								<div
+									key={row.id}
+									className="roster-wrap"
+									data-checked={marked.includes(row.id)}
+								>
+									{selectable && (
+										<label className="mark-row">
+											<input
+												type="checkbox"
+												aria-label={s("selectRow", { name: row.name })}
+												checked={marked.includes(row.id)}
+												disabled={
+													loading ||
+													(!marked.includes(row.id) && marked.length >= 500)
+												}
+												onChange={(e) =>
+													mark(
+														e.target.checked
+															? [...marked, row.id]
+															: marked.filter((id) => id !== row.id),
+													)
+												}
+											/>
+										</label>
 									)}
-									<span>{t("standing")}</span>
+									<button
+										type="button"
+										className="roster-line"
+										disabled={loading}
+										onClick={() =>
+											mentor
+												? void navigate({
+														to: ".",
+														hash: profileHash(row.id),
+													})
+												: select(row)
+										}
+									>
+										<span className="roster-person">
+											<span className="desk-avatar">
+												{row.name
+													.split(/\s+/)
+													.slice(0, 2)
+													.map((n) => n.charAt(0))
+													.join("")}
+											</span>
+											<strong>{row.name}</strong>
+										</span>
+										<span className="roster-track">
+											{row.track}
+											<small>{row.cohort}</small>
+										</span>
+										<span className="roster-meter">
+											{percent === null ? (
+												t("na")
+											) : (
+												<>
+													<progress
+														aria-label={t("requiredLessons")}
+														value={summary?.completed}
+														max={summary?.total}
+													/>
+													<strong>{percent}%</strong>
+												</>
+											)}
+										</span>
+										{!mentor && (
+											<span className="roster-score" title={t("pendingReview")}>
+												{summary?.pendingReview ?? t("na")}
+											</span>
+										)}
+										<span
+											className="roster-status"
+											data-state={
+												row.state === "active" &&
+												(summary?.overdue || summary?.blockers)
+													? "attention"
+													: row.state
+											}
+										>
+											<span className="cat-tag">
+												{row.state === "active" &&
+												(summary?.overdue || summary?.blockers)
+													? s("needsHelp")
+													: t(row.state)}
+											</span>
+											{!!summary?.blockers && (
+												<small>
+													{t("blocked")} · {summary.blockers}
+												</small>
+											)}
+											{!!summary?.overdue && (
+												<small>
+													{t("overdue")} · {summary.overdue}
+												</small>
+											)}
+										</span>
+									</button>
+									{phone ? (
+										<button
+											type="button"
+											className="row-options"
+											aria-label={t("actionsFor", { name: row.name })}
+											disabled={loading}
+											onClick={() => menu(row)}
+										>
+											<Ellipsis size={18} />
+										</button>
+									) : (
+										<DropdownMenu>
+											<DropdownMenuTrigger
+												className="row-options"
+												aria-label={t("actionsFor", { name: row.name })}
+												disabled={loading}
+											>
+												<Ellipsis size={18} />
+											</DropdownMenuTrigger>
+											<DropdownMenuContent align="end" className="learner-menu">
+												<small>{row.name}</small>
+												{choices(row)}
+											</DropdownMenuContent>
+										</DropdownMenu>
+									)}
 								</div>
-								{visible
-									.filter((row) => !mentor || row.track === track)
-									.map((row) => {
-										const summary = row.summary;
-										const percent = summary?.total
-											? Math.round((100 * summary.completed) / summary.total)
-											: null;
-										return (
-											<div key={row.id} className="roster-wrap">
-												<button
-													type="button"
-													className="roster-line"
-													disabled={loading}
-													onClick={() =>
-														mentor
-															? void navigate({
-																	to: ".",
-																	hash: profileHash(row.id),
-																})
-															: select(row)
-													}
-												>
-													<span className="roster-person">
-														<span className="desk-avatar">
-															{row.name
-																.split(/\s+/)
-																.slice(0, 2)
-																.map((n) => n.charAt(0))
-																.join("")}
-														</span>
-														<strong>{row.name}</strong>
-													</span>
-													{!mentor && (
-														<span className="roster-track">
-															{row.track}
-															<small>{row.cohort}</small>
-														</span>
-													)}
-													<span className="roster-meter">
-														{percent === null ? (
-															t("na")
-														) : (
-															<>
-																<progress
-																	aria-label={t("requiredLessons")}
-																	value={summary?.completed}
-																	max={summary?.total}
-																/>
-																<strong>{percent}%</strong>
-															</>
-														)}
-													</span>
-													{!mentor && (
-														<span
-															className="roster-score"
-															title={t("pendingReview")}
-														>
-															{summary?.pendingReview ?? t("na")}
-														</span>
-													)}
-													<span
-														className="roster-status"
-														data-state={
-															row.state === "active" &&
-															(summary?.overdue || summary?.blockers)
-																? "attention"
-																: row.state
-														}
-													>
-														<span className="cat-tag">
-															{row.state === "active" &&
-															(summary?.overdue || summary?.blockers)
-																? s("needsHelp")
-																: t(row.state)}
-														</span>
-														{!!summary?.blockers && (
-															<small>
-																{t("blocked")} · {summary.blockers}
-															</small>
-														)}
-														{!!summary?.overdue && (
-															<small>
-																{t("overdue")} · {summary.overdue}
-															</small>
-														)}
-													</span>
-												</button>
-												{phone ? (
-													<button
-														type="button"
-														className="row-options"
-														aria-label={t("actionsFor", { name: row.name })}
-														disabled={loading}
-														onClick={() => menu(row)}
-													>
-														<Ellipsis size={18} />
-													</button>
-												) : (
-													<DropdownMenu>
-														<DropdownMenuTrigger
-															className="row-options"
-															aria-label={t("actionsFor", { name: row.name })}
-															disabled={loading}
-														>
-															<Ellipsis size={18} />
-														</DropdownMenuTrigger>
-														<DropdownMenuContent
-															align="end"
-															className="learner-menu"
-														>
-															<small>{row.name}</small>
-															{choices(row)}
-														</DropdownMenuContent>
-													</DropdownMenu>
-												)}
-											</div>
-										);
-									})}
-							</div>
-						</section>
-					))}
-					{!visible.length && <p className="cat-empty">{t("noStudents")}</p>}
+							);
+						})}
+					</div>
+					{!visible.length && !loading && (
+						<p className="cat-empty">
+							{filtersApplied ? s("noFiltered") : t("noStudents")}
+						</p>
+					)}
 					<CursorPager
+						busy={loading}
 						history={pages}
 						move={move}
 						size={size}
@@ -934,11 +1189,12 @@ export default function Roster({
 			{(selected || mode) && (
 				<Dialog
 					open
-					onOpenChange={(v) => {
-						if (!v && !saving) close();
+					onOpenChange={async (v) => {
+						if (!v && !saving && (!dirtyEnrollment || (await askDiscard())))
+							close();
 					}}
 				>
-					<DialogContent>
+					<DialogContent mobileEditor={mode === "enroll"}>
 						<DialogTitle>{mode ? t(mode) : selected?.name}</DialogTitle>
 						{selected && (
 							<p>
@@ -980,7 +1236,24 @@ export default function Roster({
 								)}
 							</>
 						)}
-						{mode && (
+						{mode === "enroll" && (
+							<EnrollmentPicker
+								dirty={dirty}
+								scopes={available}
+								initial={targetScope}
+								admin={role === "admin"}
+								busy={busy}
+								saving={saving}
+								onSaved={(id, notice) => {
+									notifyEnrollment(notice);
+									choose(id);
+									move([]);
+									close();
+									bump((v) => v + 1);
+								}}
+							/>
+						)}
+						{mode && mode !== "enroll" && (
 							<form
 								className="flow"
 								onSubmit={(e) => {
@@ -988,42 +1261,21 @@ export default function Roster({
 									void submit(new FormData(e.currentTarget));
 								}}
 							>
-								{mode === "enroll" && (
-									<>
-										<label>
-											{t("studentId")}
-											<input required name="userId" maxLength={36} />
-										</label>
-										<label>
-											{t("scope")}
-											<select required name="scope" defaultValue={scope}>
-												<option value="">{t("select")}</option>
-												{available.map((s) => (
-													<option value={s.id} key={s.id}>
-														{s.name}
-													</option>
-												))}
-											</select>
-										</label>
-									</>
-								)}
 								{mode === "transfer" && (
-									<label>
-										{t("destination")}
-										<select
-											required
-											name="destination"
-											disabled={saving}
-											onChange={(e) => void review(e.target.value)}
-										>
-											<option value="">{t("select")}</option>
-											{destinations.map((s) => (
-												<option value={s.id} key={s.id}>
-													{s.name}
-												</option>
-											))}
-										</select>
-									</label>
+									<ChoiceField
+										label={t("destination")}
+										required
+										name="destination"
+										disabled={saving}
+										onChange={(e) => void review(e.target.value)}
+									>
+										<option value="">{t("select")}</option>
+										{destinations.map((s) => (
+											<option value={s.id} key={s.id}>
+												{s.name}
+											</option>
+										))}
+									</ChoiceField>
 								)}
 								{mode === "transfer" && plan?.required && (
 									<fieldset className="flow">
@@ -1033,32 +1285,30 @@ export default function Roster({
 											<div key={l.id} className="panel flow">
 												<strong>{l.title}</strong>
 												<small>{l.objectives}</small>
-												<label>
-													{t("equivalent")}
-													<select
-														value={mapping[l.id] ?? "pending"}
-														onChange={(e) =>
-															match({ ...mapping, [l.id]: e.target.value })
-														}
-													>
-														<option disabled value="pending">
-															{t("select")}
+												<ChoiceField
+													label={t("equivalent")}
+													value={mapping[l.id] ?? "pending"}
+													onChange={(e) =>
+														match({ ...mapping, [l.id]: e.target.value })
+													}
+												>
+													<option disabled value="pending">
+														{t("select")}
+													</option>
+													<option value="">{t("unmatched")}</option>
+													{plan.lessons.map((dest) => (
+														<option
+															value={dest.id}
+															key={dest.id}
+															disabled={
+																dest.id !== mapping[l.id] &&
+																Object.values(mapping).includes(dest.id)
+															}
+														>
+															{dest.title}
 														</option>
-														<option value="">{t("unmatched")}</option>
-														{plan.lessons.map((dest) => (
-															<option
-																value={dest.id}
-																key={dest.id}
-																disabled={
-																	dest.id !== mapping[l.id] &&
-																	Object.values(mapping).includes(dest.id)
-																}
-															>
-																{dest.title}
-															</option>
-														))}
-													</select>
-												</label>
+													))}
+												</ChoiceField>
 												<small>
 													{
 														plan.lessons.find((d) => d.id === mapping[l.id])

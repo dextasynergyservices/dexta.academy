@@ -5,7 +5,7 @@ import {
 	type SyncEntry,
 	syncBatch,
 } from "@dexta/pkg-contracts";
-import { useNavigate } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { askDiscard } from "@/components/ui/discard";
@@ -13,13 +13,13 @@ import { api } from "@/lib/api";
 import { reconcileProgress, reflections } from "@/lib/drafts";
 import { MyProfile } from "../assessments/profiles";
 import { Loading, Problem } from "../shell/states";
+import { TrackPicker } from "../shell/track-picker";
 import Teams from "../teams/workspace";
 import { wat } from "./calendar";
 import { LessonSession } from "./lesson";
 import Challenges from "./projects";
 import { rememberLesson, resumeLesson } from "./resume";
 import { Study } from "./study";
-import { TrackPicker } from "../shell/track-picker";
 import "../programs/catalogue.css";
 import "./learning.css";
 
@@ -71,7 +71,14 @@ export default function Learning({
 	}, []);
 	const [invalidated, flag] = useState(false);
 	const [paths, list] = useState<Paths>();
+	const changeTrack = useNavigate();
+	const hashTarget = useLocation({ select: (l) => l.hash });
+	const requestedEnrollment = new URLSearchParams(hashTarget).get("enrollment");
 	const [enrollment, choose] = useState("");
+	useEffect(() => {
+		if (requestedEnrollment && paths?.some((p) => p.id === requestedEnrollment))
+			choose(requestedEnrollment);
+	}, [requestedEnrollment, paths]);
 	const [error, fail] = useState(false);
 	const [refresh, bump] = useState(0);
 	const refreshPaths = useCallback(() => bump((v) => v + 1), []);
@@ -114,6 +121,14 @@ export default function Learning({
 		);
 	if (!paths) return <Loading />;
 	const current = paths.find((p) => p.id === enrollment);
+	if (
+		requestedEnrollment &&
+		requestedEnrollment !== enrollment &&
+		paths.some((p) => p.id === requestedEnrollment)
+	)
+		return <Loading />;
+	if (requestedEnrollment && !paths.some((p) => p.id === requestedEnrollment))
+		return <p role="alert">{t("nothing")}</p>;
 	if (!current)
 		return (
 			<section className="panel flow">
@@ -133,11 +148,7 @@ export default function Learning({
 			current={current}
 			online={connected}
 			choose={(id) => {
-				history.replaceState(
-					history.state,
-					"",
-					location.pathname + location.search,
-				);
+				void changeTrack({ to: ".", hash: "", replace: true });
 				try {
 					sessionStorage.setItem(`path:${account}`, id);
 				} catch {}
@@ -155,11 +166,7 @@ export default function Learning({
 				<Teams
 					key={current.id}
 					enrollment={current.id}
-					initial={
-						location.hash.startsWith("#team=")
-							? location.hash.slice(6)
-							: undefined
-					}
+					initial={new URLSearchParams(hashTarget).get("team") ?? undefined}
 				/>
 			</section>
 		);
@@ -235,7 +242,15 @@ function Reader({
 	const { t: copy } = useTranslation("content");
 	const [data, show] = useState<Pathway>();
 	const navigate = useNavigate();
-	const [requested, chooseLesson] = useState(() => location.hash.slice(1));
+	const hash = useLocation({
+		select: (l) =>
+			l.hash.startsWith("enrollment=") ||
+			["notifications", "notification-centre"].includes(l.hash)
+				? ""
+				: l.hash.split("&")[0],
+	});
+	const [requested, chooseLesson] = useState(hash);
+	useEffect(() => chooseLesson(hash), [hash]);
 	function select(id: string) {
 		if (
 			home &&
@@ -256,7 +271,7 @@ function Reader({
 		window.scrollTo(0, 0);
 	}
 	useEffect(() => {
-		const change = () => chooseLesson(location.hash.slice(1));
+		const change = () => chooseLesson(location.hash.slice(1).split("&")[0]);
 		window.addEventListener("hashchange", change);
 		return () => window.removeEventListener("hashchange", change);
 	}, []);

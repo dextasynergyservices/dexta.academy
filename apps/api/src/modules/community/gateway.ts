@@ -175,6 +175,11 @@ export class ChatGateway {
 			if (ws !== except && peer.room === message.channelId)
 				void this.check(ws, peer, message);
 	}
+	reactions(message: ChatMessage) {
+		for (const [ws, peer] of this.peers)
+			if (peer.room === message.channelId)
+				void this.check(ws, peer, message, true);
+	}
 	revalidate() {
 		for (const [ws, peer] of this.peers)
 			if (peer.room) void this.check(ws, peer);
@@ -182,13 +187,29 @@ export class ChatGateway {
 	invalidate(id: string) {
 		for (const [ws, p] of this.peers) if (p.room === id) ws.close(4010);
 	}
-	private async check(ws: WebSocket, peer: Peer, message?: ChatMessage) {
+	private async check(
+		ws: WebSocket,
+		peer: Peer,
+		message?: ChatMessage,
+		countsOnly = false,
+	) {
 		const channelId = peer.room;
 		if (!channelId) return;
 		try {
 			await this.messages.subscribe(peer.req, channelId);
 			if (peer.room === channelId && message)
-				send(ws, { v: 1, event: "message.created", message, channelId });
+				send(
+					ws,
+					countsOnly
+						? {
+								v: 1,
+								event: "reactions.changed",
+								channelId,
+								messageId: message.id,
+								reactions: message.reactions ?? [],
+							}
+						: { v: 1, event: "message.created", message, channelId },
+				);
 		} catch (e) {
 			if (peer.room === channelId)
 				ws.close(

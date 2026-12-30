@@ -4,6 +4,7 @@ import { BookOpen, Briefcase, Clock3, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
+import { issue } from "@/lib/feedback";
 import { address, pages, type Role } from "../shell/navigation";
 import { Preferences } from "../shell/preferences";
 import { auth, checked, type Member } from "./client";
@@ -141,7 +142,7 @@ export function ProfileSettings({
 				onClick={() =>
 					auth("revoke-other-sessions")
 						.then(() => set(m("success")))
-						.catch(() => set(m("failure")))
+						.catch((e) => set(common(issue(e, true))))
 				}
 			>
 				{m("revoke")}
@@ -180,8 +181,8 @@ export function ProfileSettings({
 					);
 					window.dispatchEvent(new Event("academy-session"));
 					set(m("success"));
-				} catch {
-					set(m("failure"));
+				} catch (e) {
+					set(common(issue(e, true)));
 				} finally {
 					wait(false);
 				}

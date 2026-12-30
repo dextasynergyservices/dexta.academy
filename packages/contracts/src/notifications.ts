@@ -22,17 +22,39 @@ export const alertPreferences = z.strictObject({
 	digest: z.boolean(),
 });
 export const inboxQuery = z.strictObject({
+	kind: alertKind.optional(),
 	size: pageSize.optional(),
 	before: id.optional(),
 	filter: z.enum(["all", "unread"]).optional(),
 });
+const alertRole = z.enum(["learner", "mentor", "lead"]);
+const alertPage = z.enum([
+	"community",
+	"learn",
+	"projects",
+	"profile",
+	"teams",
+	"home",
+]);
+const badges = z
+	.array(
+		z.strictObject({
+			role: alertRole,
+			page: alertPage,
+			count: z.number().int().positive(),
+		}),
+	)
+	.optional();
 export const inboxItem = z.strictObject({
 	id,
 	kind: alertKind,
+	group: id.optional(),
+	page: alertPage.optional(),
 	created: z.iso.datetime(),
 	read: z.boolean(),
 });
 export const inboxPage = z.strictObject({
+	badges,
 	deliveryFailed: z.boolean().optional(),
 	items: z.array(inboxItem),
 	next: id.nullable(),
@@ -44,8 +66,13 @@ export const readAlerts = z.union([
 	z.strictObject({ through: id }),
 ]);
 export const alertLink = z.strictObject({
-	role: z.enum(["learner", "mentor", "lead"]),
-	page: z.enum(["community", "learn", "projects", "profile", "teams"]),
+	role: alertRole,
+	enrollment: id.optional(),
+	record: id.optional(),
+	target: z
+		.enum(["team", "project", "test", "lesson", "workshop", "message", "post"])
+		.optional(),
+	page: alertPage,
 	room: channelId.nullable(),
 });
 export const alertEvent = z.strictObject({
@@ -57,6 +84,7 @@ export const alertEvent = z.strictObject({
 	]),
 });
 export const alertCount = z.strictObject({
+	badges,
 	unread: z.number().int().nonnegative(),
 });
 export type AlertPreferences = z.infer<typeof alertPreferences>;

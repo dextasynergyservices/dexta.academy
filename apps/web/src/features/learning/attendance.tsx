@@ -7,6 +7,7 @@ import {
 } from "@dexta/pkg-contracts";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { CursorPager, usePageSize } from "../pagination";
 
 export { AttendanceHistory } from "./learner-attendance";
@@ -245,21 +246,22 @@ function Followup({
 						defaultValue={current.summary}
 					/>
 				</label>
-				<label>
-					{t("followTask")}
-					<select name="assignment" defaultValue={current.assignment ?? ""}>
-						<option value="">{t("followNone")}</option>
-						{current.assignment &&
-							!data.assignments.some((x) => x.id === current.assignment) && (
-								<option value={current.assignment}>{t("previousTask")}</option>
-							)}
-						{data.assignments.map((x) => (
-							<option value={x.id} key={x.id}>
-								{x.title}
-							</option>
-						))}
-					</select>
-				</label>
+				<ChoiceField
+					label={t("followTask")}
+					name="assignment"
+					defaultValue={current.assignment ?? ""}
+				>
+					<option value="">{t("followNone")}</option>
+					{current.assignment &&
+						!data.assignments.some((x) => x.id === current.assignment) && (
+							<option value={current.assignment}>{t("previousTask")}</option>
+						)}
+					{data.assignments.map((x) => (
+						<option value={x.id} key={x.id}>
+							{x.title}
+						</option>
+					))}
+				</ChoiceField>
 				{!data.assignments.length && !current.assignment && (
 					<small>{t("noAvailableWork")}</small>
 				)}

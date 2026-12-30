@@ -8,11 +8,16 @@ import {
 } from "@dexta/pkg-contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, FileText } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { ensureOk, type Issue, issue } from "@/lib/feedback";
+import { useReturnScroll } from "../list-tools";
 import { CursorPager, usePageSize } from "../pagination";
+import { useWorkCount } from "../shell/groups";
+import { Feedback, Placeholder } from "../shell/states";
 
 import { Catalogue } from "./builder";
 import { Scope } from "./common";
@@ -78,34 +83,42 @@ function Queue({
 		after = history.at(-1);
 	const [data, list] = useState<ReturnType<typeof reviewQueue.parse>>();
 	const [item, open] = useState<Review>();
+	const [savedDraft, saved] = useState(false);
+	useReturnScroll(!!item);
 	const view = useQueueView(data?.rows ?? [], () => move([]));
 	const { q, order } = view;
 	const [tick, bump] = useState(0);
-	const [error, fail] = useState(false);
+	const [error, fail] = useState<Issue>();
+	useWorkCount(error || compact || q ? undefined : data?.pending);
 	useEffect(() => {
 		let live = true;
 		if (!q) list(undefined);
-		fail(false);
+		fail(undefined);
 		api
 			.POST("/api/v1/reviews/queue", {
 				body: { scope: s.scope, filter, page, after, size, q, order },
+				signal: AbortSignal.timeout(15000),
 				cache: tick ? "reload" : "no-store",
 			})
 			.then((r) => {
+				ensureOk(r.response);
 				if (live) list(reviewQueue.parse(r.data));
 			})
-			.catch(() => {
-				if (live) fail(true);
+			.catch((e) => {
+				if (live) fail(issue(e));
 			});
 		return () => {
 			live = false;
 		};
 	}, [s.scope, page, after, size, q, order, filter, tick]);
+	const [loadError, report] = useState<Issue>();
+	const [retryCount, retryEvidence] = useState(0);
 	const requested = deepLink ? params.get("attempt") : null;
 	const [target, select] = useState<string | null>(
 		requested && /^[a-f0-9-]{36}$/i.test(requested) ? requested : null,
 	);
 	useEffect(() => {
+		report(undefined);
 		if (!target) return;
 		let live = true;
 		async function inspect(id: string) {
@@ -113,24 +126,23 @@ function Queue({
 				const r = await api.POST("/api/v1/reviews/{id}/evidence", {
 					params: { path: { id } },
 					body: { id: s.scope },
-					cache: "no-store",
+					signal: AbortSignal.timeout(15000),
+					cache: retryCount ? "reload" : "no-store",
 				});
 				if (!live) return;
+				ensureOk(r.response);
 				open(evidence.parse(r.data));
-				fail(false);
+				fail(undefined);
 				window.scrollTo({ top: 0 });
-			} catch {
-				if (live) {
-					fail(true);
-					select(null);
-				}
+			} catch (e) {
+				if (live) report(issue(e));
 			}
 		}
 		void inspect(target);
 		return () => {
 			live = false;
 		};
-	}, [target, s.scope]);
+	}, [target, s.scope, retryCount]);
 	const refresh = () => {
 		if (deepLink && params.has("attempt"))
 			void navigate({ hash: `scope=${s.scope}`, replace: true });
@@ -139,14 +151,57 @@ function Queue({
 		bump((n) => n + 1);
 	};
 	if (target && !item)
-		return (
-			<div role="status" className="panel skeleton">
-				{t("loading")}
+		return loadError ? (
+			<div className="flow">
+				<button type="button" className="quiet" onClick={refresh}>
+					<ArrowLeft size={16} />
+					{t("queue")}
+				</button>
+				<Feedback error={loadError} retry={() => retryEvidence((n) => n + 1)} />
 			</div>
+		) : (
+			<Placeholder layout="form" />
 		);
-	if (item) return <Editor item={item} s={s} back={refresh} />;
+	if (item) {
+		const candidates =
+			data?.rows.filter((r) => !r.reviewed && r.id !== item.id) ?? [];
+		const next =
+			candidates.find(
+				(r) =>
+					data &&
+					data.rows.indexOf(r) >
+						data.rows.findIndex((row) => row.id === item.id),
+			) ?? candidates[0];
+		return (
+			<Editor
+				key={item.id}
+				item={item}
+				s={s}
+				back={refresh}
+				onSaved={() => {
+					saved(true);
+					refresh();
+				}}
+				next={
+					next
+						? () => {
+								open(undefined);
+								select(next.id);
+								if (deepLink)
+									void navigate({
+										hash: `scope=${s.scope}&attempt=${next.id}`,
+										replace: true,
+									});
+							}
+						: undefined
+				}
+			/>
+		);
+	}
+
 	return (
 		<>
+			{savedDraft && <p role="status">{t("draftConfirmed")}</p>}
 			{compact && !evaluator && <h2>{t("queue")}</h2>}
 			{!compact && (
 				<QueueHeader
@@ -158,12 +213,8 @@ function Queue({
 					}}
 				/>
 			)}
-			{error && (
-				<button type="button" onClick={refresh}>
-					{t("retry")}
-				</button>
-			)}
-			{!data && !error && <p>{t("loading")}</p>}
+			{error && <Feedback error={error} retry={refresh} />}
+			{!data && !error && <Placeholder layout="table" />}
 			{data && (
 				<>
 					{evaluator &&
@@ -218,38 +269,36 @@ function Queue({
 								{!compact && !x.assignee && !!data.staff.length && (
 									<details className="assign-review">
 										<summary>{t("assign")}</summary>
-										<label>
-											{t("assign")}
-											<select
-												value=""
-												onChange={async (e) => {
-													try {
-														const r = await api.POST(
-															"/api/v1/reviews/{id}/assign",
-															{
-																params: { path: { id: x.id } },
-																body: {
-																	scope: s.scope,
-																	revision: x.revision,
-																	assignee: e.target.value,
-																},
+										<ChoiceField
+											label={t("assign")}
+											value=""
+											onChange={async (e) => {
+												try {
+													const r = await api.POST(
+														"/api/v1/reviews/{id}/assign",
+														{
+															params: { path: { id: x.id } },
+															body: {
+																scope: s.scope,
+																revision: x.revision,
+																assignee: e.target.value,
 															},
-														);
-														if (!r.data) throw Error();
-														refresh();
-													} catch {
-														fail(true);
-													}
-												}}
-											>
-												<option value="">—</option>
-												{data.staff.map((u) => (
-													<option key={u.id} value={u.id}>
-														{u.name}
-													</option>
-												))}
-											</select>
-										</label>
+														},
+													);
+													ensureOk(r.response);
+													refresh();
+												} catch (e) {
+													fail(issue(e, true));
+												}
+											}}
+										>
+											<option value="">—</option>
+											{data.staff.map((u) => (
+												<option key={u.id} value={u.id}>
+													{u.name}
+												</option>
+											))}
+										</ChoiceField>
 									</details>
 								)}
 							</div>
@@ -300,12 +349,18 @@ function Editor({
 	item: x,
 	s,
 	back,
+	next,
+	onSaved,
 }: {
 	item: Review;
+	next: (() => void) | undefined;
+	onSaved: () => void;
 	s: AcademicScope;
 	back: () => void;
 }) {
 	const { t } = useTranslation("assessments");
+	const [panel, setPanel] = useState<"proof" | "scoring">("proof");
+	const [dirty, change] = useState(false);
 	const manual = x.questions.filter((q) => !objective(q));
 	const [marks, mark] = useState(
 		x.draft?.marks.length
@@ -323,9 +378,12 @@ function Editor({
 	const [reason, set] = useState(
 		x.draft?.reason ?? x.recommendation?.reason ?? "",
 	);
-	const [error, fail] = useState(false);
+	const [error, fail] = useState<Issue>();
+	const lock = useRef(false);
 	const [busy, wait] = useState(false);
 	const [dialog, show] = useState<"publish" | "proof">();
+	const levels = marks.flatMap((m) => m.levels);
+	const marked = levels.filter((n) => n >= 0).length;
 	const proof = (
 		<div className="flow">
 			{x.questions.map((q) => (
@@ -349,6 +407,9 @@ function Editor({
 		</div>
 	);
 	async function save(action: Evaluation["action"]) {
+		if (lock.current) return;
+		lock.current = true;
+		fail(undefined);
 		wait(true);
 		show(undefined);
 		try {
@@ -363,21 +424,34 @@ function Editor({
 					marks,
 				},
 			});
+			ensureOk(r.response);
 			if (!r.data) throw Error();
-			back();
-		} catch {
-			fail(true);
+			if (action === "save") onSaved();
+			else back();
+		} catch (e) {
+			fail(issue(e, true));
 		} finally {
+			lock.current = false;
 			wait(false);
 		}
 	}
 	return (
 		<>
 			<div className="tools">
-				<button type="button" className="quiet" onClick={back}>
+				<button type="button" disabled={busy} className="quiet" onClick={back}>
 					<ArrowLeft size={16} />
 					{t("queue")}
 				</button>
+				{next && (
+					<button
+						className="staff-action"
+						disabled={busy || dirty}
+						type="button"
+						onClick={next}
+					>
+						{t("nextReview")} →
+					</button>
+				)}
 			</div>
 			<div className="between">
 				<h1>{t("evaluate")}</h1>
@@ -388,7 +462,19 @@ function Editor({
 			<p>
 				{x.name} · {x.title}
 			</p>
-			<div className="columns evaluation-columns">
+			<div className="review-switch">
+				{(["proof", "scoring"] as const).map((k) => (
+					<button
+						type="button"
+						aria-pressed={panel === k}
+						onClick={() => setPanel(k)}
+						key={k}
+					>
+						{t(k)}
+					</button>
+				))}
+			</div>
+			<div className="columns evaluation-columns" data-panel={panel}>
 				<section className="flow">
 					<h2>{t("proof")}</h2>
 					<article className="panel flow">
@@ -401,6 +487,7 @@ function Editor({
 						</button>
 					</article>
 					<h3>{t("history")}</h3>
+					{!!x.previousAttempts?.length && <small>{t("historyNote")}</small>}
 					{x.previousAttempts?.map((h) => (
 						<article className="panel flow" key={h.sequence}>
 							<strong>
@@ -428,14 +515,45 @@ function Editor({
 						</p>
 					))}
 				</section>
-				<section className="flow">
+				<section className="flow" onChangeCapture={() => change(true)}>
 					<h2>{t("scoring")}</h2>
+					<div className="panel score-guide">
+						<div className="between">
+							<strong>{t("scoreGuide")}</strong>
+							<small role="status">
+								{busy
+									? t("saveProgress")
+									: dirty
+										? t("draftChanged")
+										: x.draft
+											? t("draftConfirmed")
+											: ""}
+							</small>
+						</div>
+						{levels.length > 0 && (
+							<>
+								<small>
+									{t("markedCount", { count: marked, total: levels.length })}
+								</small>
+								<progress
+									max={levels.length}
+									value={marked}
+									aria-label={t("scoring")}
+								/>
+							</>
+						)}
+						<small>
+							{feedback.trim() ? "✓" : "○"} {t("feedbackReady")}
+							{x.reviewed &&
+								` · ${reason.trim() ? "✓ " : "○ "}${t("reviewReason")}`}
+						</small>
+					</div>
 					{x.retest && (
 						<p>
 							{t("requested")} · {x.recommendation?.reason}
 						</p>
 					)}
-					<div className="panel flow">
+					<fieldset className="panel flow" disabled={busy}>
 						<p>
 							{t("auto")} · {x.earned}
 						</p>
@@ -488,7 +606,7 @@ function Editor({
 							{t("reason")}
 							<textarea value={reason} onChange={(e) => set(e.target.value)} />
 						</label>
-						{error && <p role="alert">{t("conflict")}</p>}
+						{error && <Feedback error={error} />}
 						<div className="tools">
 							<button
 								type="button"
@@ -533,7 +651,7 @@ function Editor({
 								</button>
 							)}
 						</div>
-					</div>
+					</fieldset>
 				</section>
 			</div>
 			<Dialog

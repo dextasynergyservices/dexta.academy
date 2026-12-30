@@ -51,9 +51,30 @@ export const sendChat = z.strictObject({
 		),
 	reply: uuid.nullable(),
 });
+export const reaction = z.enum(["👍", "❤️", "😂", "🎉", "👏", "💡"]);
+export const reactionCounts = z.array(
+	z.strictObject({ emoji: reaction, count: z.number().int().positive() }),
+);
+export const messageAction = z.discriminatedUnion("kind", [
+	z.strictObject({
+		message: uuid,
+		kind: z.literal("reaction"),
+		emoji: reaction.nullable(),
+	}),
+	z.strictObject({
+		message: uuid,
+		kind: z.literal("pin"),
+		enabled: z.boolean(),
+	}),
+]);
 export const chatMessage = sendChat.extend({
 	body: z.string().max(2000),
 	hidden: z.boolean().optional(),
+	reactions: reactionCounts.optional(),
+	mine: reaction.nullable().optional(),
+	pinned: z.boolean().optional(),
+	attachment: z.strictObject({ mime: z.string(), bytes: number }).optional(),
+	quoteName: z.string().nullable().optional(),
 	id: uuid,
 	channelId,
 	author: uuid,
@@ -67,6 +88,9 @@ export const chatPage = z.strictObject({
 	more: z.boolean(),
 });
 export const chatQuery = z.strictObject({
+	message: z.uuid().optional(),
+	q: z.string().trim().min(1).max(100).optional(),
+	pins: z.literal("true").optional(),
 	cursor: z
 		.string()
 		.regex(/^\d{1,10}$/)
@@ -89,6 +113,11 @@ export const chatRequest = z.discriminatedUnion("event", [
 ]);
 export const chatEvent = z.discriminatedUnion("event", [
 	frame.extend({ event: z.literal("subscribed"), cursor: number }),
+	frame.extend({
+		event: z.literal("reactions.changed"),
+		messageId: uuid,
+		reactions: reactionCounts,
+	}),
 	frame.extend({ event: z.literal("unsubscribed") }),
 	frame.extend({ event: z.literal("ack"), message: chatMessage }),
 	frame.extend({ event: z.literal("message.created"), message: chatMessage }),

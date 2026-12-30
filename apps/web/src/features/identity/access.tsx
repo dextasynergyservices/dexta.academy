@@ -1,23 +1,25 @@
-import { SignOut } from "./sign-out";
-import { Eye, EyeOff, SlidersHorizontal, ShieldAlert, X } from "lucide-react";
+import { Eye, EyeOff, ShieldAlert, SlidersHorizontal, X } from "lucide-react";
 import {
 	Dialog,
+	DialogClose,
 	DialogContent,
 	DialogTitle,
 	DialogTrigger,
-	DialogClose,
 } from "@/components/ui/dialog";
 import { Brand } from "../shell/brand";
+import { SignOut } from "./sign-out";
 import "./access.css";
-import { useState } from "react";
+import { Turnstile } from "@marsidev/react-turnstile";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import { Turnstile } from "@marsidev/react-turnstile";
-import { auth, checked, me, landing } from "./client";
 import { api, apiOrigin } from "@/lib/api";
 import { purgeDrafts } from "@/lib/drafts";
-import { Link, useNavigate, useLocation } from "@tanstack/react-router";
+import { issue, RequestFailure } from "@/lib/feedback";
 import { Preferences } from "../shell/preferences";
+import { auth, checked, landing, me } from "./client";
+
 declare module "@tanstack/react-router" {
 	interface HistoryState {
 		accessNotice?: "sent" | "success";
@@ -61,8 +63,10 @@ export function AccessForm({
 		handleSubmit,
 		watch,
 		reset,
-		formState: { isSubmitting },
+		formState: { isSubmitting, errors },
 	} = useForm<Fields>({
+		mode: "onBlur",
+		shouldUnregister: true,
 		defaultValues: {
 			timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
 		},
@@ -115,7 +119,10 @@ export function AccessForm({
 		else if (member.grants.length) landing(member);
 		else go("noAccess");
 	}
+	const sending = useRef(false);
 	const submit = handleSubmit(async (f) => {
+		if (sending.current) return;
+		sending.current = true;
 		set("");
 		reveal(false);
 		try {
@@ -186,13 +193,39 @@ export function AccessForm({
 					replace: true,
 					state: { accessNotice },
 				});
-		} catch {
-			set(
-				step === "verify" || step === "invite" || (step === "reset" && token)
-					? t("expiredHint")
-					: t("failure"),
-			);
+		} catch (error) {
+			const key = issue(error);
+			if (
+				key === "rateLimited" ||
+				key === "serviceUnavailable" ||
+				key === "connectionRead" ||
+				key === "readTimeout"
+			)
+				set(s(key));
+			else if (step === "login")
+				set(
+					t(
+						error instanceof Error && error.message === "SESSION_ENDED"
+							? "cookieHelp"
+							: "loginFailed",
+					),
+				);
+			else if (step === "code") set(t("codeFailed"));
+			else if (
+				step === "verify" ||
+				step === "invite" ||
+				(step === "reset" && token)
+			)
+				set(t("expiredHint"));
+			else if (
+				(step === "resendVerify" || step === "reset") &&
+				error instanceof RequestFailure &&
+				[400, 401, 403, 404].includes(error.status)
+			)
+				set(t("sent"));
+			else set(t("failure"));
 		} finally {
+			sending.current = false;
 			solve("");
 			retry((n) => n + 1);
 		}
@@ -255,8 +288,24 @@ export function AccessForm({
 										placeholder={t("example")}
 										autoComplete="email"
 										required
-										{...register("email")}
+										aria-invalid={!!errors.email}
+										aria-describedby={errors.email ? "email-error" : undefined}
+										{...register("email", {
+											required: true,
+											validate: (_, values) =>
+												!!values.email &&
+												/^[^\s@]+@[^\s@]+$/.test(values.email),
+										})}
 									/>
+									{errors.email && (
+										<small
+											className="field-hint-error"
+											id="email-error"
+											role="alert"
+										>
+											{t("emailHint")}
+										</small>
+									)}
 								</label>
 							)}
 							{step === "invite" && (
@@ -308,7 +357,14 @@ export function AccessForm({
 											}
 											required
 											minLength={12}
-											{...register("password")}
+											aria-invalid={!!errors.password}
+											aria-describedby={
+												errors.password ? "password-error" : undefined
+											}
+											{...register("password", {
+												required: true,
+												minLength: 12,
+											})}
 										/>
 										<button
 											type="button"
@@ -318,6 +374,15 @@ export function AccessForm({
 											{visible ? <EyeOff size={18} /> : <Eye size={18} />}
 										</button>
 									</div>
+									{errors.password && (
+										<small
+											id="password-error"
+											className="field-hint-error"
+											role="alert"
+										>
+											{t("passwordHint")}
+										</small>
+									)}
 								</div>
 							)}
 							{step === "code" && (
@@ -364,6 +429,7 @@ export function AccessForm({
 								))}
 							<button
 								className="action"
+								aria-busy={isSubmitting}
 								disabled={isSubmitting || Boolean(action && !challenge)}
 								type="submit"
 							>

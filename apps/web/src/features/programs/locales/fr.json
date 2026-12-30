@@ -61,5 +61,6 @@
 	"invalid": "Utilisez 2 à 32 lettres majuscules, chiffres, tirets ou traits de soulignement. Commencez par une lettre.",
 	"mapping": "Compétences",
 	"none": "Aucune compétence associée",
-	"page": "Page {{page}}"
+	"page": "Page {{page}}",
+	"cataloguePreview": "Aperçu du catalogue"
 }

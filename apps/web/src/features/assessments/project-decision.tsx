@@ -1,6 +1,7 @@
 import type { ProjectWork, reviewWork } from "@dexta/pkg-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { api } from "@/lib/api";
 import { useWrite } from "../teams/data";
 import "./project-decision.css";
@@ -151,16 +152,17 @@ export function Comparison({
 			<summary>{t("compare")}</summary>
 			{open && (
 				<>
-					<label>
-						{t("previous")}
-						<select value={previous.id} onChange={(e) => set(e.target.value)}>
-							{items.slice(0, -1).map((x) => (
-								<option key={x.id} value={x.id}>
-									{copy("workAttempt", { number: x.attempt })}
-								</option>
-							))}
-						</select>
-					</label>
+					<ChoiceField
+						label={t("previous")}
+						value={previous.id}
+						onChange={(e) => set(e.target.value)}
+					>
+						{items.slice(0, -1).map((x) => (
+							<option key={x.id} value={x.id}>
+								{copy("workAttempt", { number: x.attempt })}
+							</option>
+						))}
+					</ChoiceField>
 					<div className="decision-grid">
 						{[previous, items[items.length - 1]].map((x) => (
 							<article key={x.id}>

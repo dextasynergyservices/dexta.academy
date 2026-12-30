@@ -222,7 +222,6 @@
 	"selfPaced": "À votre rythme",
 	"nextLesson": "Leçon suivante",
 	"chapter": "Dans ce cours",
-
 	"home": "Votre apprentissage",
 	"intro": "Reprenez là où vous en étiez.",
 	"nothing": "Aucun parcours actif. Votre responsable communiquera le calendrier.",
@@ -297,5 +296,22 @@
 	"window": "Calendrier mis à jour",
 	"conflicts": "Chevauche une autre activité",
 	"ready": "Toutes les leçons planifiées sont terminées",
-	"requiredInfo": "Confirmez les ressources obligatoires et enregistrez votre bilan pour terminer."
+	"requiredInfo": "Confirmez les ressources obligatoires et enregistrez votre bilan pour terminer.",
+	"planTitle": "Programme du jour",
+	"planProgress": "{{done}} leçons obligatoires terminées sur {{count}}",
+	"planMore": "Tout afficher ({{count}})",
+	"planLess": "Réduire",
+	"planReflection": "Rédiger votre réflexion",
+	"planProjectRetry": "Recharger les échéances des projets",
+	"modulePath": "Progression des modules",
+	"planDue": "Échéance le {{date}}",
+	"planOverdue": "En retard depuis le {{date}}",
+	"weekSummary": "Sept prochains jours · {{count}} événements",
+	"stagePrepare": "Préparer",
+	"stageSubmit": "Envoyer",
+	"stageReview": "Évaluation",
+	"stageResult": "Décision",
+	"readerFocus": "Mode lecture",
+	"readerExit": "Afficher les outils",
+	"readerMeter": "{{done}} ressources confirmées sur {{count}}"
 }

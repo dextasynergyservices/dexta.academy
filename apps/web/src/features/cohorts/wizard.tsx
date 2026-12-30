@@ -12,6 +12,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { api } from "@/lib/api";
 import { Schedule } from "./schedule";
 
@@ -175,38 +176,36 @@ export default function Wizard({
 					<section className="panel flow">
 						{!item && (
 							<>
-								<label>
-									{t("program")}
-									<select
-										required
-										value={program}
-										onChange={(e) => {
-											load(undefined);
-											choose(e.target.value);
-											const length = duration(e.target.value);
-											patch({
-												offerings: [],
-												end: data.start ? watDay(data.start, length) : "",
-												calendar: customCalendar
-													? data.calendar
-													: [7, 14, 21, 28]
-															.filter((day) => day <= length)
-															.map((day) => ({
-																day,
-																workshop: true,
-																label: `${t("workshop")} ${day}`,
-															})),
-											});
-										}}
-									>
-										<option value="">{t("select")}</option>
-										{programs.map((p) => (
-											<option key={p.id} value={p.id}>
-												{p.name}
-											</option>
-										))}
-									</select>
-								</label>
+								<ChoiceField
+									label={t("program")}
+									required
+									value={program}
+									onChange={(e) => {
+										load(undefined);
+										choose(e.target.value);
+										const length = duration(e.target.value);
+										patch({
+											offerings: [],
+											end: data.start ? watDay(data.start, length) : "",
+											calendar: customCalendar
+												? data.calendar
+												: [7, 14, 21, 28]
+														.filter((day) => day <= length)
+														.map((day) => ({
+															day,
+															workshop: true,
+															label: `${t("workshop")} ${day}`,
+														})),
+										});
+									}}
+								>
+									<option value="">{t("select")}</option>
+									{programs.map((p) => (
+										<option key={p.id} value={p.id}>
+											{p.name}
+										</option>
+									))}
+								</ChoiceField>
 								{next && (
 									<button type="button" onClick={() => move(next)}>
 										{t("more")}
@@ -330,27 +329,26 @@ export default function Wizard({
 												const field =
 													kind === "policy" ? "policyId" : "curriculumId";
 												return (
-													<label key={kind}>
-														{t(kind)}
-														<select
-															disabled={!entries.length}
-															value={offer[field] ?? ""}
-															onChange={(e) =>
-																edit(track.id, {
-																	[field]: e.target.value || null,
-																})
-															}
-														>
-															<option value="">
-																{t(entries.length ? "select" : "none")}
+													<ChoiceField
+														key={kind}
+														label={t(kind)}
+														disabled={!entries.length}
+														value={offer[field] ?? ""}
+														onChange={(e) =>
+															edit(track.id, {
+																[field]: e.target.value || null,
+															})
+														}
+													>
+														<option value="">
+															{t(entries.length ? "select" : "none")}
+														</option>
+														{entries.map((v) => (
+															<option key={v.id} value={v.id}>
+																v{v.version}
 															</option>
-															{entries.map((v) => (
-																<option key={v.id} value={v.id}>
-																	v{v.version}
-																</option>
-															))}
-														</select>
-													</label>
+														))}
+													</ChoiceField>
 												);
 											})}
 											<fieldset className="flow">

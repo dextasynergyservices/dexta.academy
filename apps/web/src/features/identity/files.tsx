@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { z } from "zod";
 import { api } from "@/lib/api";
+import { issue, RequestFailure } from "@/lib/feedback";
 import { useListWindow } from "../pagination";
+import { Placeholder, Success } from "../shell/states";
 import { checked } from "./client";
 export function PrivateFiles({
 	scope,
@@ -15,6 +17,9 @@ export function PrivateFiles({
 	curriculum?: boolean;
 }) {
 	const { t } = useTranslation("identity");
+	const lock = useRef(false);
+	const { t: s } = useTranslation("shell");
+	const [success, confirm] = useState("");
 	const pager = useListWindow(scope);
 	const { after, take } = pager.query;
 	const [files, setFiles] = useState<z.infer<typeof fileList>["files"]>([]);
@@ -49,22 +54,39 @@ export function PrivateFiles({
 	}, [scope, admin, curriculum, after, take]);
 	useEffect(() => {
 		void refresh()
-			.catch(() => set(t("failure")))
+			.catch((e) => set(s(issue(e))))
 			.finally(() => load(false));
 		return () => {
 			transfer.current?.abort();
 			active.current?.abort();
 		};
-	}, [refresh, t]);
-	async function run(work: () => Promise<void>) {
+	}, [refresh, s]);
+	async function run(work: () => Promise<void>, uploadingFile = false) {
+		if (lock.current) return;
+		lock.current = true;
+		confirm("");
 		set("");
 		working(true);
 		try {
 			await work();
-			await refresh();
-		} catch {
-			set(t(transfer.current?.signal.aborted ? "cancelled" : "failure"));
+			if (uploadingFile) confirm(t("fileSaved"));
+			try {
+				await refresh();
+			} catch (e) {
+				set(s(issue(e)));
+			}
+		} catch (e) {
+			set(
+				transfer.current?.signal.aborted
+					? t("cancelled")
+					: e instanceof RequestFailure
+						? s(issue(e, true))
+						: uploadingFile
+							? t("uploadFailed")
+							: s(issue(e, true)),
+			);
 		} finally {
+			lock.current = false;
 			working(false);
 			active.current = null;
 			transfer.current = null;
@@ -138,7 +160,7 @@ export function PrivateFiles({
 							set(t("invalidFile"));
 							return;
 						}
-						void run(() => send(file));
+						void run(() => send(file), true);
 					}}
 				>
 					<p>{t("formats")}</p>
@@ -149,7 +171,12 @@ export function PrivateFiles({
 						name="file"
 						accept=".pdf,.png,.jpg,.jpeg,.webp"
 					/>
-					<button type="submit" className="action" disabled={busy}>
+					<button
+						type="submit"
+						className="action"
+						aria-busy={busy}
+						disabled={busy}
+					>
 						{t("upload")}
 					</button>
 					{uploading && (
@@ -168,8 +195,9 @@ export function PrivateFiles({
 					)}
 				</form>
 			)}
-			<output>{message}</output>
-			{loading && <output>{t("loading")}</output>}
+			{success && <Success>{success}</Success>}
+			{message && <p role="alert">{message}</p>}{" "}
+			{loading && <Placeholder layout="rows" />}
 			{message && (
 				<button
 					type="button"
@@ -212,6 +240,7 @@ export function PrivateFiles({
 												},
 											}),
 										);
+										confirm(t("reviewSaved"));
 									});
 								}}
 							>

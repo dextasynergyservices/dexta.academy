@@ -7,13 +7,14 @@ import {
 	Post,
 	Req,
 	Res,
+	ServiceUnavailableException,
 	UnauthorizedException,
 } from "@nestjs/common";
 import { ApiExcludeController } from "@nestjs/swagger";
 import { Throttle, ThrottlerException } from "@nestjs/throttler";
 import type { Request, Response } from "express";
 import { origin } from "../../auth.js";
-import { localPasswordLogin } from "./local-login.js";
+import { passwordLoginMode } from "./local-login.js";
 import { SessionService } from "./session.service.js";
 import { Turnstile } from "./turnstile.js";
 
@@ -61,18 +62,17 @@ export class AuthController {
 		if (req.headers.origin !== origin() || !req.is("application/json"))
 			throw new ForbiddenException();
 		const { challenge, ...body } = req.body ?? {};
-		if (
-			action &&
-			!(
-				action === "login" &&
-				localPasswordLogin(
-					process.env,
-					req.socket.remoteAddress,
-					req.headers,
-					body.email,
-				)
-			)
-		)
+		const mode =
+			action === "login"
+				? passwordLoginMode(
+						process.env,
+						req.socket.remoteAddress,
+						req.headers,
+						body.email,
+					)
+				: "challenge";
+		if (mode === "reject") throw new UnauthorizedException();
+		if (action && mode === "challenge")
 			await this.challenge.check(challenge, action);
 		const verification = path === "verify-email";
 		const url = new URL(
@@ -113,6 +113,8 @@ export class AuthController {
 		if (path === "request-password-reset" || path === "send-verification-email")
 			return res.status(202).json({ ok: true });
 		if (reply.status === 429) throw new ThrottlerException();
+		if (path === "sign-in/email" && reply.status >= 500)
+			throw new ServiceUnavailableException();
 		if (!reply.ok) {
 			if (path === "sign-in/email") {
 				const code = (await reply.json().catch(() => null))?.code;

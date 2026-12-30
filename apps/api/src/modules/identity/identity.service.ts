@@ -12,8 +12,11 @@ import type { z } from "zod";
 import { createAuth, origin } from "../../auth.js";
 import { DatabaseService, hash, record, token } from "../../database.js";
 import { requestId } from "../../operation.js";
+import { sortedPage } from "../../sorted-page.js";
 import { reserveEnrollment, syncEnrollment } from "../enrollments/index.js";
 import { enqueue } from "../mail/mail.module.js";
+import { searchPeople } from "./people.js";
+import { confirmSelection, previewSelection } from "./selection.js";
 import {
 	AuthorizationService as Access,
 	type Actor,
@@ -114,6 +117,20 @@ export class IdentityService {
 			);
 		});
 	}
+	people(req: Request, query: z.infer<typeof c.peopleQuery>) {
+		return this.run(req, (tx, actor) => searchPeople(tx, actor, query));
+	}
+	previewEnrollment(
+		req: Request,
+		query: z.infer<typeof c.enrollmentPreviewQuery>,
+	) {
+		return this.run(req, (tx, actor) => previewSelection(tx, actor, query));
+	}
+	confirmEnrollment(req: Request, data: z.infer<typeof c.bulkEnrollment>) {
+		return this.run(req, (tx, actor) =>
+			confirmSelection(tx, actor, data, requestId(req)),
+		);
+	}
 	directory(req: Request, query: z.infer<typeof c.directoryQuery>) {
 		return this.run(req, async (tx, actor) => {
 			const admin = Access.permits(actor, "", "manage");
@@ -143,14 +160,23 @@ export class IdentityService {
 				admin,
 				query.after ?? null,
 				size + 1,
+				query.q ?? "",
+				query.role ?? null,
 			];
 			const { rows } = await tx.query(
+				sortedPage(
+					query.kind === "invitations"
+						? `select id,email,role,scope_id as scope,null as "memberId",case when accepted_at is not null then 'accepted' when revoked_at is not null then 'revoked' when expires_at<=now() then 'expired' else 'pending' end as state
+from invitations where scope_id=any($1::uuid[]) and ($2 or role='learner') and strpos(lower(email),lower($5))>0 and ($6::text is null or role::text=$6)`
+						: `select g.id,u.email,g.role,g.scope_id as scope,u.id as "memberId",case when p.disabled_at is not null then 'suspended' when g.suspended_at is not null then 'scopeSuspended' else 'active' end as state
+from role_grants g join "user" u on g.user_id=u.id join profiles p on p.user_id=u.id where g.revoked_at is null and g.scope_id=any($1::uuid[]) and ($2 or g.role in ('learner','mentor','evaluator','lead')) and strpos(lower(u.email),lower($5))>0 and ($6::text is null or g.role::text=$6) and ($7::uuid is null or g.user_id=$7)`,
+					query.sort,
+					3,
+					4,
+				),
 				query.kind === "invitations"
-					? `select id,email,role,scope_id as scope,null as "memberId",case when accepted_at is not null then 'accepted' when revoked_at is not null then 'revoked' when expires_at<=now() then 'expired' else 'pending' end as state
-from invitations where scope_id=any($1::uuid[]) and ($2 or role='learner') and ($3::uuid is null or id>$3) order by id limit $4`
-					: `select g.id,u.email,g.role,g.scope_id as scope,u.id as "memberId",case when p.disabled_at is not null then 'suspended' when g.suspended_at is not null then 'scopeSuspended' else 'active' end as state
-from role_grants g join "user" u on g.user_id=u.id join profiles p on p.user_id=u.id where g.revoked_at is null and g.scope_id=any($1::uuid[]) and ($2 or g.role in ('learner','mentor','evaluator','lead')) and ($3::uuid is null or g.id>$3) order by g.id limit $4`,
-				params,
+					? params
+					: [...params, query.member ?? null],
 			);
 			return c.directory.parse({
 				scopes,

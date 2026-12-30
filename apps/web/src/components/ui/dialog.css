@@ -20,8 +20,8 @@
 	position: relative;
 	display: flex;
 	flex-direction: column;
-	width: min(calc(100% - 32px), 560px);
-	max-height: 85dvh;
+	width: min(calc(100% - 32px), 36rem);
+	max-height: 90dvh;
 	background: var(--card);
 	color: var(--foreground);
 	border-radius: 18px;
@@ -38,16 +38,45 @@
 .dialog-body {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
-	gap: 18px;
+	gap: 20px;
 	padding: clamp(20px, 2vw, 28px);
 	overflow-y: auto;
 	overscroll-behavior: contain;
+	scroll-padding-block: 12px 92px;
 }
-.dialog-shade:is([data-starting-style], [data-ending-style]),
+@media (min-width: 650px) {
+	.dialog-surface:has(
+		.dialog-body form label:nth-of-type(3),
+		.dialog-body table,
+		.dialog-body .list-pager
+	) {
+		width: min(calc(100% - 48px), 44rem);
+	}
+}
+.dialog-body :is([data-slot="dialog-footer"], .dialog-actions) {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 12px;
+	padding-block: 12px 4px;
+	margin: 0;
+	border-top: 1px solid var(--border);
+	background: var(--card);
+}
 .dialog-body > button.action,
 .dialog-body form > button.action {
 	width: 100%;
 	justify-content: center;
+}
+.dialog-body .dialog-actions > button {
+	flex: 1 1 auto;
+}
+.dialog-body .dialog-actions > button:not(.action):hover {
+	background: var(--muted);
 }
 .dialog-body [data-slot="dialog-title"] {
 	font-size: 1.35rem;

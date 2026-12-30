@@ -21,6 +21,12 @@ test("local outcome and restricted panel flows", async ({ page }) => {
 			defence: 75,
 			skills: [{ skill: "Debugging", current: 3, baseline: null }],
 		};
+		const second = {
+			...packet,
+			id: crypto.randomUUID(),
+			name: "Demo Designer",
+			track: "Product Design",
+		};
 		let approved = false,
 			assigned = false,
 			revoked = false;
@@ -32,6 +38,7 @@ test("local outcome and restricted panel flows", async ({ page }) => {
 			if (path === "me")
 				return json({
 					id,
+					features: { graduation: true, talent: true, certificates: true },
 					email: "actor@example.invalid",
 					name: "Example Person",
 					locale: "en",
@@ -161,10 +168,15 @@ test("local outcome and restricted panel flows", async ({ page }) => {
 						},
 					],
 				});
+			if (path === "talent-cases/comparison") return json([packet, second]);
 			if (path === "talent-cases/page")
 				return json({
-					items: [{ ...packet, history: panel ? [panel] : [] }],
-					total: 1,
+					tracks: ["Engineering", "Product Design"],
+					items: [
+						{ ...packet, history: panel ? [panel] : [] },
+						{ ...second, history: [] },
+					],
+					total: 2,
 					pending: panel ? 0 : 1,
 					shortlist: 0,
 					next: null,
@@ -258,6 +270,15 @@ test("local outcome and restricted panel flows", async ({ page }) => {
 		);
 		await expect(page.locator(".talent-area form")).toHaveCount(0);
 		await page.getByRole("link", { name: "All candidates" }).click();
+		await page.locator(".case-choice input").first().check();
+		await page.locator(".case-choice input").last().check();
+		await page.getByRole("button", { name: "Compare evidence" }).click();
+		const comparison = page.getByRole("dialog");
+		await expect(comparison.getByText("Demo Designer")).toBeVisible();
+		await expect(comparison.getByText("Demo Learner")).toBeVisible();
+		await expect(comparison.locator("form,textarea")).toHaveCount(0);
+		await checkLayout(page, "talent-compare");
+		await page.keyboard.press("Escape");
 		await page.locator(".talent-area .between select").selectOption("hold");
 		await expect(page.locator(".talent-row")).toHaveCount(0);
 		await page

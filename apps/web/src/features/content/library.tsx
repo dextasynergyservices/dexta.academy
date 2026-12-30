@@ -12,10 +12,12 @@ import { Link, useBlocker, useLocation } from "@tanstack/react-router";
 import { ArrowLeft, BookOpen, ChevronRight, CodeXml, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { askDiscard } from "@/components/ui/discard";
 import { api } from "@/lib/api";
 import { PrivateFiles } from "../identity/files";
+import { ActiveFilters, NameOrder, useChoice } from "../list-tools";
 import { useLocalPage } from "../pagination";
 import { ScopePicker } from "../shell/track-picker";
 import { Briefs } from "./briefs";
@@ -24,6 +26,32 @@ import { GradingAccess } from "./grading-access";
 import "../programs/catalogue.css";
 import "./library.css";
 
+function OutlineCounts({ body }: { body: ContentBody }) {
+	const { t } = useTranslation("content");
+	if (body.kind === "policy") return null;
+	const modules = body.courses.flatMap((c) => c.modules),
+		lessons = modules.flatMap((m) => m.lessons);
+	return (
+		<dl className="outline-counts">
+			{(
+				[
+					["course", body.courses.length],
+					["module", modules.length],
+					["lesson", lessons.length],
+					[
+						"resource",
+						lessons.reduce((sum, item) => sum + item.resources.length, 0),
+					],
+				] as const
+			).map(([label, value]) => (
+				<div key={label}>
+					<dt>{t(label)}</dt>
+					<dd>{value}</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
 function Picker({
 	selected,
 	parent,
@@ -109,16 +137,22 @@ function Picker({
 	);
 }
 export default function Library({ lead = false }: { lead?: boolean }) {
+	const hash = useLocation({ select: (l) => l.hash });
+	return <LibraryPage key={hash} lead={lead} hash={hash} />;
+}
+function LibraryPage({ lead, hash }: { lead: boolean; hash: string }) {
 	const [courseId, manage] = useState("");
 	const { t } = useTranslation("content");
 	const { t: s } = useTranslation("shell");
-	const hash = useLocation({ select: (l) => l.hash });
+
 	const params = new URLSearchParams(hash);
 	const [program, parent] = useState(() => params.get("program") ?? "");
 	const [track, choose] = useState(() =>
 		program ? (params.get("track") ?? "") : "",
 	);
-	const [kind, switchKind] = useState<ContentBody["kind"]>("curriculum");
+	const [kind, switchKind] = useState<ContentBody["kind"]>(() =>
+		params.get("kind") === "policy" ? "policy" : "curriculum",
+	);
 	const [adding, add] = useState(false);
 	const [mode, open] = useState(false);
 	const [error, fail] = useState<"invalid" | "fail">();
@@ -274,6 +308,42 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 			: undefined;
 	const [edition, setEdition] = useState<Version>();
 	const [target, focus] = useState("");
+	const version = params.get("version"),
+		anchor = params.get("course") ?? params.get("lesson");
+	useEffect(() => {
+		if (!version || !anchor || !track) return;
+		const ctrl = new AbortController();
+		api
+			.GET("/api/v1/versions/{id}", {
+				params: { path: { id: version } },
+				signal: ctrl.signal,
+				cache: "no-store",
+			})
+			.then((r) => {
+				if (ctrl.signal.aborted) return;
+				const value = versionDetail.parse(r.data);
+				if (
+					value.trackId !== track ||
+					value.state !== "published" ||
+					value.body.kind !== "curriculum" ||
+					!value.body.courses.some(
+						(c) =>
+							c.id === anchor ||
+							c.modules.some((m) => m.lessons.some((l) => l.id === anchor)),
+					)
+				)
+					throw Error();
+				select(value);
+				update(value.body);
+				view(true);
+				focus(anchor);
+				open(true);
+			})
+			.catch(() => {
+				if (!ctrl.signal.aborted) fail("fail");
+			});
+		return () => ctrl.abort();
+	}, [track, version, anchor]);
 	useEffect(() => {
 		if (mode || !base) return;
 		const ctrl = new AbortController();
@@ -317,12 +387,32 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 			? active.body.courses.find((c) => c.id === courseId)
 			: undefined;
 	const editable = !current || current.state === "draft";
+	const [sort, order] = useChoice(
+		"versionSort",
+		["name", "-name"] as const,
+		"name",
+	);
 	const filtered = page?.items.filter((entry) =>
 		entry.title.toLowerCase().includes(query.toLowerCase()),
 	);
-	const versions = useLocalPage(filtered, JSON.stringify([track, kind, query]));
+	filtered?.sort(
+		(a, b) =>
+			(sort === "name" ? 1 : -1) * a.title.localeCompare(b.title) ||
+			b.revision - a.revision,
+	);
+	const versions = useLocalPage(
+		filtered,
+		JSON.stringify([track, kind, query, sort]),
+	);
 	const briefProgram = params.get("briefs");
-	if (briefProgram) return <Briefs key={briefProgram} program={briefProgram} />;
+	if (briefProgram)
+		return (
+			<Briefs
+				key={briefProgram}
+				program={briefProgram}
+				version={version ?? undefined}
+			/>
+		);
 	return (
 		<section className="flow catalogue author">
 			<div hidden={mode}>
@@ -473,18 +563,15 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 							}}
 						>
 							{active?.body.kind === "curriculum" && (
-								<label>
-									{t("module")}
-									<select name="module" required>
-										{active.body.courses.flatMap((c) =>
-											c.modules.map((m) => (
-												<option key={m.id} value={m.id}>
-													{c.title} · {m.title}
-												</option>
-											)),
-										)}
-									</select>
-								</label>
+								<ChoiceField label={t("module")} name="module" required>
+									{active.body.courses.flatMap((c) =>
+										c.modules.map((m) => (
+											<option key={m.id} value={m.id}>
+												{c.title} · {m.title}
+											</option>
+										)),
+									)}
+								</ChoiceField>
 							)}
 							<label>
 								{t("lessonTitle")}
@@ -594,6 +681,11 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 								value={query}
 								onChange={(e) => search(e.target.value)}
 							/>
+							<ActiveFilters
+								items={[query && { label: query, remove: () => search("") }]}
+							>
+								<NameOrder value={sort} change={order} />
+							</ActiveFilters>
 							<div className="cat-list">
 								{versions.rows?.map((row) => (
 									<button
@@ -707,30 +799,38 @@ export default function Library({ lead = false }: { lead?: boolean }) {
 						</div>
 					</div>
 					{!editable && (
-						<label>
-							{t("compare")}
-							<select
-								onChange={(e) =>
-									e.target.value
-										? void read(e.target.value, true)
-										: compare(undefined)
-								}
-							>
-								<option value="">{t("select")}</option>
-								{page?.items
-									.filter((v) => v.id !== current?.id)
-									.map((v) => (
-										<option key={v.id} value={v.id}>
-											{v.title} · v{v.revision} · {t(v.state)}
-										</option>
-									))}
-							</select>
-						</label>
+						<ChoiceField
+							label={t("compare")}
+							onChange={(e) =>
+								e.target.value
+									? void read(e.target.value, true)
+									: compare(undefined)
+							}
+						>
+							<option value="">{t("select")}</option>
+							{page?.items
+								.filter((v) => v.id !== current?.id)
+								.map((v) => (
+									<option key={v.id} value={v.id}>
+										{v.title} · v{v.revision} · {t(v.state)}
+									</option>
+								))}
+						</ChoiceField>
 					)}
 					{preview ? (
 						<div className="author-grid">
-							<Preview body={draft} />
-							{comparison && <Preview body={comparison.body} />}
+							<div className="flow">
+								<strong>{current && `v${current.revision}`}</strong>
+								<OutlineCounts body={draft} />
+								<Preview body={draft} />
+							</div>
+							{comparison && (
+								<div className="flow">
+									<strong>v{comparison.revision}</strong>
+									<OutlineCounts body={comparison.body} />
+									<Preview body={comparison.body} />
+								</div>
+							)}
 						</div>
 					) : (
 						<Editor

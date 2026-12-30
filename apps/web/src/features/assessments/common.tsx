@@ -4,10 +4,11 @@ import {
 	type Item,
 	objective,
 } from "@dexta/pkg-contracts";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { ScopePicker } from "../shell/track-picker";
+import { useRead } from "../teams/data";
 import "./style.css";
 export function Scope({
 	children,
@@ -24,24 +25,14 @@ export function Scope({
 }) {
 	const { t: s } = useTranslation("shell");
 	const { t } = useTranslation("assessments");
-	const [scopes, set] = useState<AcademicScope[]>();
 	const [id, pick] = useState(initialScope);
-	const [error, fail] = useState(false);
-	useEffect(() => {
-		let live = true;
-		api
-			.GET("/api/v1/academic-tracks", { cache: "no-store" })
-			.then((r) => {
-				if (live)
-					set(academicScopes.parse(r.data).filter((s) => !authors || s.author));
-			})
-			.catch(() => {
-				if (live) fail(true);
-			});
-		return () => {
-			live = false;
-		};
-	}, [authors]);
+	const result = useRead(
+		"academic-tracks",
+		(signal) =>
+			api.GET("/api/v1/academic-tracks", { cache: "no-store", signal }),
+		academicScopes,
+	);
+	const scopes = result.data?.filter((s) => !authors || s.author);
 	const current = scopes?.find((s) => s.scope === id) ?? scopes?.[0];
 	return (
 		<section
@@ -50,9 +41,7 @@ export function Scope({
 			{!current ? (
 				<>
 					{queueRole && <h1>{t("queue")}</h1>}
-					<p role="status">
-						{t(error ? "error" : scopes ? "none" : "loading")}
-					</p>
+					{result.state ?? <p role="status">{t("none")}</p>}
 				</>
 			) : (
 				<>

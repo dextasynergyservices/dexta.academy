@@ -64,6 +64,33 @@ export class Discussions {
 			writable: (learner || mentor) && (await canWrite(tx, id, user.id)),
 		};
 	}
+	unanswered(req: Request) {
+		return this.access.run(req, async (tx, user) => {
+			const scopes = user.grants
+				.filter((g) => g.role === "mentor")
+				.map((g) => g.scope);
+			if (!user.staffAuthorized || !scopes.length)
+				throw new ForbiddenException();
+			const result = await tx.query(
+				`select t.channel_id room,h.name||' · '||tr.name as title,count(*)::int as count,min(t.created_at) oldest
+from staff_assignments m join cohort_tracks o on o.id=m.scope_id join cohorts h on h.id=o.cohort_id join tracks tr on tr.id=o.track_id
+join discussion_threads t on split_part(t.channel_id,':',2)=o.id::text and split_part(t.channel_id,':',3)=o.curriculum_id::text
+join discussion_posts p on p.id=t.id
+where m.user_id=$1 and m.role='mentor' and (o.id=any($2::uuid[]) or h.program_id=any($2::uuid[])) and h.state='active'
+and not t.resolved and ${postVisible}
+and exists(select 1 from enrollments e where e.user_id=p.author_id and e.scope_id=o.id and e.state='active')
+and not exists(select 1 from discussion_posts p where p.thread_id=t.id and p.id<>t.id and ${postVisible})
+group by t.channel_id,h.name,tr.name order by oldest,t.channel_id limit 3`,
+				[user.id, scopes],
+			);
+			return c.unansweredPreview.parse(
+				result.rows.map((row) => ({
+					...row,
+					oldest: row.oldest.toISOString(),
+				})),
+			);
+		});
+	}
 	list(req: Request, q: z.infer<typeof c.threadQuery>) {
 		return this.access.run(req, async (tx, user) => {
 			const { mentor, writable } = await this.rights(tx, user, q.room);
@@ -72,7 +99,7 @@ export class Discussions {
 				await tx.query(
 					`select ${projection},t.resolved,(select count(*)::int from discussion_posts a where a.thread_id=t.id and a.id<>t.id) answers
  from discussion_threads t join discussion_posts p on p.id=t.id join "user" u on u.id=p.author_id
- where t.channel_id=$1 and ($2::text='' or exists(select 1 from discussion_posts p where p.thread_id=t.id and ${postVisible} and strpos(lower(p.body),lower($2))>0))
+ where t.channel_id=$1 and ($6::uuid is null or t.id=$6) and ($2::text='' or exists(select 1 from discussion_posts p where p.thread_id=t.id and ${postVisible} and strpos(lower(p.body),lower($2))>0))
  and ($3::text='recent' or ($3='open' and not t.resolved) or ($3='answered' and exists(select 1 from discussion_posts p where p.thread_id=t.id and p.id<>t.id and ${postVisible})))
  and ($4::uuid is null or (t.created_at,t.id)<(select created_at,id from discussion_threads where channel_id=$1 and id=$4))
  order by t.created_at desc,t.id desc limit $5`,
@@ -82,6 +109,7 @@ export class Discussions {
 						q.sort ?? "recent",
 						q.before ?? null,
 						size + 1,
+						q.thread ?? null,
 					],
 				)
 			).rows;

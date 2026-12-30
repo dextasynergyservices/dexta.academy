@@ -1,8 +1,8 @@
-import { alertCount, alertEvent } from "@dexta/pkg-contracts";
+import { alertCount, alertEvent, type InboxPage } from "@dexta/pkg-contracts";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, apiOrigin } from "@/lib/api";
 export function useNotifications() {
-	const [count, show] = useState<number>();
+	const [summary, show] = useState<Pick<InboxPage, "badges" | "unread">>();
 	const [connected, connect] = useState(false);
 	const [version, bump] = useState(0);
 	const request = useRef<AbortController | null>(null);
@@ -19,8 +19,7 @@ export function useNotifications() {
 				]),
 			})
 			.then((r) => {
-				if (!controller.signal.aborted)
-					show(alertCount.safeParse(r.data).data?.unread);
+				if (!controller.signal.aborted) show(alertCount.safeParse(r.data).data);
 			})
 			.catch(() => {
 				if (!controller.signal.aborted) show(undefined);
@@ -92,5 +91,11 @@ export function useNotifications() {
 			document.removeEventListener("visibilitychange", visible);
 		};
 	}, [refresh]);
-	return { count, connected, version, refresh };
+	return {
+		count: summary?.unread,
+		badges: summary?.badges,
+		connected,
+		version,
+		refresh,
+	};
 }

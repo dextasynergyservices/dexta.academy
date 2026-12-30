@@ -30,6 +30,7 @@ for (const theme of ["light", "dark"])
 				},
 				disconnect = () => {},
 				event = () => {};
+			const batch = crypto.randomUUID();
 			const items = [
 				"release",
 				"workshop",
@@ -39,7 +40,10 @@ for (const theme of ["light", "dark"])
 			].map((kind, i) => ({
 				kind,
 				id: crypto.randomUUID(),
-				created: new Date(Date.now() - i * 3600000).toISOString(),
+				group: kind === "team" ? batch : undefined,
+				created: new Date(
+					Date.now() - (i < 3 ? i * 60000 : i === 10 ? 172800000 : 86400000),
+				).toISOString(),
 				read: i > 2,
 			}));
 			const count = () => items.filter((x) => !x.read).length;
@@ -60,10 +64,19 @@ for (const theme of ["light", "dark"])
 						requiresMfa: false,
 						grants: [{ id, role, scope, label: "Engineering" }],
 					});
-				if (path.endsWith("/count")) return json({ unread: count() });
+				if (path.endsWith("/count"))
+					return json({
+						unread: count(),
+						badges: items[2].read
+							? []
+							: [{ role: "learner", page: "community", count: 1 }],
+					});
 				if (path.endsWith("/notifications")) {
 					const filtered = items.filter(
-						(x) => url.searchParams.get("filter") !== "unread" || !x.read,
+						(x) =>
+							(!url.searchParams.get("kind") ||
+								url.searchParams.get("kind") === x.kind) &&
+							(url.searchParams.get("filter") !== "unread" || !x.read),
 					);
 					const before = url.searchParams.get("before");
 					const size = Number(url.searchParams.get("size"));
@@ -90,6 +103,14 @@ for (const theme of ["light", "dark"])
 						if (x.id === body.id || body.through) x.read = true;
 					return json({ unread: count() });
 				}
+				if (path.endsWith(`/${items[0].id}/destination`))
+					return json({
+						role: "learner",
+						page: "community",
+						room: `team:${scope}`,
+						target: "message",
+						record: batch,
+					});
 				if (path.endsWith("/destination"))
 					return r.fulfill({ status: 404, json: {} });
 				return json([]);
@@ -104,12 +125,36 @@ for (const theme of ["light", "dark"])
 				page.getByRole("button", { name, exact: true });
 			await page.setViewportSize({ width: 390, height: 844 });
 			await page.goto(`${base}/app/community`);
+			await page.setViewportSize({ width: 1280, height: 844 });
+			await expect(
+				page
+					.locator(".nav-sections")
+					.getByLabel("1 unread notification")
+					.first(),
+			).toBeVisible();
+			await page.setViewportSize({ width: 390, height: 844 });
 			await button("Notifications, 3 unread").click();
 			const dialog = page.getByRole("dialog");
 			await expect(
 				dialog.getByText("Workshop reminder", { exact: true }),
 			).toBeVisible();
 			await checkLayout(page, `inbox-${theme}`);
+			await button("Notification centre").click();
+			await expect(
+				dialog.getByRole("heading", { name: "Notification centre" }),
+			).toBeVisible();
+			await expect(
+				dialog.getByText("Yesterday", { exact: true }),
+			).toBeVisible();
+			await expect(dialog.getByText("Earlier", { exact: true })).toBeVisible();
+			await dialog.getByText("7 updates").click();
+			await expect(
+				dialog.getByText("Your team has changed", { exact: true }),
+			).toHaveCount(7);
+			await button("Workshops").click();
+			await expect(dialog.locator(".inbox-row")).toHaveCount(1);
+			await checkLayout(page, `centre-${theme}`);
+			await button("All categories").click();
 			const size = dialog.getByRole("combobox", { name: "Rows per page" });
 			await expect(size).toHaveValue("20");
 			await expect(button("Next page")).toBeDisabled();
@@ -145,6 +190,12 @@ for (const theme of ["light", "dark"])
 			disconnect();
 			items[0].read = false;
 			await expect(button("Unread (2)")).toBeVisible({ timeout: 12000 });
+			await dialog
+				.getByText("Learning schedule updated", { exact: true })
+				.click();
+			await expect(page).toHaveURL(
+				new RegExp(`channel=team:${scope}&message=${batch}`),
+			);
 			for (role of ["mentor", "evaluator", "lead", "talent", "admin"]) {
 				await page.goto(`${base}/admin/${role}/overview#notifications`);
 				await expect(

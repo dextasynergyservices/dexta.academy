@@ -10,6 +10,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { api } from "@/lib/api";
 import { Scope } from "../assessments/common";
+import { useWorkCount } from "../shell/groups";
 import { useRead } from "../teams/data";
 import { DefenceTime, useSchedule } from "../teams/defence-schedule";
 import { address } from "./navigation";
@@ -34,6 +35,7 @@ function Workload({ scope }: { scope: string }) {
 	const defences = useSchedule();
 	const assigned = defences.data?.filter((x) => x.scopes.includes(scope));
 	const data = queue.data;
+	useWorkCount(data?.pending);
 	const hash = `scope=${scope}`;
 	const reviews = address("evaluator", "reviews");
 	const defence = address("evaluator", "defence");

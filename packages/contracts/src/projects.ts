@@ -70,6 +70,7 @@ export const projectVersion = z.strictObject({
 });
 export type ProjectVersion = z.infer<typeof projectVersion>;
 export const projectFilter = z.strictObject({
+	version: id.optional(),
 	archive: z.enum(["active", "all"]).optional(),
 	program: id,
 	size: pageSize.optional(),

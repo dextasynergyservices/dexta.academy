@@ -9,7 +9,7 @@ const hosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const peers = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
 // Only synthetic logins from a directly connected local browser may omit Siteverify.
-export function localPasswordLogin(
+export function passwordLoginMode(
 	env: NodeJS.ProcessEnv,
 	peer: string | undefined,
 	headers: IncomingHttpHeaders,
@@ -22,17 +22,14 @@ export function localPasswordLogin(
 		!peers.has(peer) ||
 		Object.keys(headers).some(
 			(key) => key === "forwarded" || key.startsWith("x-forwarded-"),
-		) ||
-		typeof email !== "string" ||
-		(!demoLearners.has(email.toLowerCase()) &&
-			!seedUsers.some((user) => user.email === email.toLowerCase()))
+		)
 	)
-		return false;
+		return "challenge";
 	try {
 		const db = new URL(env.DATABASE_URL ?? "");
 		const web = new URL(env.WEB_ORIGIN ?? "");
 		const api = new URL(env.BETTER_AUTH_URL ?? "");
-		return (
+		const local =
 			hosts.has(db.hostname) &&
 			["postgres:", "postgresql:"].includes(db.protocol) &&
 			db.pathname === "/dexta" &&
@@ -40,11 +37,17 @@ export function localPasswordLogin(
 			hosts.has(web.hostname) &&
 			hosts.has(api.hostname) &&
 			headers.host === api.host &&
-			headers.origin === web.origin
-		);
+			headers.origin === web.origin;
+		if (!local) return "challenge";
 	} catch {
-		return false;
+		return "challenge";
 	}
+	// In fixture-only mode an unknown address is a rejected login, not a provider outage.
+	const address = typeof email === "string" ? email.toLowerCase() : "";
+	return demoLearners.has(address) ||
+		seedUsers.some((user) => user.email === address)
+		? "fixture"
+		: "reject";
 }
 export function localStaffFixture(
 	env: NodeJS.ProcessEnv,
@@ -58,7 +61,7 @@ export function localStaffFixture(
 		policyVersion === "fixture" &&
 		enabledMfa === false &&
 		(!env.DEV_REQUIRE_SEED_MFA || env.DEV_REQUIRE_SEED_MFA === "false") &&
-		localPasswordLogin(env, peer, headers, user.email) &&
+		passwordLoginMode(env, peer, headers, user.email) === "fixture" &&
 		seedUsers.some(
 			(f) => f.role !== "learner" && f.email === user.email && f.id === user.id,
 		)

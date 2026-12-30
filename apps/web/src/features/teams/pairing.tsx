@@ -7,6 +7,7 @@ import {
 } from "@dexta/pkg-contracts";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChoiceField } from "@/components/ui/choice-field";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { useLocalPage } from "../pagination";
@@ -90,40 +91,36 @@ export function Pairing({
 									/>
 								</label>
 								<div className="tm-pair">
-									<label>
-										{t("cohort")}
-										<select
-											value={cohort}
-											onChange={(e) => {
-												pick(e.target.value);
-												choose("");
-											}}
-										>
-											<option value="">{t("choose")}</option>
-											{plan.data?.cohorts.map((c) => (
-												<option key={c.id} value={c.id}>
-													{c.name}
+									<ChoiceField
+										label={t("cohort")}
+										value={cohort}
+										onChange={(e) => {
+											pick(e.target.value);
+											choose("");
+										}}
+									>
+										<option value="">{t("choose")}</option>
+										{plan.data?.cohorts.map((c) => (
+											<option key={c.id} value={c.id}>
+												{c.name}
+											</option>
+										))}
+									</ChoiceField>
+									<ChoiceField
+										label={t("project")}
+										disabled={!cohort}
+										value={version}
+										onChange={(e) => choose(e.target.value)}
+									>
+										<option value="">{t("choose")}</option>
+										{plan.data?.versions
+											.filter((v) => v.program === program)
+											.map((v) => (
+												<option key={v.id} value={v.id}>
+													{v.title} · v{v.version}
 												</option>
 											))}
-										</select>
-									</label>
-									<label>
-										{t("project")}
-										<select
-											disabled={!cohort}
-											value={version}
-											onChange={(e) => choose(e.target.value)}
-										>
-											<option value="">{t("choose")}</option>
-											{plan.data?.versions
-												.filter((v) => v.program === program)
-												.map((v) => (
-													<option key={v.id} value={v.id}>
-														{v.title} · v{v.version}
-													</option>
-												))}
-										</select>
-									</label>
+									</ChoiceField>
 								</div>
 							</>
 						))
@@ -225,21 +222,19 @@ function Members({
 				);
 			}}
 		>
-			<label>
-				{t("mentor")}
-				<select
-					required
-					value={mentor}
-					onChange={(e) => assign(e.target.value)}
-				>
-					<option value="">{t("choose")}</option>
-					{mentors.map((m) => (
-						<option key={m.id} value={m.id}>
-							{m.name}
-						</option>
-					))}
-				</select>
-			</label>
+			<ChoiceField
+				label={t("mentor")}
+				required
+				value={mentor}
+				onChange={(e) => assign(e.target.value)}
+			>
+				<option value="">{t("choose")}</option>
+				{mentors.map((m) => (
+					<option key={m.id} value={m.id}>
+						{m.name}
+					</option>
+				))}
+			</ChoiceField>
 			<div role="status" className="tm-info">
 				<strong>
 					{t("balance")} · {members.length}
@@ -335,21 +330,19 @@ function Members({
 				))}
 			{candidates.controls}
 			{!!removed?.length && (
-				<label>
-					{removed.map((x) => x.name).join(", ")} · {t("handoff")}
-					<select
-						required
-						value={recipient}
-						onChange={(e) => give(e.target.value)}
-					>
-						<option value="">{t("choose")}</option>
-						{members.map((m) => (
-							<option key={m.enrollment} value={m.enrollment}>
-								{learners.find((x) => x.id === m.enrollment)?.name}
-							</option>
-						))}
-					</select>
-				</label>
+				<ChoiceField
+					label={`${removed.map((x) => x.name).join(", ")} · ${t("handoff")}`}
+					required
+					value={recipient}
+					onChange={(e) => give(e.target.value)}
+				>
+					<option value="">{t("choose")}</option>
+					{members.map((m) => (
+						<option key={m.enrollment} value={m.enrollment}>
+							{learners.find((x) => x.id === m.enrollment)?.name}
+						</option>
+					))}
+				</ChoiceField>
 			)}
 			<label>
 				{t(exception && !blocked ? "exception" : "reason")}
